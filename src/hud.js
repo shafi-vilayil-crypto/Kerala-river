@@ -1,0 +1,133 @@
+// DOM overlay. Everything the player reads lives here. Names come from other people, so they only
+// ever go in through textContent.
+import { CONFIG } from './config.js';
+import { daysLeft, VALUE, WORKS, zoneOf, zoneMid, health, BLOOM } from './rules.js';
+import { nearestPlace } from './places.js';
+import { COLORS } from './friends.js';
+import { CALLS } from './calls.js';
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+const tint = (k) => (k < 0.35 ? '#c98a4a' : k < 0.65 ? '#c9c25a' : '#5fd08a');
+const nameAt = (z) => nearestPlace(z).name;
+
+export class HUD {
+  constructor() {
+    this.el = {}; for (const id of ['stageName', 'got', 'progressFill', 'eggs', 'kids', 'score', 'clock', 'where', 'depth', 'breath', 'breathFill', 'toasts', 'overlay', 'card', 'cardText', 'cardAction', 'controls', 'vignette', 'hint', 'marks', 'points', 'crew', 'banner', 'start', 'myName', 'teamName', 'teamRow', 'invitedTo', 'pages', 'callMenu', 'grip', 'gripFill', 'purse', 'here']) this.el[id] = $(id);
+    this.el.h1 = this.el.card.querySelector('h1'); this.el.h2 = this.el.card.querySelector('h2'); this.lastToast = { text: '', t: 0 };
+  }
+  wire(game) {
+    this.game = game; const E = this.el;
+    E.start.addEventListener('submit', (e) => { e.preventDefault(); if (game.state !== 'title') return; document.activeElement?.blur(); game.begin(E.myName.value, E.teamName.value); });
+    for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); if (game.state === 'title') return; if (b.dataset.open === 'board') game.refreshBoard(); this.open(b.dataset.open); game.state = 'card'; });
+    E.callMenu.replaceChildren(...Object.entries(CALLS).map(([k, c], i) => { const b = el('button'), w = el('span'); b.type = 'button'; b.dataset.say = k; w.append(el('b', '', c.ml), el('small', '', `${c.say} · ${c.en}`)); b.append(el('kbd', '', `${i + 1}`), w); return b; }));
+    this.wireVoice(game); $('callButton').addEventListener('click', () => { E.callMenu.classList.toggle('shown'); $('callButton').blur(); }); for (const b of document.querySelectorAll('[data-say]')) b.addEventListener('click', () => { E.callMenu.classList.remove('shown'); b.blur(); game.say(b.dataset.say); });
+  }
+
+  toast(text, color = '#fff') {
+    const now = performance.now(); if (text === this.lastToast.text && now - this.lastToast.t < 1500) return; this.lastToast = { text, t: now };
+    const d = el('div', '', text); d.style.color = color; this.el.toasts.appendChild(d); while (this.el.toasts.children.length > 3) this.el.toasts.firstChild.remove(); setTimeout(() => d.remove(), 1800 + text.length * 45);
+  }
+  banner(big, small, seconds = 6) { const B = this.el.banner; B.replaceChildren(el('b', '', big), el('span', '', small)); B.classList.add('shown'); clearTimeout(this.bannerT); this.bannerT = setTimeout(() => B.classList.remove('shown'), seconds * 1000); }
+  stage(st) { this.banner(st.name, st.tell, 8); }
+  arrive(p) { this.banner(p.name, p.local || '', 3); }
+  found(name, count) { this.toast(`New in your journal: ${name} (${count})`, '#b6f09c'); }
+  news(list) { this.banner('While you were away', list.join(' · '), 9); }
+
+  update(game, dayLabel) {
+    const { bird, story } = game, E = this.el, st = story.stage, s = story.s, T = (e, v) => { if (e.textContent !== v) e.textContent = v; };
+    T(E.stageName, st.name); const got = st.id === 'flood' ? s.out : s.got, need = st.id === 'flood' ? s.eggs : st.need; T(E.got, `${Math.min(got, need)} / ${need} ${st.unit}`); E.progressFill.style.width = `${100 * Math.min(1, got / need)}%`;
+    const kids = st.id === 'gift' ? -1 : s.eggs; if (kids !== this.kids) { this.kids = kids; E.eggs.replaceChildren(...(kids < 0 ? [] : [0, 1, 2].map((i) => el('i', i < kids ? '' : 'lost')))); } T(E.kids, kids < 0 ? `Season ${s.n}` : st.id === 'eggs' ? 'eggs' : 'young');
+    const R = game.litter.river; if (R) { const k = R.clean[zoneOf(bird.pos.z)]; T(E.purse, `${R.purse}`); E.here.firstChild.style.width = `${k * 100}%`; E.here.firstChild.style.background = tint(k); }
+    T(E.score, `${game.team.score}`); T(E.clock, dayLabel); T(E.where, game.place ? game.place.name : '');
+    const low = bird.inWater && !bird.floating || bird.breath < CONFIG.bird.breathSeconds - 0.1; E.breath.style.display = low ? 'block' : 'none'; if (low) { const f = bird.breath / CONFIG.bird.breathSeconds; E.breathFill.style.width = `${f * 100}%`; E.breathFill.className = f < 0.3 ? 'critical' : f < 0.6 ? 'low' : ''; }
+    const c = bird.carrying, live = c && c.alive > 0; E.grip.style.display = live && !low ? 'block' : 'none'; if (live) E.gripFill.style.width = `${100 * c.alive / CONFIG.struggle.seconds}%`;
+    E.depth.style.display = bird.inWater && !bird.floating ? 'block' : 'none'; if (bird.inWater) T(E.depth, `${Math.max(0, story.game.world.level() - bird.pos.y).toFixed(1)} m down`);
+    E.vignette.className = bird.blackout > 0 ? 'blackout' : game.camUnder ? 'under' : '';
+    const touch = game.input.touchSeen, tip = game.state !== 'play' ? '' : bird.netted ? (game.friends.size ? `A friend must bite you free: ${game.fishers.left(bird)} s` : `${touch ? 'Tap ▲' : 'Press Space'} again and again to tear loose: ${game.fishers.left(bird)} s`) : bird.floating ? `${touch ? 'Tap ▲' : 'Press Space'}${bird.heaves() > 1 ? ` ${bird.heaves()} times quickly` : ''} to get out of the water${bird.floatT > CONFIG.float.grace ? '! It takes your strength' : ''}` : game.meal ? `${touch ? game.meal : 'F'} ${{ Eat: touch ? 'it to get your strength back' : 'to eat it and get your strength back', Leave: touch ? 'it here for a friend' : 'to leave it here for a friend', Take: touch ? 'a fish from the tray' : 'to take a fish from the tray' }[game.meal]}` : bird.hurt > 0 ? (bird.perched ? 'Preening…' : 'Fouled feathers: you climb badly. Sit on a perch and preen') : bird.perched && bird.perched.spot && bird.perched.spot.mate && Math.sin(bird.yaw) < -0.35 ? `${touch ? '▲' : 'Space'} to fly up into the nest` : bird.perched && bird.satFor < CONFIG.patience && !c && game.time < 240 ? 'Sit still… let the river settle' : game.time < 45 ? (bird.perched ? `Fish are marked. ${touch ? '▲' : 'Space'} to take off, then hold ${touch ? '▼' : '↓'} above one to dive` : touch ? '◀ ▶ turn · tap ▲ to flap · hold ▼ to dive' : '← → turn · tap ↑ to flap · hold ↓ to tuck and dive') : bird.perched && bird.perched.kind !== 'nest' && game.time < 300 && bird.satFor < 12 ? (touch ? 'Drag to look · ◀ ▶ to walk · ▲ to fly' : (game.input.locked ? 'Mouse to look · wheel to zoom · Esc frees the mouse · ← → ↑ to walk · Space to fly' : 'Click, then turn the mouse to look all round · ← → ↑ to walk · Space to fly')) : game.perches.target && game.time < 300 ? `${touch ? 'Sit' : 'E'} to land on the marked spot` : ''; const meal = game.meal, eb = $('eatButton'); if (meal && eb.textContent !== meal) eb.textContent = meal; document.body.classList.toggle('canEat', !!meal); $('strength').hidden = !(bird.wound > 0.03); $('power').firstChild.style.width = `${100 - bird.wound * 100}%`; document.body.classList.toggle('holding', !!bird.carrying && game.state === 'play'); document.body.classList.toggle('canSit', !!game.perches.target && game.state === 'play'); T(E.hint, tip); E.hint.style.opacity = tip ? 0.9 : 0;
+    document.body.classList.toggle('calm', game.quiet > 14 && game.state === 'play'); document.body.classList.toggle('playing', game.state !== 'title');
+  }
+
+  // the birds in your team, top right
+  team(game) {
+    const E = this.el, on = new Set([game.net.me, ...game.friends.keys()]), rows = game.team.members.filter((m) => on.has(m[0]) || m[0] === 'me').slice(0, 4), have = new Set(rows.map((r) => r[0])); for (const f of game.friends.values()) if (!have.has(f.id)) rows.push([f.id, f.name, 0]); if (!rows.length) rows.push(['me', game.net.name || 'You', 0]);
+    E.crew.replaceChildren(el('b', '', game.net.team || ''), ...rows.map((m) => { const r = el('div'), d = el('i'), f = game.friends.get(m[0]); d.style.background = f ? f.color : COLORS[0]; const v = game.voice.of(f ? m[0] : game.net.me); if (v) r.className = `v-${v}`; r.append(d, el('span', '', m[1]), el('s', ''), el('em', '', `${m[2]}`)); return r; }));
+  }
+
+  // ---------------------------------------------------------------- voice
+  // The button at the bottom: first it opens the page below, and once voice is on it is held to talk.
+  wireVoice(game) {
+    const b = $('voiceButton'), V = () => game.voice; const down = (e) => { if (!V().enabled) return; e.preventDefault(); b.setPointerCapture?.(e.pointerId); game.input.held.talk = true; }, up = () => { game.input.held.talk = false; };
+    this.el.crew.addEventListener('click', (e) => { e.stopPropagation(); if (game.state === 'title') return; this.open('voice'); game.state = 'card'; }); // the team box leads back to muting and turning off
+    b.addEventListener('pointerdown', down); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, up); b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); if (V().enabled || game.state === 'title') return; this.open('voice'); game.state = 'card'; });
+  }
+  voice(game) { const b = $('voiceButton'), V = game.voice; b.textContent = V.live ? 'Talking…' : V.enabled ? 'Hold to talk' : 'Voice'; b.classList.toggle('live', V.live); this.team(game); if (!$('page-voice').hidden && game.state === 'card') this.page_voice(); }
+  page_voice(note = '') {
+    const g = this.game, V = g.voice, box = $('page-voice'), rows = [], touch = matchMedia('(pointer: coarse)').matches, how = touch ? 'the Talk button' : 'T';
+    if (!V.can) rows.push(el('p', '', 'This browser cannot open a microphone here. The quick calls still work.'));
+    else if (!V.enabled) rows.push(el('p', '', `Talk with your team while you fly. Hold ${how} to speak; your microphone is silent the rest of the time.`), el('p', 'dim', 'Your voice goes straight to friends in this team who also have voice on. Nothing is recorded. A direct line means those friends’ devices can see your internet address, so use it only with people you know.'));
+    else { rows.push(el('p', '', `Voice is on. Hold ${how} to speak.`)); const friends = [...g.friends.values()]; if (!friends.length) rows.push(el('p', 'dim', 'Nobody else is in the air yet.')); for (const f of friends) { const s = V.of(f.id), q = V.quiet.has(f.id), r = el('div', 'who'), m = el('button', '', q ? 'Unmute' : 'Mute'); m.type = 'button'; m.addEventListener('click', () => V.mute(f.id, !q)); r.append(el('b', '', f.name), el('span', '', q ? 'muted by you' : s === 'wait' ? 'connecting…' : s ? 'can hear you' : 'voice is off')); if (s) r.append(m); rows.push(r); } }
+    if (note) rows.push(el('p', 'warn', note));
+    if (V.can) { const b = el('button', 'main', V.enabled ? 'Turn voice off' : V.state === 'asking' ? 'Waiting for your browser…' : 'Turn voice on'); b.type = 'button'; b.disabled = V.state === 'asking'; b.addEventListener('click', async () => { if (V.enabled) return V.turnOff(); const r = await V.turnOn(g.net.me); if (r === 'refused') this.page_voice('The browser did not allow the microphone. You can allow it in the address bar and try again.'); else if (r === 'none') this.page_voice('No microphone was found.'); else if (r === 'on') this.toast('Voice is on. Tap your team’s names to mute a friend or turn it off', '#b8ffd6'); }); rows.push(b); }
+    box.replaceChildren(...rows); this.show('voice', 'Team voice', g.net.team || '', 'Tap outside to close');
+  }
+
+  // Pointers to things that matter: on the spot when in view, on the edge of the screen when not.
+  // list: [{ at: Vector3, kind, label, color }]
+  pointers(list, camera) {
+    const box = this.el.points, asp = camera.aspect; while (box.children.length < list.length) box.appendChild(document.createElement('div')).append(el('b'), el('span')); const taken = [];
+    [...box.children].forEach((e, i) => {
+      const it = list[i]; e.style.display = it ? '' : 'none'; if (!it) return;
+      const v = it.at.clone().applyMatrix4(camera.matrixWorldInverse), behind = v.z > -0.1, k = Math.tan(camera.fov * Math.PI / 360);
+      let x = v.x / (Math.abs(v.z) * k * asp + 1e-3), y = v.y / (Math.abs(v.z) * k + 1e-3); const h = window.innerHeight, thumb = document.body.classList.contains('small'), lo = thumb ? Math.max(1 - (window.innerWidth < 561 ? 310 : 230) / h, 0.2) : 0.74, hi = thumb ? Math.max(1 - (window.innerWidth < 561 ? 270 : 250) / h, 0.1) : 0.74, side = thumb && window.innerWidth > 560 && x > 0 && y < 0.25 * Math.abs(x), tight = document.body.classList.contains('canEat') ? 0.16 : document.body.classList.contains('holding') ? 0.34 : 0.56, out = behind || Math.abs(x) > 0.9 || (side && x > tight && y < 0.1) || y > hi + (thumb ? 0.01 : 0.1) || y < -lo - (thumb ? 0.01 : 0.1); // on a phone, stay clear of the thumbs
+      if (out) { if (behind && Math.abs(x) < 0.3) x = x < 0 ? -0.3 : 0.3; if (behind) y = Math.min(y, 0); const s = Math.min((thumb ? (side ? tight : 0.84) : 0.9) / Math.max(Math.abs(x), 1e-3), (y < 0 ? lo : hi) / Math.max(Math.abs(y), 1e-3)); x *= s; y *= s; }
+      if (out) { const step = 60 / h; for (let n = 0; n < 6 && taken.some(([a, b]) => Math.abs(a - x) < 240 / window.innerWidth && Math.abs(b - y) < step); n++) y += y > 0 ? -step : step; taken.push([x, y]); } // two pointers at the same edge sit one above the other
+      e.className = `${it.kind}${out ? ` edge${x < -0.6 ? ' l' : x > 0.6 ? ' r' : ''}` : ''}`; e.style.left = `${50 + x * 50}%`; e.style.top = `${50 - y * 50}%`; e.style.color = it.color || ''; e.firstChild.style.borderBottomColor = it.color || '';
+      e.firstChild.style.transform = out ? `rotate(${Math.atan2(x * asp, y)}rad)` : 'rotate(180deg)'; if (e.lastChild.textContent !== it.label) e.lastChild.textContent = it.label;
+    });
+  }
+
+  // ---------------------------------------------------------------- cards
+  show(kind, big, small, action) { const E = this.el; if (this.game?.input.touchSeen || matchMedia('(pointer: coarse)').matches) action = action.replace(/^.*tap( outside)? to/i, 'Tap to'); E.card.scrollTop = 0; document.body.classList.add('carded'); E.overlay.className = kind; E.h1.textContent = big; E.h2.textContent = small; E.cardAction.textContent = action; E.controls.style.display = kind === 'help' ? '' : 'none'; E.cardText.style.display = E.start.style.display = kind === 'title' ? '' : 'none'; for (const p of E.pages.children) p.hidden = p.id !== `page-${kind}`; }
+  async showTitle(net) {
+    const E = this.el; this.show('title', 'PONMAN', 'പൊന്മാൻ · Kingfisher of the Chaliyar', ''); E.myName.value = net.name || ''; E.teamName.value = net.saved ? net.saved.name : ''; $('startButton').textContent = net.saved || net.invited ? 'Fly' : 'Start flying'; $('startButton').disabled = false;
+    if (net.invited) { E.teamRow.hidden = true; E.invitedTo.hidden = false; E.invitedTo.textContent = 'Your friends are waiting for you.'; const a = await net.about(net.invited); if (a && a.name) E.invitedTo.textContent = `You are invited to ${a.name}${a.members.length ? `, with ${a.members.slice(0, 4).join(', ')}` : ''}.`; }
+  }
+  showCenter(big, small, action) { this.show('center', big, small, action); }
+  showHelp() { this.show('help', 'How to fly', '', 'H or tap to close'); }
+  open(what) { this[`page_${what}`]?.(); }
+  page_board() { const g = this.game; this.show('board', 'Teams on the river', g.boardData?.offline ? 'Not connected: this shows only your own nest' : `This week. A new board begins in ${daysLeft(Date.now())} ${daysLeft(Date.now()) === 1 ? 'day' : 'days'}`, 'B or tap to close'); }
+  board(d) {
+    const box = $('page-board'); if (!d.teams.length) { box.replaceChildren(el('p', 'dim', 'No fish on the board yet this week. Bring the first one home.')); return; } const mine = d.mine && d.mine.id;
+    const cell = (t, i) => { const c = el('div', `cell${t.id === mine || d.offline ? ' mine' : ''}`), h = el('div', 'top'); h.append(el('em', '', `${i}`), el('b', '', t.name), el('strong', '', `${t.score}`)); const m = el('div', 'names'); for (const [n, s] of t.members) { const r = el('span'); r.append(el('u', '', n), el('i', '', `${s}`)); m.append(r); } c.append(h, m); c.append(el('small', '', `River ${t.river ?? 0}% clean${t.seasons ? ` · ${t.seasons} ${t.seasons === 1 ? 'season' : 'seasons'}` : ''}`)); return c; };
+    const list = d.teams.map((t, i) => cell(t, i + 1)); if (d.mine && !d.teams.some((t) => t.id === mine) && d.mine.score) list.push(cell(d.mine, d.mine.rank)); box.replaceChildren(...list);
+  }
+  river() { if (!$('page-river').hidden && this.game.state === 'card') this.page_river(); }
+  page_river() {
+    const g = this.game, r = g?.litter.river, box = $('page-river'); if (!r) return; const here = zoneOf(g.bird.pos.z), now = Date.now(), map = el('div', 'reach'); r.clean.forEach((k, i) => { const c = el('div', i === here ? 'here' : ''), b = el('i'); b.style.height = `${Math.max(k * 100, 6)}%`; b.style.background = tint(k); const w = (r.weed && r.weed[i]) || 0, u = el('u'); u.style.height = `${w > 0.08 ? Math.round(w * 40) : 0}%`; c.title = `${nameAt(zoneMid(i))}: ${Math.round(k * 100)}% clean${w > 0.08 ? `, ${Math.round(w * 100)}% under water hyacinth` : ''}`; c.append(u, b, el('span', '', i === here ? 'you' : '')); map.append(c); });
+    const works = el('div', 'works'); for (const [k, w] of Object.entries(WORKS).sort((a, b) => (b[0] === 'weed') - (a[0] === 'weed'))) { if (k === 'weed' && !BLOOM.includes(here)) continue; const c = el('div'), left = k === 'day' || k === 'weed' ? 0 : Math.ceil((r[k][here] - now) / 864e5), done = left > 5 || (k === 'day' && r.clean[here] > 0.95) || (k === 'weed' && r.weed[here] < 0.1), b = el('button', 'main', left > 5 ? `${left} days left` : done ? 'Already clean' : `${w.cost} coins`); b.type = 'button'; b.disabled = done || r.purse < w.cost; b.addEventListener('click', () => g.buy(k)); c.append(el('b', '', w.name), el('span', '', w.tell), b); works.append(c); }
+    box.replaceChildren(map, el('p', 'dim', 'Upstream on the left, downstream on the right. New litter drifts in every day. Stripes show water hyacinth.'), el('p', '', `${nameAt(zoneMid(here)).replace(/^the /i, 'The ')}: ${Math.round(r.clean[here] * 100)}% clean${BLOOM.includes(here) && r.weed[here] > 0.08 ? `, ${Math.round(r.weed[here] * 100)}% under water hyacinth` : ''}. Your team has ${r.purse} coins.`), works); this.show('river', 'The river', `${Math.round(health(r) * 100)}% clean from end to end · ${r.picked} pieces of litter taken out`, matchMedia('(pointer: coarse)').matches ? 'Tap outside to close' : 'C or tap outside to close');
+  }
+  page_full() { // iPhones have no full-screen button for games: the way round it is an icon on the home screen
+    const net = this.game.net, code = net.saved && net.saved.code; if (code) history.replaceState(null, '', `${location.pathname}?t=${code}`); const list = el('ol'); for (const t of ['Open this page in Safari.', 'Tap the Share button, the square with an arrow.', 'Choose “Add to Home Screen”, then Add.', 'Start Ponman from its new icon. It fills the whole screen.']) list.append(el('li', '', t));
+    $('page-full').replaceChildren(list, el('p', 'dim', code ? 'The icon opens your own team. Type your nickname there once more.' : 'It asks for your nickname once more there.')); this.show('full', 'Full screen', 'This phone allows it only from the home screen', 'Tap to close');
+  }
+  page_settings() {
+    const g = this.game, box = $('page-settings'), touch = matchMedia('(pointer: coarse)').matches;
+    const row = (k, name, tell) => { const l = el('label'), i = el('input'), n = el('output', '', `${g.levels[k]}`), top = el('span'); i.type = 'range'; i.min = 0; i.max = 100; i.step = 1; i.value = g.levels[k]; i.setAttribute('aria-label', name); i.addEventListener('input', () => { g.setLevel(k, +i.value); n.textContent = i.value; }); i.addEventListener('change', () => i.blur()); if (k === 'rest') i.addEventListener('change', () => g.fx.whistle()); top.append(el('b', '', name), n); l.append(top, i, el('small', '', tell)); return l; };
+    const m = el('button', 'quiet', g.fx.muted ? 'Sound is off. Turn it on' : 'Mute everything'), r = el('button', 'quiet', 'Back to normal'); m.type = r.type = 'button'; m.addEventListener('click', () => { g.setMuted(!g.fx.muted); this.page_settings(); }); r.addEventListener('click', () => { for (const [k, v] of [['river', 50], ['rest', 50], ['voice', 100]]) g.setLevel(k, v); this.page_settings(); });
+    const two = el('div', 'two'); two.append(m, r); box.replaceChildren(row('river', 'River', 'The water, wherever you are. Move it and listen.'), row('rest', 'Birds, rain and wind', 'Also splashes and calls.'), row('voice', 'Friends’ voices', 'Only when team voice is on.'), two); this.show('settings', 'Settings', 'Sound, kept on this device', touch ? 'Tap outside to close' : 'O or tap outside to close');
+  }
+  page_journal() {
+    const R = this.game.journal.rows, box = $('page-journal'), a = el('div', 'life'); for (const r of R.life) { const c = el('div', r.got ? '' : 'no'); c.append(el('b', '', r.got ? r.name : '?'), el('span', '', r.got ? `${r.local ? `${r.local} · ` : ''}${VALUE[r.k] ? `${VALUE[r.k]} point${VALUE[r.k] === 1 ? "" : "s"}. ` : ''}${r.text}` : 'Not met yet')); a.append(c); }
+    const p = el('p', 'dim', `Places visited: ${R.places.filter((q) => q.got).map((q) => q.name).join(', ') || 'none yet'}`); box.replaceChildren(a, p); this.show('journal', 'Your journal', `${this.game.journal.count} met on the river`, 'J or tap to close');
+  }
+  page_invite() {
+    const g = this.game, box = $('page-invite'), on = g.net.online; if (!on) box.replaceChildren(el('p', '', 'The team server cannot be reached right now, so friends cannot join. Your own nest is kept on this device.'));
+    else { const i = el('input'), b = el('button', 'main', navigator.share ? 'Send to a friend' : 'Copy the link'), n = el('p', 'dim', 'Up to four birds can fly together. Anyone with this link can join, so share it only with friends.'); i.readOnly = true; i.value = g.net.link; i.setAttribute('aria-label', 'Invite link'); b.type = 'button'; b.addEventListener('click', async () => { try { if (navigator.share) await navigator.share({ title: 'Ponman', text: `Come and fly with ${g.net.team}`, url: g.net.link }); else { await navigator.clipboard.writeText(g.net.link); b.textContent = 'Copied'; } } catch { i.focus(); i.select(); } }); box.replaceChildren(i, b, n); }
+    this.show('invite', 'Fly with friends', g.net.team || '', matchMedia('(pointer: coarse)').matches ? 'Tap outside to close' : 'I or tap outside to close');
+  }
+  season(d, by, game) { const w = ['The nest is empty', 'One young kingfisher is on the wing', 'Two young kingfishers are on the wing', 'All three are on the wing'][d.young] || ''; this.show('center', `Season ${d.n} complete`, `${w}${by ? `. Fish brought home: ${by}` : ''}`, 'The river falls, and she is calling again. Tap to go on'); if (game.state === 'play') game.state = 'card'; }
+  hide() { this.el.overlay.className = 'hidden'; document.body.classList.remove('carded'); }
+}

@@ -1,0 +1,14 @@
+name: Share an idea
+description: An animal, a story moment, something to do with friends
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: "What is the idea?"
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: "What would a player feel or learn from it?"
+    validations: { required: true }

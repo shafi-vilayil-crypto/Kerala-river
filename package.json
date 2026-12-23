@@ -1,0 +1,16 @@
+{
+  "name": "ponman",
+  "version": "1.0.0",
+  "description": "Ponman — a browser game about a kingfisher on the Chaliyar in Kerala, alone or with friends.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 serve.py",
+    "build": "sh tools/build.sh",
+    "team": "sh tools/build.sh && npx wrangler dev --port 8787",
+    "check": "node tools/check.mjs",
+    "test": "node tools/test-server.mjs",
+    "ship": "sh tools/ship.sh"
+  }
+}

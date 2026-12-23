@@ -1,0 +1,68 @@
+// Talking with your team while you fly. Voices go straight from one player's browser to the other's;
+// the team server only introduces them. Two players are introduced only when both have voice on,
+// because a direct line shows each of them the other's internet address.
+// The microphone opens only when a player turns voice on, sends sound only while the talk key is
+// held, and is let go completely when voice is turned off. Nothing is recorded.
+const ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }]; // tells a browser its own public address, so that friends can reach it
+const text = (v, max) => typeof v === 'string' && v.length <= max;
+
+export class Voice {
+  // on: { send(d, to), changed(), trouble(id), name(id) }
+  constructor(on) { this.on = on; this.state = 'off'; this.mic = null; this.peers = new Map(); this.quiet = new Set(); this.live = false; this.hushed = false; this.volume = 1; this.token = ''; this.waiting = 0; }
+  get can() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection); }
+  get enabled() { return this.state === 'on'; }
+
+  async turnOn(me) {
+    if (this.state !== 'off') return this.state; if (!this.can) return 'cannot'; const turn = ++this.waiting; this.state = 'asking'; this.on.changed();
+    let mic; try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { if (turn === this.waiting) { this.state = 'off'; this.on.changed(); } return e.name === 'NotFoundError' ? 'none' : 'refused'; }
+    if (turn !== this.waiting) { mic.getTracks().forEach((t) => t.stop()); return 'off'; } // turned off again while the browser was asking
+    this.mic = mic; this.track = mic.getAudioTracks()[0]; this.track.enabled = false; this.track.onended = () => this.turnOff(); this.me = me; this.token = Math.random().toString(36).slice(2, 10); this.state = 'on'; this.hello(); this.on.changed(); return 'on';
+  }
+  turnOff() {
+    this.waiting++; if (this.state === 'on') this.on.send({ off: 1 }); this.live = false; for (const id of [...this.peers.keys()]) this.close(id);
+    if (this.mic) this.mic.getTracks().forEach((t) => { t.onended = null; t.stop(); }); this.mic = this.track = null; this.state = 'off'; this.on.changed();
+  }
+  hello(to) { if (this.enabled) this.on.send({ on: this.token }, to); }
+  // we joined, or came back after the line dropped
+  joined(me) { this.me = me; this.hello(); }
+
+  hold(down) { const live = !!down && this.enabled; if (live === this.live) return; this.live = live; if (this.track) this.track.enabled = live; if (this.enabled) this.on.send({ talk: live ? 1 : 0 }); this.on.changed(); }
+  hush(all) { this.hushed = all; for (const [id, p] of this.peers) p.sound.muted = all || this.quiet.has(id); }
+  loud(v) { this.volume = v; for (const p of this.peers.values()) p.sound.volume = v; }
+  mute(id, v) { if (v) this.quiet.add(id); else this.quiet.delete(id); this.hush(this.hushed); this.on.changed(); }
+  // 'talk', 'on' (connected), 'wait' (being connected) or ''
+  of(id) { if (id === this.me) return this.live ? 'talk' : this.enabled ? 'on' : ''; const p = this.peers.get(id); return !p ? '' : p.pc.connectionState !== 'connected' ? 'wait' : p.talk && !this.quiet.has(id) ? 'talk' : 'on'; }
+  get someone() { for (const id of this.peers.keys()) if (this.of(id) === 'talk') return !this.hushed; return false; }
+
+  // who is in the air now
+  roster(ids) { const here = new Set(ids); for (const id of [...this.peers.keys()]) if (!here.has(id)) this.close(id); }
+  close(id) { const p = this.peers.get(id); if (!p) return; this.peers.delete(id); clearTimeout(p.later); clearTimeout(p.slow); p.pc.onconnectionstatechange = p.pc.ontrack = p.pc.onicecandidate = null; p.pc.close(); p.sound.srcObject = null; this.on.changed(); }
+
+  open(id, token, tries = 0) {
+    this.close(id); const pc = new RTCPeerConnection({ iceServers: ICE }), p = { pc, token, tries, talk: false, out: [], early: [], sound: new Audio() }; p.sound.autoplay = true; p.sound.playsInline = true; p.sound.muted = this.hushed || this.quiet.has(id); p.sound.volume = this.volume; this.peers.set(id, p);
+    pc.addTrack(this.track, this.mic);
+    pc.ontrack = (e) => { p.sound.srcObject = e.streams[0] || new MediaStream([e.track]); p.sound.play().catch(() => {}); };
+    pc.onicecandidate = (e) => { if (!e.candidate) return; p.out.push(e.candidate.toJSON()); p.later ||= setTimeout(() => { p.later = 0; while (p.out.length) this.on.send({ ice: p.out.splice(0, 12), for: token }, id); }, 180); }; // in bundles, to stay under the server's speed limit
+    const failed = () => { if (this.peers.get(id) !== p) return; const first = this.me < id; this.close(id); if (p.tries < 1) { if (first) this.call(id, token, p.tries + 1); } else this.on.trouble(id); };
+    pc.onconnectionstatechange = () => { const s = pc.connectionState; if (s === 'connected') { clearTimeout(p.slow); p.tries = 0; } if (s === 'failed') failed(); this.on.changed(); };
+    p.slow = setTimeout(failed, 20000); this.on.changed(); return p;
+  }
+  // The one whose id sorts first makes the call, so two never call each other at once.
+  async call(id, token, tries = 0) { const p = this.open(id, token, tries); try { await p.pc.setLocalDescription(); this.on.send({ sdp: p.pc.localDescription.sdp, type: 'offer', for: token, from: this.token, n: tries }, id); } catch { this.close(id); } }
+
+  // a message from a friend's browser: check everything
+  async hear(id, d) {
+    if (!this.enabled || !d || typeof d !== 'object' || id === this.me) return; let p = this.peers.get(id);
+    if (d.off) return this.close(id);
+    if ('talk' in d) { if (p) { p.talk = !!d.talk; this.on.changed(); } return; }
+    if (text(d.on, 12)) { if (p && p.token === d.on && p.pc.connectionState !== 'failed') return; if (this.me < id) this.call(id, d.on); else this.hello(id); return; } // they have voice on: call them, or let them call us
+    if (d.for !== this.token) return; // meant for an earlier visit
+    try {
+      if (d.type === 'offer' && text(d.sdp, 5500) && text(d.from, 12) && id < this.me) {
+        p = this.open(id, d.from, d.n === 1 ? 1 : 0); await p.pc.setRemoteDescription({ type: 'offer', sdp: d.sdp }); await p.pc.setLocalDescription(); this.on.send({ sdp: p.pc.localDescription.sdp, type: 'answer', for: d.from }, id);
+      } else if (d.type === 'answer' && text(d.sdp, 5500) && p && p.pc.signalingState === 'have-local-offer') await p.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp });
+      else if (Array.isArray(d.ice) && p) { p.early.push(...d.ice.slice(0, 12)); if (p.early.length > 60) p.early.length = 60; }
+      if (p && p.pc.remoteDescription) for (const c of p.early.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
+    } catch { if (p && this.peers.get(id) === p) this.close(id); }
+  }
+}

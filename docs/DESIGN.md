@@ -1,0 +1,107 @@
+# Ponman — design notes
+
+## Pillars
+
+1. **The dive is the game.** Everything else exists to make the moment of
+   tucking your wings and hitting the water feel right: the acceleration,
+   the brief slow-motion, the spray, the sudden silence of being under, the
+   breath running out, the burst back through the surface with water
+   streaming off your feathers.
+2. **The water pushes back.** The bird is not a submarine. Oily feathers
+   trap air, so buoyancy is always pulling up; open wings are a drag
+   anchor; momentum is the only way to get deep. Surfacing is free,
+   staying down costs.
+3. **A living edge.** The backwater is an ecotone: paddy on one side, palms
+   and mud on the other, water in between. Everything in it has a small
+   behaviour of its own and reacts to the player. The world should feel
+   busy even when you just sit on a branch.
+4. **Kerala, specifically.** Not a generic jungle. Coconut, banana, paddy,
+   mangrove, lotus, karimeen, kokku, cheena vala on the far shore, the
+   Ghats behind. Names in Malayalam where it feels natural.
+5. **Readable code over clever code.** Someone should be able to add a
+   frog in an afternoon.
+
+## The physics, in words
+
+All numbers are in `src/config.js`.
+
+**Air, wings open.** Gravity pulls, flaps kick upward, horizontal thrust is
+strong but capped, drag is high. The bird is nimble and slow.
+
+**Air, tucked (hold ↓).** Drag almost disappears, gravity is multiplied,
+horizontal control shrinks to a nudge, and the body aligns with its
+velocity. Within half a second you are a dart.
+
+**Entry.** On crossing the surface the velocity is scaled by
+`entryDamp` (sloppy) or `tuckEntryDamp` (clean: tucked *and* mostly
+vertical). A ring of waves spreads in proportion to speed, spray
+particles are thrown, time briefly slows, the camera shakes.
+
+**Underwater.** Buoyancy (upward) beats gravity (downward, halved).
+Drag is heavy with wings open and light when tucked, so a clean dive
+keeps carrying you down while a flat one stops dead. Paddling works but
+is weak. Breath drains; at zero the bird blacks out, drops any fish, and
+bobs up uncontrolled for a moment.
+
+**Exit.** Droplets are flung along the body's velocity, the surface gets
+a negative impulse (water piled up behind the bird), and `wetness` goes
+to 1. In air, wetness decays and sheds droplets. Perching triggers a
+feather shake that throws the rest off.
+
+**Perching.** Everything a kingfisher could sit on is a *rail* (`src/perches.js`): a line through a
+branch, a boat's edge, a net pole or a bridge railing. Fly slowly onto one, or press E for the marked
+spot. Sitting, you look around with the mouse or a finger, walk along the rail to its very tip, and
+take off the way you are looking. To make something new sittable, call `rail(world, points)`.
+
+**The nest under threat.** While there are eggs, rat snakes come down the bank: the first peck makes one
+draw back, the second drops it in the river, where it swims off unharmed. Once the chicks hatch, crabs
+climb up instead. One bird guarding while the others fish is the plan the game wants you to find.
+
+**Afloat.** A bird that comes to rest at the surface floats (`float()` in `src/bird.js`), and the lens sits right on
+the water line: the river above, its bed below. After a short grace the cold takes strength every second. Quick
+flaps get it out, and a weaker bird needs more of them. The split picture is one render: `wet()` in
+`src/materials.js` decides for each pixel which side of the ripples it is on, and the last pass draws the line.
+
+**Danger from above.** Staying high for long brings an eagle (`src/eagle.js`): you hear it, then see it circle, then it
+stoops. Close by it is committed to its line, so a sharp turn at the right moment escapes; so does dropping low
+or landing. Flying straight on does not.
+
+**Danger from people.** Fishermen (`src/fishers.js`) can be robbed when they look away, and have a slingshot. Net traps
+hold a bird until a friend bites it free. The points of that flight are at stake, never the coins.
+
+## The water
+
+`src/water.js` is one flat grid that follows the camera. The world is drawn first without water;
+the surface then bends that picture, darkens it with depth, and lays a mirrored render over it.
+Up to twelve splashes send rings outward. `heightAt(x, z)` gives the small ambient waves, so lotus
+pads and frogs bob with them.
+
+## The season
+
+Gift, eggs, chicks, flood. Each stage asks for something different: skill, then guarding, then plenty of fish,
+then calm flying in a storm. Losing every egg does not end the game; you court again. The reason to come back is
+the nest, not a punishment for leaving it. There are no streaks to lose.
+
+## Why teams work
+
+Three jobs exist at once: fishing, driving fish, guarding. One bird cannot do all three well. A driven fish counts
+double, so waiting for each other pays. Calls are short and a little silly (whistle, laugh, belly-flop marks).
+
+## The river's loop
+
+Litter means fewer and sicker fish, so fewer points. Returning it earns coins, coins clean the stretch, clean
+stretches hold more fish. The game never lectures; the player sees the grey water and the empty dive.
+
+## Camera
+
+Leads the bird by a fraction of its velocity. Shows more sky when flying,
+follows down when diving, and is clamped so the horizon never leaves a
+sensible band. Far hills and the far shore use horizontal-only parallax so
+the horizon line stays glued to the water.
+
+## Day cycle
+
+`palette(t)` interpolates keyframes for sky top, sky bottom, water tint,
+deep tint and an ambient light level. Light below 1 multiplies the whole
+frame with a bluish tint at the end of rendering; stars and fireflies
+fade in below ~0.7.

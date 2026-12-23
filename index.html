@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="Ponman — be a kingfisher on Kerala's Chaliyar River. Fly, tuck, dive like a dart, hold your breath, catch fish, and raise your young with friends." />
+  <title>Ponman · Kingfisher of the Chaliyar</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icon-192.png" /><link rel="apple-touch-icon" href="assets/icon-180.png" />
+  <meta name="theme-color" content="#07131b" /><meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /><meta name="apple-mobile-web-app-title" content="Ponman" />
+  <script type="importmap">
+    { "imports": { "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="game" aria-label="Ponman kingfisher game"></canvas>
+  <div id="hud">
+    <div id="chips"></div><div id="tools"></div>
+    <div id="panel">
+      <div class="row"><span id="stageName">Win a mate</span><span class="gap"></span><span class="dim" id="got"></span></div>
+      <div id="progress"><div id="progressFill"></div></div>
+      <div class="row small"><span id="eggs"></span><span class="dim" id="kids"></span><span class="gap"></span><span class="dim">this week</span><b id="score">0</b></div>
+      <div class="row small" id="health"><span class="dim">river here</span><span id="here"><i></i></span><span class="gap"></span><b id="purse">0</b><span class="dim">coins</span></div>
+      <div class="row small" id="strength" hidden><span class="dim">strength</span><span id="power"><i></i></span></div>
+    </div>
+    <div id="side">
+      <div id="clock">Morning</div><div id="where"></div>
+      <div id="crew"></div>
+      <div id="menu"><button data-open="river">River</button><button data-open="invite">Invite</button><button data-open="board">Teams</button><button data-open="journal">Journal</button><button data-open="settings">Settings</button></div>
+    </div>
+    <div id="depth"></div>
+    <div id="breath"><div id="breathFill"></div></div>
+    <div id="grip"><span>hold on</span><div id="gripFill"></div></div>
+    <div id="marks"></div>
+    <div id="points"></div>
+    <div id="banner"></div>
+    <div id="toasts"></div>
+    <div id="hint"></div>
+    <div id="calls">
+      <div id="callMenu"></div>
+      <div class="pair"><button id="eatButton" type="button">Eat</button><button id="dropButton" type="button">Let go</button><button id="voiceButton" type="button">Voice</button><button id="callButton" type="button">Call</button></div>
+    </div>
+    <div id="touch">
+      <button data-action="left" aria-label="Turn left">◀</button><button data-action="right" aria-label="Turn right">▶</button>
+      <span class="spacer"></span>
+      <button data-action="sit" id="sitButton" aria-label="Land on the marked spot">Sit</button><button data-action="dive" aria-label="Dive">▼</button><button data-action="flap" aria-label="Flap">▲</button>
+    </div>
+    <div id="overlay" class="title">
+      <div id="card">
+        <h1>PONMAN</h1>
+        <h2>പൊന്മാൻ · Kingfisher of the Chaliyar</h2>
+        <p id="cardText">One monsoon on a real Kerala river. Wait, watch and dive for fish. Win a mate, guard the eggs, raise the young, and lead them out before the water rises. Alone, or with up to three friends.</p>
+        <form id="start" autocomplete="off">
+          <label>Your name<input id="myName" maxlength="16" placeholder="A nickname is best" enterkeyhint="go" /></label>
+          <label id="teamRow">Team name<input id="teamName" maxlength="22" placeholder="Name your nest" enterkeyhint="go" /></label>
+          <p id="invitedTo" hidden></p>
+          <div class="go"><button id="startButton" class="main" disabled>Loading</button><button id="fullButton" type="button">Full screen</button></div>
+          <p class="fine">Both names appear on the public team board.</p>
+        </form>
+        <table id="controls" style="display:none"><tbody class="keys">
+          <tr><td>← → / A D</td><td>turn</td></tr>
+          <tr><td>↑ / W / Space</td><td>flap: climb and speed up</td></tr>
+          <tr><td>hold ↓ / S / Shift</td><td>tuck and dive</td></tr>
+          <tr><td>E</td><td>land on the marked branch, boat, net or rail</td></tr>
+          <tr><td>while sitting</td><td>click, then mouse to look all round · wheel to zoom · ← → ↑ to walk · Space to fly</td></tr>
+          <tr><td>afloat</td><td>tap Space quickly to get out: the cold takes your strength</td></tr>
+          <tr><td>flying high</td><td>an eagle may come: listen, then turn hard, drop low or land</td></tr>
+          <tr><td>sit still</td><td>fish show themselves, with their points</td></tr>
+          <tr><td>fish worth 3 or more</td><td>land on a perch to stun it before it slips</td></tr>
+          <tr><td>with friends</td><td>one scares a fish, another dives: double points</td></tr>
+          <tr><td>litter</td><td>fly slowly into it, then take it to a green bin</td></tr>
+          <tr><td>F</td><td>eat the fish to heal; on the bridge tray, leave or take one</td></tr>
+          <tr><td>chemmeen</td><td>dive once to find them, then drop from treetop height</td></tr>
+          <tr><td>fishermen</td><td>steal from the basket when he looks away; he has a slingshot</td></tr>
+          <tr><td>nets</td><td>a row of floats; only a friend can bite you free</td></tr>
+          <tr><td>1 to 8</td><td>calls to your friends</td></tr>
+          <tr><td>hold T</td><td>talk to your team</td></tr>
+          <tr><td>C · B · J · I · X</td><td>river · teams · journal · invite · let go</td></tr>
+          <tr><td>V · Q · M · P · O</td><td>view · picture quality · mute · rest · settings</td></tr>
+        </tbody><tbody class="thumbs">
+          <tr><td>◀ ▶</td><td>turn, or walk while sitting</td></tr>
+          <tr><td>▲</td><td>tap to flap; while sitting, fly off</td></tr>
+          <tr><td>hold ▼</td><td>tuck and dive</td></tr>
+          <tr><td>Sit</td><td>land on the marked branch, boat, net or rail</td></tr>
+          <tr><td>drag</td><td>look all round while sitting; two fingers to zoom</td></tr>
+          <tr><td>afloat</td><td>tap ▲ quickly to get out: the cold takes your strength</td></tr>
+          <tr><td>flying high</td><td>an eagle may come: listen, then turn hard, drop low or land</td></tr>
+          <tr><td>sit still</td><td>fish show themselves, with their points</td></tr>
+          <tr><td>worth 3 or more</td><td>land on a perch to stun it before it slips</td></tr>
+          <tr><td>with friends</td><td>one scares a fish, another dives: double points</td></tr>
+          <tr><td>litter</td><td>fly slowly into it, then take it to a green bin</td></tr>
+          <tr><td>chemmeen</td><td>dive once to find them, then drop from treetop height</td></tr>
+          <tr><td>Eat</td><td>heals a hurt bird; the bridge tray is for sharing</td></tr>
+          <tr><td>numbers on top</td><td>tap one to read what it counts</td></tr>
+        </tbody></table>
+        <div id="pages"><div id="page-board" hidden></div><div id="page-river" hidden></div><div id="page-journal" hidden></div><div id="page-invite" hidden></div><div id="page-voice" hidden></div><div id="page-settings" hidden></div><div id="page-full" hidden></div></div>
+        <p id="cardAction"></p>
+        <p id="credit">River map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Textures and scans: Poly Haven, CC0.</p>
+      </div>
+    </div>
+    <div id="vignette"></div>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

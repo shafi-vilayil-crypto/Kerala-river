@@ -1,0 +1,15 @@
+name: Something is wrong
+description: It crashed, got stuck, or looks odd
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: "What happened, and what did you do just before?"
+      description: "A screenshot helps. Hide your invite link and team name if you want them private"
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: "Which phone or computer, and which browser?"
+    validations: { required: true }

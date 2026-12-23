@@ -1,0 +1,30 @@
+# Playing together
+
+A team is up to four birds sharing one nest, one river and one score. The invite link holds a 7-letter code.
+Anyone with the link can join, so it works like a house key.
+
+- **One player's browser runs the animals and the season** (the host). The others follow. If the host leaves or
+  switches tab, the next bird takes over within a moment.
+- **The server alone gives points and coins** (`server/worker.js`, rules in `src/rules.js`), and limits how
+  often each can be earned. It cannot see every dive, so a determined cheat could still claim ordinary catches at that limit.
+- **Alone, almost nothing is sent.** Positions travel only when two or more birds are awake.
+- **No server, no problem.** The game then plays alone and keeps your season in the browser.
+- **No text chat.** Eight fixed calls (`src/calls.js`), in Malayalam with English. Names are filtered and shown on a public board.
+
+## Voice
+
+Off until a player turns it on, and silent unless T (or the Talk button) is held. `src/voice.js`.
+
+- Voices go straight between browsers (WebRTC, encrypted). The team server only passes the introductions, and never sound.
+- Two players are connected only when **both** have voice on, because a direct line shows each device the other's internet address.
+- To find its own public address, a browser with voice on asks Cloudflare's free STUN server.
+- Some strict networks, mostly mobile ones, block direct lines. The game says so and the calls still work. A paid relay (TURN) would fix that.
+- Anyone in the team can be muted. Nothing is recorded.
+
+## What is stored
+
+On the server: names, team name, points, season, river health and a random key per player. No email, no
+password. A nest nobody visits for 120 days is deleted. In the browser: the same key, names and progress.
+Clearing the browser's data loses the link to your bird.
+
+The board starts again every Monday, Indian time.

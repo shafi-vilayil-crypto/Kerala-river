@@ -1,0 +1,22 @@
+name: Suggest a place
+description: A village, kadavu, bridge or landmark on the river
+labels: [place]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: "Name"
+      description: "In English letters, and in Malayalam if you can"
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes:
+      label: "Where is it?"
+      description: "An OpenStreetMap link is best"
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: "What is there, and what makes it special?"
+      description: "Please do not suggest private homes"
+    validations: { required: true }

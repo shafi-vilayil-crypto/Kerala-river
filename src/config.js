@@ -1,0 +1,50 @@
+// Every tunable number in one place. Units: metres, seconds, radians.
+// World axes: y up, water surface at y = 0, the river runs along z. Its shape is in river.js.
+export const CONFIG = {
+  world: {
+    depth: 9,           // deepest the river gets
+    wallX: -40,         // x of the mud wall face (left bank)
+    wallZ: 26,          // the wall spans z in [-wallZ, wallZ]
+    wallTop: 6,         // height of the bank plateau above the water
+    nest: { y: 3.0, z: 0, r: 0.4, depth: 1.6 }, // hole in the wall at (wallX, y, z)
+  },
+  bird: {
+    size: 0.42,          // body length in metres (real bird ~0.16; bigger reads better)
+    gravity: 14,
+    tuckGravityMul: 1.5,
+    flapUp: 2.4,         // upward kick per flap
+    flapForward: 2.6,    // forward kick per flap
+    flapCooldown: 0.2,
+    climbMax: 6,         // vertical speed cap from flapping
+    liftSpeed: 7.5,      // horizontal speed at which wings fully cancel gravity
+    cruiseMax: 16,       // horizontal speed cap with wings open
+    diveMax: 42,         // terminal velocity tucked
+    airDrag: 0.45,
+    tuckAirDrag: 0.04,
+    turnRate: 2.4,       // yaw rad/s wings open
+    tuckTurnRate: 0.9,
+    waterDrag: 2.6,
+    tuckWaterDrag: 0.7,
+    buoyancy: 15,
+    waterGravityMul: 0.45,
+    entryDamp: 0.45,     // speed kept on a flat (open-wing) entry
+    tuckEntryDamp: 0.86, // speed kept on a clean (tucked, steep) entry
+    swimThrust: 9,
+    breathSeconds: 5.5,
+    breathRegen: 3,
+    blackoutSeconds: 1.6,
+    catchSpeed: 3.5,
+    catchRadius: 0.45,
+    perchSpeed: 6,
+  },
+  camera: { back: 1.25, up: 0.5, fov: 62, diveFov: 78 },
+  struggle: { from: 3, seconds: 15 }, // fish worth this much or more wriggle; whack them on a perch before they slip
+  deep: { entry: 22, high: 13, rockFrom: 4, mudFrom: 9, back: 240 }, // prawns: speed at the surface you need, about how many metres up that is, speeds that hurt, seconds until they return
+  fishers: { round: 11, sees: 13, far: 30, draw: 1.1, reload: 1.5, stone: 30, wild: 0.22, hit: 0.36, harm: 0.24, grab: 0.95, slow: 0.9, anger: 9, restock: 150 }, // seconds he takes to look round once, metres he sees, stone speed in m/s, strength lost
+  eagle: { from: 22, grace: 2.2, comes: 5, waits: 5.5, safe: 12, speed: 27, turn: 0.35, hit: 0.8, harm: 0.32, rest: 25 }, // metres above the river where it notices you, seconds until its call, until it comes, until it strikes; the height where it gives up
+  float: { grace: 2.5, chill: 0.045 }, // sitting on the water: seconds before the cold bites, strength lost each second
+  nets: { minutes: 10, seconds: 75, bites: 3, bite: 0.7, reach: 1.9, pulls: 30 }, // how long nets stay in one place, how long a trapped bird has, bites to cut it free, pulls when nobody else is there
+  heal: { paral: 0.12, manjakoori: 0.2, karimeen: 0.3, varaal: 0.45, kuyil: 0.8, chemmeen: 0.7 }, // strength a hurt bird gets back from eating
+  patience: 2.5,       // seconds of sitting still before the fish below show themselves
+  day: { lengthSeconds: 840, nightSpeed: 3 },
+};

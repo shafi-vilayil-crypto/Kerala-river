@@ -1,0 +1,363 @@
+// The player: how the kingfisher flies, dives, swims and perches. Its looks are in plumage.js.
+// Local model space: beak points +z, y is up. Pitch is nose-down positive.
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+import { clamp, lerp, smoothstep, approach, rand, turnTo } from './util.js';
+import { terrainH } from './world.js';
+import { RIVER, channelCenter } from './river.js';
+import { Plumage } from './plumage.js';
+
+const B = CONFIG.bird;
+const W = CONFIG.world;
+
+export class Bird {
+  constructor(scene) {
+    this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
+    this.yaw = 0; this.pitch = 0; this.roll = 0;
+    this.group = new THREE.Group();
+    this.build();
+    scene.add(this.group);
+    this._f = new THREE.Vector3();
+    this.reset(new THREE.Vector3(0, 5, 0), 0);
+  }
+
+  reset(pos, yaw) {
+    this.pos.copy(pos); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.roll = 0;
+    this.floating = false; this.floatT = 0; this.tucked = false; this.inWater = false; this.breath = B.breathSeconds; this.blackout = 0;
+    this.wetness = 0; this.hurt = 0; this.wound = 0; this.swallow = null; this.netted = null; this.tangle = 0; this.carrying = null; this.perched = { kind: 'ground' }; this.fold = 0; this.wingT = 0;
+    this.flapCd = 0; this.lastFlap = 9; this.time = 0; this.homing = false; this.landing = null; this.walking = 0; this.hop = 0; this.leaving = 0; this.keyHeld = false; this.lastTransition = -9; this.shakeOff = 0;
+    if (this.fishMesh) { this.beakSlot.remove(this.fishMesh); this.fishMesh = null; }
+    this.sync();
+  }
+
+  build() { this.look = new Plumage(this.group); this.beakSlot = this.look.beakSlot; this.sitK = 1; this.flex = 0; this.group.scale.setScalar(B.size / 0.42); }
+
+  get speed() { return this.vel.length(); }
+  get hSpeed() { return Math.hypot(this.vel.x, this.vel.z); }
+  get r() { return B.size * 0.35; }
+  get forward() { return this._f.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+  // direction the beak points, including pitch
+  headDir() { return new THREE.Vector3(0, 0, 1).applyEuler(this.group.rotation); }
+
+  // seat: { rail, t }, a place on a branch, an edge or a rope (perches.js). floor: a bridge deck
+  perchOn(y, kind, at = null, spot = null, seat = null, floor = null) {
+    this.perched = { kind, at: seat ? seat.rail.at(seat.t) : at, spot, seat, floor }; this.landing = null; this.walking = 0; this.satFor = 0; if (spot && spot.reads !== undefined) this.yaw = spot.reads; // at the board, turn to read it
+    this.pos.y = y; this.vel.set(0, 0, 0); this.tucked = false; this.homing = false; this.keyHeld = true; // a key still down from the landing does not mean "take off"
+    if (this.wetness > 0.3) this.shakeOff = 0.8;
+  }
+
+  settle(seat, y) { const s = seat.rail.spot; if (s) this.perchOn(y, 'branch', s.pos, s); else this.perchOn(y, 'branch', null, null, seat); }
+
+  // Afloat: slow, at the surface, wings still. The river holds the bird like a cork and soaks it, until it flaps free.
+  heaves() { return 1 + Math.floor(this.wound * 4); } // how many quick flaps it takes
+  float(dt, input, water, game) {
+    const p = this.pos, surf = water.heightAt(p.x, p.z), over = water.over(p.x, p.z), D = input.is('dive'), F = input.is('up') || input.is('flap');
+    if (!this.floating) {
+      const calm = over && !this.perched && !this.landing && !this.homing && this.blackout <= 0 && Math.abs(p.y - surf) < 0.16 && this.speed < 3.2 && !D && !F && this.lastFlap > 0.45 && (this.inWater || this.time - this.lastTransition < 1.2); this.lull = calm ? (this.lull || 0) + dt : 0; if (this.lull < 0.10) return false;
+      this.floating = true; this.floatT = 0; this.heave = 0; this.lull = 0; this.tucked = false; if (game.state === 'play') game.lesson('float');
+    }
+    const play = game.state === 'play'; if (play || game.net.together) this.floatT += dt; if (!over || this.blackout > 0) { this.floating = false; return false; }
+    if (play && D) { this.floating = false; this.inWater = true; this.vel.set(Math.sin(this.yaw) * 2, -5, Math.cos(this.yaw) * 2); p.y = surf - 0.2; return false; }
+    if (play && (input.once('flap') || input.once('up'))) {
+      this.lastFlap = 0; this.heave++; this.heaveT = 0.9; game.fx.flap(); game.particles.spray(p.x, surf, p.z, 1.6, 9); water.splash(p.x, p.z, 0.45);
+      if (this.heave >= this.heaves()) { this.floating = false; if (game.look.on) this.yaw = game.look.yaw; p.y = surf + 0.12; this.inWater = false; this.vel.set(Math.sin(this.yaw) * 4, 5.4, Math.cos(this.yaw) * 4); this.lastTransition = this.time; game.fx.exitWater(); return false; }
+    }
+    this.heaveT = (this.heaveT || 0) - dt; if (this.heaveT < 0) this.heave = 0; const F2 = CONFIG.float; if (this.floatT > F2.grace && play) this.wound = Math.min(0.9, this.wound + F2.chill * dt);
+    this.inWater = true; this.wetness = 1; this.breath = Math.min(B.breathSeconds, this.breath + B.breathRegen * dt); const side = (input.is('right') ? 1 : 0) - (input.is('left') ? 1 : 0); this.yaw -= side * 1.6 * dt; this.vel.multiplyScalar(Math.exp(-2.5 * dt)); p.x += this.vel.x * dt; p.z += (this.vel.z - 0.18) * dt; p.y = approach(p.y, surf - 0.035 + Math.max(0, this.heaveT) * 0.09, 9, dt); this.vel.y = 0;
+    this.roll = Math.sin(this.time * 1.7) * 0.07; this.pitch = approach(this.pitch, -0.12, 5, dt); if (Math.random() < dt * 1.2) water.splash(p.x, p.z, 0.10); return true;
+  }
+  // Little steps while sitting. Returns true when the bird has walked off the end and should fly.
+  walk(dt, input, world, game) {
+    const P = this.perched, U = input.is('up'), side = (input.is('right') ? 1 : 0) - (input.is('left') ? 1 : 0), pace = 0.62, look = game.look; this.walking = 0; if (!U && !side) return false;
+    if (P.kind === 'branch' && !(P.seat && P.seat.rail.p.length > 1)) { if (U) return true; this.yaw -= side * 2.4 * dt; look.on = false; this.walking = 0.4; return false; } // a post: only room to turn
+    if (!look.on) Object.assign(look, { on: true, yaw: game.camYaw, pitch: game.camPitch });
+    if (P.seat) {
+      const c = look.yaw, want = { x: Math.sin(c) * (U ? 1 : 0) - Math.cos(c) * side, z: Math.cos(c) * (U ? 1 : 0) + Math.sin(c) * side }, go = game.perches.step(P.seat, want, pace * dt); if (!go) return U;
+      const T = P.seat.rail.dir(P.seat.t); this.yaw += turnTo(this.yaw, Math.atan2(T.x * go, T.z * go)) * (1 - Math.exp(-9 * dt)); P.seat.rail.at(P.seat.t, P.at);
+    } else {
+      look.yaw -= side * 2.0 * dt; const push = U || input.held.left || input.held.right; this.yaw += turnTo(this.yaw, look.yaw) * (1 - Math.exp(-9 * dt)); if (!push) { this.walking = 0.3; return false; } // on a phone the turn buttons also walk
+      const x = this.pos.x + Math.sin(this.yaw) * pace * 1.25 * dt, z = this.pos.z + Math.cos(this.yaw) * pace * 1.25 * dt, F = P.floor, y = F ? F[3] + 0.16 : terrainH(x, z) + 0.16, rise = (y - this.pos.y) / (pace * 1.25 * dt + 1e-6);
+      if (F && (x < F[0] || x > F[1] || z < F[4] || z > F[5])) return U; if (rise < -3) return U; if (rise > 1.6 || (!F && y - 0.16 < world.level() + 0.01)) return false; this.pos.set(x, y, z);
+    }
+    this.walking = 1; this.hop += pace * dt / 0.15; if (Math.floor(this.hop) !== this.hopN) { this.hopN = Math.floor(this.hop); game.fx.step(); } this.satFor = Math.min(this.satFor, 0.5); return false;
+  }
+
+  carry(fishMesh, info) {
+    this.carrying = info; this.fishMesh = fishMesh;
+    fishMesh.position.set(0, 0, 0); fishMesh.rotation.set(0.25, Math.PI / 2, 0);
+    this.beakSlot.add(fishMesh);
+  }
+  // Down it goes, head first: tossed round in the bill, then swallowed whole in three gulps.
+  eat() { if (!this.fishMesh || this.swallow) return false; this.swallow = { t: 0, gulps: 0 }; return true; }
+  gulping(dt, fx) {
+    const s = this.swallow, m = this.fishMesh; if (!m) { this.swallow = null; return; } s.t += dt; const toss = smoothstep(0, 0.45, s.t), down = smoothstep(0.55, 1.65, s.t), pulse = Math.max(0, Math.sin((s.t - 0.55) / 1.1 * Math.PI * 3));
+    this.pitch = -0.95 * smoothstep(0, 0.35, s.t) * (1 - smoothstep(1.75, 2.1, s.t)) - (s.t > 0.55 && s.t < 1.65 ? pulse * 0.16 : 0); m.rotation.set(0.25 * (1 - toss), Math.PI / 2 + toss * Math.PI / 2, 0); m.position.set(0, Math.sin(Math.min(s.t / 0.45, 1) * Math.PI) * 0.07, toss * 0.06 - down * 0.30); const thin = 1 - down * 0.62; m.scale.set(thin, thin, 1 - down * 0.35); this.open = lerp(0.42, 0.05, smoothstep(1.3, 1.7, s.t));
+    const n = s.t < 0.55 ? 0 : Math.min(3, 1 + Math.floor((s.t - 0.55) / 0.37)); if (n !== s.gulps) { s.gulps = n; if (fx) fx.gulp(); } if (s.t > 1.7 && this.fishMesh) { this.dropFish(); this.swallow = { t: s.t, gulps: 3, done: true }; }
+  }
+  dropFish() {
+    this.swallow = null; this.carrying = null;
+    if (this.fishMesh) { this.beakSlot.remove(this.fishMesh); this.fishMesh = null; }
+  }
+
+  update(dt, input, world, water, game) {
+    const fx = game.fx, particles = game.particles;
+    this.time += dt; this.tangleCool = Math.max(0, (this.tangleCool || 0) - dt); this.tangle = Math.max(0, this.tangle - dt); this.flapCd -= dt; this.lastFlap += dt;
+    if (this.blackout > 0) this.blackout -= dt;
+    if (this.netted) { this.floating = false; game.fishers.hold(this, dt, input, game); this.animate(dt, true, 0); this.sync(); return; }
+    if (this.float(dt, input, water, game)) { this.animate(dt, this.lastFlap < 0.3, 0); this.sync(); return; }
+    const controls = this.blackout <= 0 && this.tangle <= 0 && game.state === 'play';
+    const L = controls && input.is('left'), R = controls && input.is('right');
+    const F = controls && (input.is('flap') || input.is('up')), D = controls && input.is('dive');
+    const f = this.forward;
+
+    if (this.perched) {
+      this.vel.set(0, 0, 0); this.satFor = (this.satFor || 0) + dt; const at0 = this.perched.at; if (at0 && at0.y + 0.1 < world.level()) { this.perched = null; this.vel.set(0, 3, 0); this.lastFlap = 0; } // the river took the perch
+    }
+    if (this.perched) {
+      const P = this.perched; if (P.seat) P.seat.rail.at(P.seat.t, P.at); // it may be moving, like the fishing nets
+      if (P.at) { this.pos.x = approach(this.pos.x, P.at.x, 9, dt); this.pos.z = approach(this.pos.z, P.at.z, 9, dt); if (P.seat) this.pos.y = approach(this.pos.y, P.at.y + 0.12, 14, dt); } // settle onto the branch itself
+      this.breath = B.breathSeconds;
+      this.wetness = approach(this.wetness, 0, 0.9, dt); if (this.hurt > 0 && this.satFor > 1) { const was = this.hurt; this.hurt = Math.max(0, was - dt * 0.2); this.preen = 0.3; if (this.hurt === 0) game.preened(); } // a sitting bird puts its feathers right
+      if (this.shakeOff > 0) {
+        this.shakeOff -= dt;
+        if (this.wetness > 0.1 && Math.random() < dt * 60) particles.drop(this.pos.x + rand(-0.15, 0.15), this.pos.y + rand(-0.05, 0.1), this.pos.z + rand(-0.15, 0.15), rand(-1.5, 1.5), rand(0, 1), rand(-1.5, 1.5));
+      }
+      const key = L || R || F || D, inNest = this.perched.kind === 'nest'; if (!key) this.keyHeld = false;
+      this.walking = 0; const off = key && !this.keyHeld && (inNest || input.is('flap') || D || this.walk(dt, input, world, game));
+      if (off) {
+        if (!inNest && game.look.on) this.yaw = game.look.yaw; // it flies where you are looking
+        if (inNest) { this.leftNest = true; this.leaving = 1.1; this.yaw = Math.PI / 2; } this.satFor = 0;
+        this.perched = null;
+        this.vel.copy(this.forward).multiplyScalar(3.5); this.vel.y = inNest ? 0 : D ? -1 : 2.6;
+        this.lastFlap = 0; this.offAt = this.time; fx.flap();
+      } else { this.animate(dt, false, false); this.sync(); return; }
+    }
+
+    const prevIn = this.inWater;
+    this.tucked = D;
+    const turn = (R ? 1 : 0) - (L ? 1 : 0);
+    const vh = this.hSpeed;
+
+    // ---------------- landing where you chose (E): the bird flies itself there and flares; any key breaks it off
+    if (controls && !prevIn && !this.landing && input.once('sit') && game.perches.target) { this.landing = { ...game.perches.target, t0: this.time, was: L || R || F || D }; }
+    if (this.landing) {
+      const g = this.landing, to = g.rail.at(g.t); to.y += 0.13; const gap = to.sub(this.pos), d = gap.length(), key = L || R || F || D; if (!key) g.was = false;
+      if ((key && !g.was) || !controls || prevIn || this.time - g.t0 > 4) this.landing = null;
+      else if (d < 0.16) { const s = this.freeSeat(g, game); this.settle(s, s.rail.at(s.t).y + 0.12); this.animate(dt, false, 0); this.sync(); return; }
+      else {
+        const k = 1 - Math.exp(-7 * dt), sp = clamp(d * 2.6, 1.3, 7.5); this.vel.lerp(gap.multiplyScalar(sp / d), k); if (this.hSpeed > 0.4) this.yaw += turnTo(this.yaw, Math.atan2(this.vel.x, this.vel.z)) * k; if (this.lastFlap > 0.24) { this.lastFlap = 0; fx.flap(); }
+        this.tucked = false; this.pos.addScaledVector(this.vel, dt); this.animate(dt, true, 0); this.pitch = approach(this.pitch, d < 1.6 ? -0.55 : -0.1, 8, dt); this.sync(); return;
+      }
+    }
+
+    if (!prevIn) {
+      // ---------------- air
+      if (!this.homing) { // (on the way into the hole the nest leads, see below)
+        this.yaw -= turn * (this.tucked ? B.tuckTurnRate : B.turnRate) * dt;
+        this.vel.x = vh * Math.sin(this.yaw); this.vel.z = vh * Math.cos(this.yaw);
+      }
+      if (!this.tucked) {
+        if (F && this.flapCd <= 0) {
+          this.vel.y = Math.min(Math.max(this.vel.y, -3) + B.flapUp * (1 - 0.4 * this.hurt), B.climbMax * (1 - 0.35 * this.hurt) * (1 - 0.3 * this.wound));
+          this.vel.x += f.x * B.flapForward; this.vel.z += f.z * B.flapForward;
+          this.flapCd = B.flapCooldown; this.lastFlap = 0; fx.flap();
+        }
+        const lift = clamp(vh / B.liftSpeed, 0, 1) * B.gravity * 0.97;
+        this.vel.y += (lift - B.gravity) * dt;
+        const k = 1 / (1 + B.airDrag * dt);
+        this.vel.x *= k; this.vel.z *= k; this.vel.y *= 1 / (1 + B.airDrag * 1.4 * dt);
+        const vh2 = this.hSpeed;
+        const top = B.cruiseMax * (1 - 0.4 * this.wound); if (vh2 > top) { this.vel.x *= top / vh2; this.vel.z *= top / vh2; }
+      } else {
+        this.vel.y -= B.gravity * B.tuckGravityMul * (1 - 0.3 * this.wound) * dt; // a hurt bird cannot hold a full stoop
+        this.vel.multiplyScalar(1 / (1 + B.tuckAirDrag * dt));
+        if (this.speed > B.diveMax) this.vel.setLength(B.diveMax);
+      }
+      this.breath = Math.min(B.breathSeconds, this.breath + B.breathRegen * dt);
+      this.wetness = approach(this.wetness, 0, 0.5, dt);
+      if (this.wetness > 0.2 && Math.random() < dt * 40 * this.wetness) {
+        particles.drop(this.pos.x + rand(-0.12, 0.12), this.pos.y + rand(-0.06, 0.06), this.pos.z + rand(-0.12, 0.12),
+          this.vel.x * 0.4 + rand(-1, 1), this.vel.y * 0.3 + rand(-0.5, 0.5), this.vel.z * 0.4 + rand(-1, 1));
+      }
+    } else {
+      // ---------------- water
+      this.yaw -= turn * 1.7 * dt;
+      this.vel.x = vh * Math.sin(this.yaw); this.vel.z = vh * Math.cos(this.yaw);
+      if (F) { this.vel.y += B.swimThrust * dt; this.vel.x += f.x * B.swimThrust * 0.5 * dt; this.vel.z += f.z * B.swimThrust * 0.5 * dt; }
+      this.vel.y += (B.buoyancy * (this.blackout > 0 ? 1.5 : 1) - B.gravity * B.waterGravityMul) * dt;
+      const choke = game.hyacinth.choke(this.pos.z); // roots to push through, and less air to last on
+      this.vel.multiplyScalar(1 / (1 + (this.tucked ? B.tuckWaterDrag : B.waterDrag) * (1 + choke * 0.9) * dt));
+      if (this.blackout <= 0) {
+        this.breath -= dt * (1 + choke * 1.3 + this.wound * 0.7);
+        if (this.breath <= 0) {
+          this.breath = 0; this.blackout = B.blackoutSeconds; this.dropFish(); this.tucked = false;
+          fx.gasp(); game.toast('Out of breath!', '#ffb199');
+        }
+      }
+      this.wetness = 1;
+      if (Math.random() < dt * (8 + this.speed * 0.6)) particles.bubble(this.pos.x + rand(-0.1, 0.1), this.pos.y + rand(-0.05, 0.05), this.pos.z + rand(-0.1, 0.1));
+    }
+
+    const prevY = this.pos.y;
+    this.pos.addScaledVector(this.vel, dt);
+
+    // ---------------- surface crossing
+    const overWater = water.over(this.pos.x, this.pos.z);
+    const surf = water.heightAt(this.pos.x, this.pos.z);
+    const nowIn = overWater && this.pos.y < surf;
+    if (nowIn && !prevIn) this.enterWater(surf, water, game);
+    if (!nowIn && prevIn) this.exitWater(surf, water, game);
+    this.inWater = nowIn;
+
+    // ---------------- nest: a bird that flies at the hole is led in; the rest of the bank is a wall
+    const n = world.nest; this.leaving = Math.max(0, (this.leaving || 0) - dt);
+    const out = this.pos.x - n.x, dy = this.pos.y - n.y, dz = this.pos.z - n.z, away = Math.hypot(dy, dz), faces = -Math.sin(this.yaw); // faces: 1 = straight at the bank
+    const shut = this.inWater || this.tucked || this.leaving > 0 || this.blackout > 0;
+    // Coming down on the stick below the hole is a landing there, not a visit to the nest; a flap from there goes in.
+    if (!this.homing && !shut && out > -0.2 && out < 2.6 && away < 0.85 + out * 0.4 && faces > 0.35 && (dy > 0.2 || away < 0.4 || (this.lastFlap < 0.1 && out < 1))) this.homing = true;
+    if (this.homing && (shut || out > 3.2 || away > 2.2)) this.homing = false;
+    if (this.homing) {
+      const wide = clamp((away - 0.2) / 0.6, 0, 1), k = 1 - Math.exp(-9 * dt); // line up with the hole first, then go in
+      this.vel.x += (lerp(-3.6, out > 0.75 ? -1.2 : 0.8, wide) - this.vel.x) * k;
+      this.vel.y += (clamp(-dy * 6, -4, 4) - this.vel.y) * k; this.vel.z += (clamp(-dz * 6, -4, 4) - this.vel.z) * k;
+      this.yaw += turnTo(this.yaw, -Math.PI / 2) * (1 - Math.exp(-8 * dt));
+    }
+    let inTunnel = false; this.graze = Math.max(0, (this.graze || 0) - dt);
+    if (this.pos.x < n.x + this.r && Math.abs(this.pos.z) < W.wallZ && this.pos.y < W.wallTop - 0.1 && this.pos.y > -1) {
+      inTunnel = away < 0.5 && this.pos.x > n.x - n.depth - 0.2;
+      if (inTunnel) {
+        this.pos.y = approach(this.pos.y, n.y - 0.08, 12, dt); this.pos.z = approach(this.pos.z, n.z, 12, dt);
+        if (this.leaving > 0) { this.yaw = Math.PI / 2; this.vel.set(Math.max(this.vel.x, 4), 0, 0); } // straight out, whatever keys are down
+        const back = n.x - n.depth + 0.4;
+        if (this.pos.x < back) { this.pos.x = back; this.vel.x = Math.max(this.vel.x, 0); }
+        if (this.pos.x < n.x - 0.5 && this.vel.x <= 0.5) { this.perchOn(n.y - 0.08, 'nest'); this.yaw = Math.PI / 2; }
+      } else {
+        // The bank turns the bird along its face. Without that it would keep flying into the earth.
+        const hit = -this.vel.x; this.pos.x = n.x + this.r;
+        if (hit > 0) {
+          if (hit > 8) { fx.thud(); game.shake = 0.5; particles.mud(this.pos.x, this.pos.y, this.pos.z, 10); }
+          this.vel.x = Math.min(hit * 0.25, 1.5);
+        }
+        this.graze = 0.4;
+      }
+    }
+    if (this.graze > 0 && !this.homing && !inTunnel && !this.inWater && Math.sin(this.yaw) < 0.4) this.yaw += clamp(turnTo(this.yaw, Math.cos(this.yaw) >= 0 ? 0.45 : Math.PI - 0.45), -7 * dt, 7 * dt);
+
+    if (this.inWater) game.deep.strike(this, game);
+    // ---------------- ground / riverbed
+    const h = terrainH(this.pos.x, this.pos.z) + 0.16;
+    if (this.pos.y < h && !inTunnel) {
+      this.pos.y = h;
+      if (this.inWater) {
+        const hit = -this.vel.y; if (hit > 4) particles.mud(this.pos.x, this.pos.y - 0.1, this.pos.z, hit > 9 ? 30 : 12); if (hit > CONFIG.deep.mudFrom) game.struck('mud', clamp(0.05 + (hit - CONFIG.deep.mudFrom) * 0.015, 0, 0.16));
+        this.vel.y = -this.vel.y * 0.2; this.vel.x *= 0.9; this.vel.z *= 0.9;
+      } else {
+        const sp = this.speed;
+        if (this.vel.y <= 0 && sp < B.perchSpeed && !this.tucked) this.perchOn(h, 'ground');
+        else {
+          this.vel.y = Math.abs(this.vel.y) * 0.3; this.vel.x *= 0.6; this.vel.z *= 0.6;
+          if (sp > 9) { fx.thud(); game.shake = 0.6; }
+        }
+      }
+    }
+    // ---------------- bridge decks
+    for (const [x0, x1, y0, y1, z0, z1] of world.solids) if (this.pos.x > x0 && this.pos.x < x1 && this.pos.z > z0 && this.pos.z < z1 && this.pos.y > y0 - 0.12 && this.pos.y < y1 + 0.16) {
+      if (prevY >= y1) { this.pos.y = y1 + 0.16; if (this.speed < B.perchSpeed && !this.tucked) this.perchOn(this.pos.y, 'ground', null, null, null, [x0, x1, y0, y1, z0, z1]); else this.vel.y = Math.abs(this.vel.y) * 0.3; }
+      else if (prevY <= y0) { this.pos.y = y0 - 0.12; this.vel.y = -Math.abs(this.vel.y) * 0.3; } else { const s = this.pos.z > (z0 + z1) / 2 ? 1 : -1; this.pos.z = s > 0 ? z1 : z0; this.vel.z = s * Math.abs(this.vel.z) * 0.4; this.yaw = Math.atan2(this.vel.x, this.vel.z); fx.thud(); }
+    }
+    // ---------------- branches
+    if (!this.perched && !this.tucked && this.vel.y <= 0) {
+      for (const p of world.perches) {
+        if (p.kind !== 'branch') continue;
+        const d = Math.hypot(this.pos.x - p.pos.x, this.pos.z - p.pos.z);
+        if (d < p.r && prevY >= p.pos.y - 0.05 && this.pos.y <= p.pos.y + 0.1 && this.pos.y > p.pos.y - 0.5) {
+          if (this.speed < B.perchSpeed) { const q = p.mate || p.reads !== undefined ? null : game.perches.nearest(this.pos, 0.9, null, false); if (q && q.rail.at(q.t).distanceTo(p.pos) < p.r + 0.5) this.settle(this.freeSeat(q, game), this.pos.y); else this.perchOn(p.pos.y + 0.12, 'branch', p.pos, p); }
+          else { this.pos.y = p.pos.y + 0.12; this.vel.y = -this.vel.y * 0.35; this.vel.x *= 0.7; this.vel.z *= 0.7; }
+          break;
+        }
+      }
+    }
+    // any other branch, edge or rope: glide onto it slowly, without flapping
+    if (!this.perched && !this.tucked && !this.homing && !this.inWater && this.vel.y <= 0.2 && this.lastFlap > 0.35 && this.speed < B.perchSpeed && this.time - (this.offAt || -9) > 0.7) {
+      const feet = this.pos.clone(); feet.y -= 0.12; const q = game.perches.nearest(feet, 0.34); if (q && q.rail.at(q.t).y > world.level() + 0.1) this.settle(this.freeSeat(q, game), this.pos.y);
+    }
+    // ---------------- bounds
+    { const c = channelCenter(this.pos.z), r = 110; this.pos.x = clamp(this.pos.x, c - r, c + r); }
+    this.pos.z = clamp(this.pos.z, -RIVER.length / 2 + 10, RIVER.length / 2 - 10);
+    if (this.pos.y > 90) { this.pos.y = 90; this.vel.y = Math.min(this.vel.y, 0); }
+
+    this.animate(dt, L || R || F, turn);
+    this.sync();
+  }
+
+  // two birds do not sit on the same spot
+  freeSeat(q, game) {
+    const s = { rail: q.rail, t: q.t }; if (s.rail.p.length < 2) return s; const taken = (t) => { const p = s.rail.at(t); p.y += 0.12; return [...game.friends.values(), game.mate].some((f) => f.group.visible && f.perched && f.pos.distanceTo(p) < 0.32); };
+    for (const d of [0, 0.4, -0.4, 0.8, -0.8]) if (s.rail.ok(q.t + d) && !taken(q.t + d)) { s.t = q.t + d; break; } return s;
+  }
+
+  enterWater(surf, water, game) {
+    const sp = this.speed; this.entry = sp;
+    const vertical = -this.vel.y / (sp + 0.01);
+    const clean = this.tucked && vertical > 0.65;
+    const damp = clean ? B.tuckEntryDamp : B.entryDamp;
+    this.vel.multiplyScalar(damp); if (sp > 6 && game.hyacinth.covers(this.pos.x, this.pos.z)) game.matted(this);
+    water.splash(this.pos.x, this.pos.z, clamp(sp / 25, 0.25, 1.6) * (clean ? 0.7 : 1.5));
+    game.particles.spray(this.pos.x, surf, this.pos.z, clean ? sp * 0.25 : sp * 0.45, clean ? 34 : 70, clean ? 1.3 : 0.8);
+    game.particles.plunge(this.pos.x, surf, this.pos.z, this.vel, Math.round(clamp(sp * 6, 30, 190)));
+    game.fx.splash(clamp(sp / 25, 0.2, 1));
+    const fresh = this.time - this.lastTransition > 0.6;
+    this.lastTransition = this.time;
+    if (!fresh) return;
+    if (sp > 12) { game.slowmo(clean ? 0.3 : 0.45, 0.35); game.shake = clean ? 0.25 : 0.7; }
+    if (!clean && sp > 10) game.bellyFlop(sp);
+    else if (clean && sp > 22) game.toast('Clean dive!', '#9be7ff');
+  }
+
+  exitWater(surf, water, game) {
+    const sp = this.speed;
+    this.lastTransition = this.time;
+    water.splash(this.pos.x, this.pos.z, clamp(sp / 20, 0.15, 0.8));
+    game.particles.spray(this.pos.x, surf, this.pos.z, sp * 0.3 + 1.5, 24, 1);
+    for (let i = 0; i < 14; i++) {
+      game.particles.drop(this.pos.x + rand(-0.15, 0.15), this.pos.y + rand(-0.1, 0.1), this.pos.z + rand(-0.15, 0.15),
+        this.vel.x * 0.5 + rand(-1.5, 1.5), this.vel.y * 0.4 + rand(-0.5, 1), this.vel.z * 0.5 + rand(-1.5, 1.5));
+    }
+    game.fx.exitWater();
+    this.wetness = 1;
+  }
+
+  animate(dt, paddling, turn) {
+    const vh = this.hSpeed;
+    let targetPitch;
+    if (this.perched) targetPitch = 0;
+    else if (this.inWater) targetPitch = Math.atan2(-this.vel.y, vh + 0.6) * 0.85;
+    else if (this.tucked) targetPitch = Math.atan2(-this.vel.y, vh + 0.01);
+    else targetPitch = clamp(-this.vel.y * 0.06, -0.5, 0.45);
+    this.pitch = approach(this.pitch, targetPitch, this.tucked ? 12 : 6, dt);
+    this.roll = approach(this.roll, this.perched ? 0 : -turn * (this.tucked ? 0.25 : 0.75), 6, dt);
+    this.fold = approach(this.fold, this.tucked || this.perched ? 1 : this.floating && !paddling ? 0.9 : 0, 14, dt);
+    if (this.inWater) this.wingT += dt * (paddling ? 10 : 3);
+    else if (!this.tucked && !this.perched) this.wingT += dt * (this.lastFlap < 0.25 ? 26 : (this.vel.y > 0 ? 14 : 5));
+    // Wing beat: the arm leads, the hand follows; the trailing edge flexes against the stroke.
+    const rate = this.inWater ? (paddling ? 10 : 3) : this.lastFlap < 0.25 ? 26 : this.vel.y > 0 ? 14 : 5, power = clamp((rate - 4) / 14, 0.12, 1), glide = 1 - power;
+    this.beatK = approach(this.beatK || 0, power, 7, dt);
+    const at = (t) => ({ lift: Math.sin(t) * 0.78 * this.beatK + 0.10 + glide * 0.05, hand: Math.sin(t - 1.0) * 0.75 * this.beatK - 0.12 * glide, twist: -Math.cos(t) * 0.5 * this.beatK });
+    const now = at(this.wingT), step = Math.min(rate * 0.0052, 0.14), brake = this.perched ? 0.06 : this.tucked ? 0.08 : this.inWater ? 0.5 : 0.35 + 0.5 * clamp(this.vel.y * 0.12 + (this.lastFlap < 0.3 ? 0.3 : 0), 0, 1) + Math.abs(this.roll) * 0.4;
+    this.spread = approach(this.spread || 0.3, brake, 6, dt);
+    const upright = !this.perched ? 0 : (this.perched.kind === 'branch' ? 1 : 0.5) * (this.walking === 1 ? 0.72 : 1); this.sitK = approach(this.sitK, upright, this.perched ? 7 : 14, dt);
+    this.open = approach(this.open || 0, this.fishMesh ? 0.10 : 0, 14, dt);
+    if (this.swallow) { if (this.swallow.done) { this.swallow.t += dt; this.pitch = -0.95 * (1 - smoothstep(1.75, 2.1, this.swallow.t)); if (this.swallow.t > 2.2) this.swallow = null; } else this.gulping(dt, this.gulpFx); }
+    this.look.pose({ ...now, sweep: 0.02 + glide * 0.05, fold: this.fold, smear: smoothstep(9, 22, rate) * (this.inWater ? 0.4 : 0.9), was: [0, 1, 2, 3, 4, 5].map((i) => at(this.wingT - step * i)), spread: this.spread, tip: -0.03 + this.spread * 0.12, sit: this.sitK, open: this.open });
+    this.look.feet.visible = this.perched != null;
+    if (this.preen > 0) { this.preen -= dt; this.pitch = 0.35 + Math.sin(this.time * 9) * 0.10; this.roll = Math.sin(this.time * 0.9) * 0.35; }
+    if (this.whack > 0) { this.whack -= dt; const t = this.whack * 11; this.pitch = Math.max(0, Math.sin(t)) * 0.75 - 0.15; this.roll = Math.sin(t * 0.5) * 0.3; } // beating a fish on the branch
+  }
+
+  sync() {
+    this.group.position.copy(this.pos); if (this.perched && this.perched.kind === 'branch') { this.group.position.y += 0.042 * this.sitK; this.group.position.addScaledVector(this.forward, -0.12 * this.sitK); } // feet on the wood
+    let shake = 0; if (this.perched && this.walking === 1) { const h = Math.abs(Math.sin(this.hop * Math.PI)); this.group.position.y += h * 0.028; shake = Math.sin(this.hop * Math.PI) * 0.07; }
+    if (this.shakeOff > 0) shake = Math.sin(this.time * 60) * 0.12;
+    this.group.rotation.set(this.pitch, this.yaw, this.roll + shake, 'YXZ');
+  }
+}

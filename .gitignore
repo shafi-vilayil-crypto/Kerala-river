@@ -1,0 +1,10 @@
+.DS_Store
+node_modules/
+dist/
+*.log
+.wrangler/
+.env
+.dev.vars
+.claude/
+# private notes, not part of the game
+upsc-flow-inventory.md

@@ -41,7 +41,7 @@ export const CONFIG = {
   },
   camera: { back: 1.25, up: 0.5, fov: 62, diveFov: 78 },
   struggle: { from: 3, seconds: 15 }, // fish worth this much or more wriggle; whack them on a perch before they slip
-  deep: { entry: 22, high: 13, rockFrom: 4, mudFrom: 9, back: 240 }, // prawns: speed at the surface you need, about how many metres up that is, speeds that hurt, seconds until they return
+  deep: { entry: 9, dive: 0.18, watch: 0.04, rest: 100, stay: [40, 115], rockFrom: 4, mudFrom: 9 }, // chemmeen: speed at the surface you need, the luck of one dive and of ten seconds of watching, about how long until the next, how long they stay (nobody is told); then the speeds at which rock and mud hurt
   fishers: { round: 11, sees: 13, far: 30, draw: 1.1, reload: 1.5, stone: 30, wild: 0.22, hit: 0.36, harm: 0.24, grab: 0.95, slow: 0.9, anger: 9, restock: 150 }, // seconds he takes to look round once, metres he sees, stone speed in m/s, strength lost
   eagle: { from: 22, grace: 2.2, comes: 5, waits: 5.5, safe: 12, speed: 27, turn: 0.35, hit: 0.8, harm: 0.32, rest: 25,
     roam: [45, 110], stays: 55, near: 34, may: 0.75, fast: 19, bite: 0.2, gives: 2.8, passes: 3, hides: 1, tree: 2.6 }, // metres above the river where it notices you, seconds until its call, until it comes, until it strikes; the height where it gives up // and the fish thief: seconds between its visits, how long it circles there, metres and chance to notice a fish in your bill, its speed after you, strength lost, seconds it follows before the first strike, tries, seconds out of sight that lose it, metres from a trunk that hide you

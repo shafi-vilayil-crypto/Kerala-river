@@ -111,6 +111,10 @@ young one: the mate throws them off, and the fright only makes it hungry. What w
 **Coming home** should be easy, the hunt is the hard part: a bird flying at the hole is led in from 5 m, E (`goHome`) flies it home from 13 m
 (`CONFIG.home`), and diving or steering away breaks it off. With a raider on the wall the pull is narrow, so you can strike.
 
+**Chemmeen are luck** (`src/deep.js`). No fixed place, no height to climb to. Each dive rolls the dice once, ten seconds of
+watching rolls a smaller one, and clean water helps. A find goes to the whole Realm as `mark` (place, seed, how long they
+stay); every bird sees the distance, nobody sees the time. One group at a time, then a pause.
+
 **Inside the nest** (`src/nestlife.js`). The view turns freely round the chamber and never leaves its walls; the entrance
 is really open, so the river shows. In the doorway a bird keeps watch and can jab at raiders, but warms nothing. On the
 eggs it now and then rises, reaches over one with the bill and rolls it back under the breast, as real kingfishers do;

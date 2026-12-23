@@ -128,6 +128,7 @@ button.main { font: 700 17px system-ui, sans-serif; color: #06222c; background: 
 .carded #banner, .carded #toasts, .small.show-menu #banner, .small.show-crew #banner, .small.show-panel #banner { visibility: hidden; }
 @media (max-height: 480px) and (orientation: landscape) { .small #page-settings { width: min(620px, 88vw); display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; } .small #page-settings .two { align-self: end; margin: 0 0 8px; } }
 #dropButton { display: none; } .small.holding #dropButton { display: block; height: 44px; border-radius: 22px; padding: 0 14px; } .small #calls .pair { align-items: center; }
+.reach .spot::after { content: ''; position: absolute; left: 50%; top: -5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #ffb98a; box-shadow: 0 0 0 3px rgba(255,185,138,0.3); } .spotted { color: #ffb98a; }
 .reach u { position: absolute; left: 0; right: 0; top: 0; background: repeating-linear-gradient(135deg, #a78bd8 0 4px, #5f8f3a 4px 9px); border-radius: 4px; opacity: 0.9; }
 #eatButton { display: none; } .small.canEat #eatButton { display: block; height: 44px; border-radius: 22px; padding: 0 16px; background: #2f8f5b; }
 #power { flex: 0 1 84px; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.18); overflow: hidden; } #power i { display: block; height: 100%; background: #ff9a7a; transition: width 0.5s; }

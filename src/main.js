@@ -48,7 +48,7 @@ const LESSONS = {
   weak: ['This fish is starved of air', 'It would feed nobody. Carry it to open water and let it go, and it will recover.'],
   ripe: ['She is full of eggs', 'Do not take her home. Carry her to the shallows by the bank, marked for you, and let her go. Her young will fill the river.'],
   young: ['Too small', 'This one has never had young of its own. Let it go, and it costs nothing. Eat it or bring it home, and you lose points.'],
-  prawn: ['Chemmeen, down in the dark', 'They flick away from a slow bird. Fly as high as the treetops, straight above the mark, then fold and drop. Mind the rocks!'],
+  prawn: ['Chemmeen spotted!', 'Lucky! Your whole Realm can see the place now. They will not stay long, and they flick away from a slow bird: fold your wings and dive.'],
   eagle: ['That whistle is an eagle', 'It hunts birds that stay high in the open sky. Get below the treetops, sit in a tree, or dive. With a fish in your bill, keep well away from it.'],
   snake: ['A rat snake, after the eggs', 'It takes two pecks. Meet it out in the grass and the eggs are safe, but it bites back hard. Wait at the wall and it hardly hurts you, but it may dart for the nest.'],
   crab: ['A mud crab, after the young', 'Strike it on the water and one blow is enough, but it pinches hard. On the wall it hardly hurts you, but it may cling on and hurry for the nest.'],
@@ -155,10 +155,11 @@ class Game {
   lesson(k) { const seen = keep.read('lessons', {}); if (seen[k]) return false; seen[k] = 1; keep.write('lessons', seen); this.hud.banner(...LESSONS[k], 11); return true; }
   pickedUp(q) { this.bird.carry(this.litter.held(q.kind), { kind: q.kind, litter: true, zone: q.zone, name: NAMES[q.kind] }); this.net.act('pick', { id: q.id }); this.fx.noise(0.12, 3200, 1.5, 0.12, 1800); if (!this.lesson('first')) this.toast(`A ${NAMES[q.kind]}. Take it back to people`, '#b6f09c'); }
   // ---------------------------------------------------------------- deep water, wounds and food
-  spotted(bed) { this.story.act('mark', { b: bed.i }); this.fx.chirp(80); this.lesson('prawn'); }
-  flicked() { if (this.wall < (this.flickT || 0)) return; this.flickT = this.wall + 3; this.toast('It flicked away! Drop from higher up', '#ffd27a'); }
-  prawnCaught(bed, i) {
-    const by = this.story.s.beds && this.story.s.beds[bed.i], planned = this.net.together && !!by && by !== this.net.me; this.creatures.give(this.bird, 'chemmeen'); Object.assign(this.bird.carrying, { alive: 0, planned }); this.fx.catchFx(); this.fx.win(); this.journal.see('chemmeen'); this.story.act('prawn', { b: bed.i, i });
+  spotted(d) { this.story.act('mark', d); this.fx.chirp(80); this.lesson('prawn'); }
+  slipped() { this.toast('The chemmeen have slipped away', '#cfe6ea'); }
+  flicked() { if (this.wall < (this.flickT || 0)) return; this.flickT = this.wall + 3; this.toast('It flicked away! Fold your wings and dive faster', '#ffd27a'); }
+  prawnCaught(q, i) {
+    const by = q.by, planned = this.net.together && !!by && by !== this.net.me; this.creatures.give(this.bird, 'chemmeen'); Object.assign(this.bird.carrying, { alive: 0, planned }); this.fx.catchFx(); this.fx.win(); this.journal.see('chemmeen'); this.story.act('prawn', { k: q.k, i });
     this.toast(`${planned ? 'Planned catch! ' : ''}Chemmeen, worth ${points('chemmeen', planned, Date.now())}`, '#9be7ff');
   }
   // the look of pain: feathers fly and the edges of the picture turn red for a second
@@ -400,8 +401,10 @@ class Game {
       if (b.carrying && b.carrying.ripe && !b.carrying.weak && !b.carrying.dry) { const q = this.nursery(); if (q) { const r = Math.hypot(q.x - b.pos.x, q.z - b.pos.z), key = this.input.touchSeen ? 'Let go' : 'X'; pts.push({ at: q, kind: 'bin', label: this.shallow(b.pos.x, b.pos.z) ? `Shallows: press ${key}` : `Shallows ${Math.round(r)} m`, color: '#ffd9a0' }); } }
       if (['circle', 'stoop', 'chase'].includes(this.eagle.state)) pts.push({ at: this.eagle.pos.clone(), kind: 'crab', label: this.eagle.state === 'stoop' ? 'Eagle! Turn!' : this.eagle.state === 'chase' ? 'Eagle! Hide!' : 'Eagle' });
       for (const m of this.fishers.men) { const q = m.eye.distanceTo(b.pos); if (!m.g.visible || q > 42) continue; if (m.target === b) pts.push({ at: m.eye.clone().setY(m.eye.y + 0.5), kind: 'crab', label: 'Aiming at you!' }); else if (m.stock && !b.carrying && !b.inWater) pts.push({ at: m.basket.clone(), kind: 'prawn', label: `Fish basket · ${m.watch ? 'he is looking!' : 'he looks away'}`, color: m.watch ? '#ff9a8a' : '#b6f09c' }); }
-      if (b.inWater && !b.carrying && !b.netted) { const bed = this.deep.near(b.pos); let k = null, far = 9; for (const p of bed.prawns) { const q = p.p.distanceTo(b.pos); if (p.gone < this.deep.time && q < far) { far = q; k = p; } } if (k) pts.push({ at: k.p.clone(), kind: 'prawn', label: 'Chemmeen', color: '#ffb98a' }); }
-      if (!b.carrying && !(b.inWater && b.pos.y < -2)) { const m = this.deep.beds.filter((q) => this.story.marked(q.i) && Math.abs(q.z - b.pos.z) < 130).sort((p, q) => Math.abs(p.z - b.pos.z) - Math.abs(q.z - b.pos.z))[0]; if (m) { const q = Math.hypot(m.x - b.pos.x, m.z - b.pos.z), up = b.pos.y - U.uLevel.value; pts.push({ at: V3(m.x, U.uLevel.value + 0.1, m.z), kind: 'prawn', label: q > 18 ? `Chemmeen ${Math.round(q)} m` : `Chemmeen · ${up < CONFIG.deep.high * (1 + b.wound * 0.5) ? `go ${Math.ceil(CONFIG.deep.high * (1 + b.wound * 0.5) - up)} m higher` : 'high enough: drop!'}`, color: '#ffb98a' }); } }
+      for (const q of this.deep.spots.values()) { // luck shared: every bird of the Realm sees where, and how far
+        const d = Math.hypot(q.x - b.pos.x, q.z - b.pos.z); let k = null, far = 9; if (b.inWater && !b.carrying) for (const p of q.prawns) { const r = p.p.distanceTo(b.pos); if (!p.gone && r < far) { far = r; k = p; } }
+        pts.push(k ? { at: k.p.clone(), kind: 'prawn', label: 'Chemmeen', color: '#ffb98a' } : { at: V3(q.x, U.uLevel.value + (d > 14 ? 1.2 : 0.2), q.z), kind: 'prawn', label: `Chemmeen spotted · ${Math.round(d)} m`, color: '#ffb98a' });
+      }
       { const shelf = (this.story.s.shelf || []).length, lame = b.carrying && !b.carrying.litter && [...this.friends.values()].some((f) => f.unwell); if ((b.wound > 0.15 && shelf && !b.carrying) || lame) pts.push({ at: this.deep.trayAt.clone(), kind: 'bin', label: `${lame ? 'Leave it for your friend' : 'Fish on the bridge'} ${Math.round(this.deep.trayAt.distanceTo(b.pos))} m`, color: '#b6f09c' }); }
       this.farm.points(b, pts); this.chakara.points(b, pts);
       for (const p of this.pings) pts.push({ at: p.at, kind: 'ping', label: p.label, color: p.color });

@@ -44,6 +44,7 @@ npm test           # checks the team server (needs npm run team in another windo
 - **A Realm** is your family of kingfishers: one nest, and you and the friends who care for it. Every point it earns raises its level, and the level never goes down. The board of the week starts afresh every Monday.
 - **Who keeps the family?** The first to bring the mate three fine fish (worth 3 or more). The keeper earns 2 more for every fish, twig and warm visit; each finished stage pays every bird that is flying.
 - **Take turns on the eggs.** They cool in about a minute and a half, faster in rain. Left stone cold, one is lost.
+- **Chemmeen are luck.** Now and then a dive, or a long look at the water, shows a few on the bed, more often where the river is clean. Your whole Realm sees the place and how far it is. They stay a while and slip away without warning.
 - **Bring her a chemmeen.** The big prawn is your mate's favourite: she kisses you, your wounds heal, and for a minute you fly faster and hold your breath longer.
 - **Leave the next generation.** Sit and watch first: a fish *full of eggs* pays 5 when you let her go in the shallows by the bank. A small young one costs 3 if you eat it or bring it home, and nothing if you let it go.
 - **Choose where to fight.** Far from the nest a raider bites back hard, but the brood is safe. At the wall it hardly hurts you, but it may rush for the nest.

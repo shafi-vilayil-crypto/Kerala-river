@@ -23,7 +23,6 @@ export class Story {
   constructor(game) { this.game = game; this.s = this.begin(); this.rain = this.shower = 0; this.keepT = 0; this.shown = -1; this.lead = null; }
   begin(season = 1) { return { v: 2, seed: Math.floor(Math.random() * 1e6), n: season, stage: 0, got: 0, gifts: {}, keeper: null, heat: 0, cold: 0, food: 0, eggs: 3, out: 0, t: 0, by: {}, rest: 0 }; }
   get stage() { return STAGES[this.s.stage]; }
-  marked(bed) { return !!(this.s.beds && this.s.beds[bed]); }
   get hatched() { return this.s.stage >= 3; }
   get keeping() { return this.s.stage >= 1 && this.s.keeper === this.game.net.me; } // you keep the family
   get angry() { return this.stage.id === 'chicks' && this.s.food < HUNGER.angry; }
@@ -65,8 +64,8 @@ export class Story {
     else if (what === 'warm') g.toast(mine ? `The eggs are warm under you. +${WARM_POINTS + (d.kp ? KEEPER_POINTS : 0)}` : `${name} is keeping the eggs warm`, '#ffd9a0');
     else if (what === 'crab' && !mine) g.toast(`${name} struck a crab!`, '#ffe08a');
     else if (what === 'snake' && !mine) g.toast(`${name} pecked the snake!`, '#ffe08a');
-    else if (what === 'mark') g.toast(mine ? 'Chemmeen! The place is marked for your Realm' : `${name} found chemmeen, and marked the place`, '#9be7ff');
-    else if (what === 'prawn') { g.deep.take(d.b, d.i); if (!mine) g.toast(`${name} brought up a chemmeen!`, '#ffe08a'); }
+    else if (what === 'mark') { if (g.deep.open(d, who)) { g.toast(mine ? 'Chemmeen spotted! Your Realm can see the place' : `Chemmeen spotted by ${name}!`, '#ffb98a'); if (!mine) g.fx.chirp(80); } }
+    else if (what === 'prawn') { g.deep.take(d.k, d.i); if (!mine) g.toast(`${name} brought up a chemmeen!`, '#ffe08a'); }
     else if (what === 'hurt' && !mine) g.toast(`${name} is hurt. A fish left on the bridge would help`, '#ffd27a');
     else if (what === 'shelve') g.toast(mine ? 'You leave it on the bridge for a friend' : `${name} left a ${(g.fishName(d.k) || 'fish').toLowerCase()} on the bridge`, '#b6f09c');
     else if (what === 'unshelve' && !mine) g.toast(`${name} took a fish from the bridge`, '#b6f09c');
@@ -80,7 +79,6 @@ export class Story {
     else if (what === 'lost' && !mine) g.toast(`Nobody reached ${name} in time`, '#ff9a8a');
     if (g.net.guest) return; // the host does the sums
     if (what === 'open') { s.ran = s.n; return this.share(true); }
-    if (what === 'mark') { s.beds = { ...(s.beds || {}), [d.b]: who }; return this.share(true); }
     if (what === 'shelve') { s.shelf = [...(s.shelf || []), [d.k, clamp(Number(d.w) || 0, 0, 3)]].slice(0, 5); return this.share(true); }
     if (what === 'unshelve') { const L = [...(s.shelf || [])], at = L.findIndex((q) => q[0] === d.k && q[1] === d.w), i = at < 0 ? L.findIndex((q) => q[0] === d.k) : at; if (i >= 0) L.splice(i, 1); s.shelf = L; return this.share(true); }
     if (what === 'callin') { if (this.stage.id !== 'gift' && !(s.sit > 0) && !(s.tired > 0)) { s.sit = HEAT.mate; this.share(true); } return; }

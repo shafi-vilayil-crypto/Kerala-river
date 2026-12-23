@@ -90,6 +90,12 @@ A trap stops them. Once per shower, and in one shower of five not at all, they p
 (`wave` in `src/farm.js`); only then do eight bites open it (`gnaw`, then `open`). Bites are lost when the wave ends. The server pays once in four
 minutes at most, and `fry` in the river's record adds fish for two days.
 
+**Chakara.** `gathering(now)` in `src/chakara.js` works out from the clock whether one is on, where, and of which kind, so
+no message is needed and all friends agree; `cast(P, i)` does the same for the throws of the two men. Numbers are in
+`CONFIG.chakara`. Three dangers with different answers: the nets can be read (watch the swing, dive after one has
+landed), the eagle can be dodged with a hard turn, and the crows punish staying. A net costs 20% strength and the fish,
+the eagle 32%, a crow 7%. While it lasts, height gives no safety from the eagle, only water and a perch do.
+
 ## The water
 
 `src/water.js` is one flat grid that follows the camera. The world is drawn first without water;

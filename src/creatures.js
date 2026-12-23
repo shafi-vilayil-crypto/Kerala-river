@@ -140,7 +140,7 @@ export class Creatures {
     this.scene = scene; this.world = world; this.water = water;
     this.fish = []; this.schools = [];
     this.geos = {}; this.held = {}; this.inst = {}; this.mat = surface({ vertexColors: true, roughness: 0.28, metalness: 0.35, detail: 0.15, scale: 40, bump: 0.001, envMapIntensity: 1.2 });
-    for (const [k, f] of Object.entries(FISH)) { if (f.prawn) { this.geos[k] = this.held[k] = prawnGeometry(); this.inst[k] = new THREE.InstancedMesh(this.geos[k], this.mat, 1); continue; } this.geos[k] = fishGeometry(f.len, f.tall, ...f.look); this.held[k] = fishGeometry(Math.max(f.len, 0.24), Math.max(f.tall, 0.028), ...f.look, 0.75); this.inst[k] = new THREE.InstancedMesh(this.geos[k], this.mat, k === 'paral' ? 620 : 70); }
+    for (const [k, f] of Object.entries(FISH)) { if (f.prawn) { this.geos[k] = this.held[k] = prawnGeometry(); this.inst[k] = new THREE.InstancedMesh(this.geos[k], this.mat, 48); this.inst[k].count = 0; continue; } this.geos[k] = fishGeometry(f.len, f.tall, ...f.look); this.held[k] = fishGeometry(Math.max(f.len, 0.24), Math.max(f.tall, 0.028), ...f.look, 0.75); this.inst[k] = new THREE.InstancedMesh(this.geos[k], this.mat, k === 'paral' ? 620 : 70); }
     for (const m of Object.values(this.inst)) { m.frustumCulled = false; m.setColorAt(0, WELL); scene.add(m); }
     this.dummy = new THREE.Object3D();
     this.waders = [['heron', 62, 1], ['egret', -34, 1], ['egret', 118, -1], ['heron', -190, -1], ['stork', 196, 1], ['egret', -300, 1], ['heron', 455, 1], ['stork', -540, -1]].map(([k, z, side]) => new Wader(scene, k, z, side));

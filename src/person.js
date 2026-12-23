@@ -27,6 +27,7 @@ export function hat(seed) {
   const m = plain(parts, { side: THREE.DoubleSide, roughness: 0.85, detail: 0.22, scale: 45, bump: 0.0008 }); m.rotation.x = 0.05; return m;
 }
 
+const BEND = [];
 export class Person {
   constructor() { this.back = 0; this.sus = 0; this.angry = 0; this.draw = 0; this.cool = 0; this.yaw = 0; this.pitch = 0; this.aim = 0; this.said = 0; this.eye = V(); this.ry = 0; }
   // parent: what he sits or stands on. seat: where his hips are. tone: skin, cloth, shirt, hair, towel, lips
@@ -37,11 +38,23 @@ export class Person {
     this.arms = [-1, 1].map((s) => { const m = flesh('arm', tone, s < 0); this.top.add(m); return { s, m }; });
     this.sling = new THREE.Group(); this.top.add(this.sling); this.sling.add(plain([stick(V(0, -0.11, 0), V(0, 0.02, 0), 0.013, 0.013, 0x6a4526), stick(V(0, 0.02, 0), V(-0.05, 0.10, 0), 0.011, 0.009, 0x6a4526), stick(V(0, 0.02, 0), V(0.05, 0.10, 0), 0.011, 0.009, 0x6a4526)])); this.bands = [0, 1].map(() => { const m = plain([{ geo: new THREE.CylinderGeometry(0.004, 0.004, 1, 5).translate(0, 0.5, 0), color: C(0xa03a2a) }]); this.top.add(m); return m; });
   }
+  // legs to stand and walk on, under a cloth folded up to the knee
+  standing(cloth, S) {
+    this.walk = new THREE.Group(); this.low.add(this.walk); const g = new THREE.LatheGeometry([[0.128, 0.13], [0.150, 0.02], [0.158, -0.12], [0.166, -0.27], [0.176, -0.43], [0.168, -0.43], [0.150, -0.25], [0.13, 0.0]].map(([r, y]) => new THREE.Vector2(r, y)), 48), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), y = p.getY(i), f = 1 + (Math.sin(a * 9 + y * 6) * 0.035 + Math.sin(a * 4 + 1) * 0.03) * smoothstep(0.1, -0.4, y); p.setXYZ(i, p.getX(i) * f, y, p.getZ(i) * f * 0.80); } g.computeVertexNormals();
+    this.cloth = plain([{ geo: g, color: C(cloth) }, { geo: new THREE.TorusGeometry(0.142, 0.016, 7, 40).rotateX(Math.PI / 2).scale(1, 1, 0.8).translate(0, 0.07, 0), color: C(0xc9c2ae) }], { side: THREE.DoubleSide, roughness: 0.85, detail: 0.16, scale: 60, bump: 0.0004 }); this.cloth0 = this.cloth.geometry.attributes.position.array.slice(); this.walk.add(this.cloth);
+    this.feet = [-1, 1].map((s) => { const l = new THREE.Group(); l.position.set(s * 0.075, 0, 0); l.add(plain([stick(V(0, -0.02, 0), V(0, -0.42, 0.012), 0.066, 0.050, S, 14), ball(0.052, 0, -0.42, 0.012, 0.95, 1.1, 1, S), stick(V(0, -0.42, 0.012), V(0, -0.60, 0), 0.050, 0.046, S, 14), ball(0.050, 0, -0.53, -0.014, 0.9, 1.7, 0.95, S), stick(V(0, -0.58, 0), V(0, -0.79, 0), 0.044, 0.028, S, 14), ball(0.036, 0, -0.805, -0.02, 0.9, 0.9, 1.15, S), ball(0.044, s * 0.006, -0.815, 0.075, 0.9, 0.5, 2.0, S), stick(V(0, -0.842, -0.05), V(0, -0.842, 0.16), 0.036, 0.036, 0x27303a, 10)], { roughness: 0.7 })); this.walk.add(l); return l; });
+  }
   span(m, a, b) { const d = V().subVectors(b, a), l = d.length(); m.position.copy(a); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / (l || 1))); }
   reach(arm, hand) { // bend one arm so its fist is at the hand's place
     const A = 0.285, B = 0.265, sh = V(arm.s * 0.156, 0.400, -0.008), d = V().subVectors(hand, sh), l = clamp(d.length(), 0.12, 0.545), y = d.normalize(), c = clamp((A * A + l * l - B * B) / (2 * A * l), -1, 1), pole = V(arm.s * 0.75, -1, -0.25); pole.addScaledVector(y, -pole.dot(y)).normalize(); const el = sh.clone().addScaledVector(y, A * c).addScaledVector(pole, A * Math.sqrt(1 - c * c)), fist = sh.clone().addScaledVector(y, l);
     if (this.far) return fist; const frame = (a, b) => { const Y = V().subVectors(b, a).normalize(), X = pole.clone().addScaledVector(Y, -pole.dot(Y)).normalize().negate(), Z = V().crossVectors(X, Y).multiplyScalar(arm.s); return [X, Y, Z]; }, u = frame(sh, el), f = frame(el, fist), g = arm.m.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, p = MAN.arm.p, n = MAN.arm.n;
-    for (let i = 0; i < P.length; i += 3) { const x = p[i], t = p[i + 1], z = p[i + 2], k = smoothstep(0.255, 0.315, t), q = 1 - k; for (let a = 0; a < 3; a++) { const e = a === 0 ? 'x' : a === 1 ? 'y' : 'z'; P[i + a] = q * (sh[e] + u[0][e] * x + u[1][e] * t + u[2][e] * z) + k * (el[e] + f[0][e] * x + f[1][e] * (t - A) + f[2][e] * z); N[i + a] = q * (u[0][e] * n[i] + u[1][e] * n[i + 1] + u[2][e] * n[i + 2]) + k * (f[0][e] * n[i] + f[1][e] * n[i + 1] + f[2][e] * n[i + 2]); } }
+    if (!BEND.length) for (let i = 0; i < p.length; i += 3) BEND.push(smoothstep(0.255, 0.315, p[i + 1])); // how far each point belongs to the forearm
+    const flat = (m) => m.flatMap((v) => [v.x, v.y, v.z]), [a0, a1, a2, b0, b1, b2, c0, c1, c2] = flat(u), [d0, d1, d2, e0, e1, e2, f0, f1, f2] = flat(f), { x: sx, y: sy, z: sz } = sh, { x: ex, y: ey, z: ez } = el; // plain numbers: this runs for every point of every arm
+    for (let i = 0, j = 0; i < P.length; i += 3, j++) {
+      const k = BEND[j], q = 1 - k, x = p[i], t = p[i + 1], z = p[i + 2], w = t - A, l = n[i], m = n[i + 1], o = n[i + 2];
+      P[i] = q * (sx + a0 * x + b0 * t + c0 * z) + k * (ex + d0 * x + e0 * w + f0 * z); P[i + 1] = q * (sy + a1 * x + b1 * t + c1 * z) + k * (ey + d1 * x + e1 * w + f1 * z); P[i + 2] = q * (sz + a2 * x + b2 * t + c2 * z) + k * (ez + d2 * x + e2 * w + f2 * z);
+      N[i] = q * (a0 * l + b0 * m + c0 * o) + k * (d0 * l + e0 * m + f0 * o); N[i + 1] = q * (a1 * l + b1 * m + c1 * o) + k * (d1 * l + e1 * m + f1 * o); N[i + 2] = q * (a2 * l + b2 * m + c2 * o) + k * (d2 * l + e2 * m + f2 * o);
+    }
     g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; return fist;
   }
   // Draws the slingshot at who once he is sure (sus 1), and lets go when it is drawn. True while he aims.

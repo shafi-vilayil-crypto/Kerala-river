@@ -71,13 +71,21 @@ throws it back and counts it against you; let it go in open water (X, or *Let go
 
 A pond by the river has a board: **ഇവിടെ മീൻ പിടിക്കാൻ പാടില്ല**, no fishing here. A kingfisher cannot read, but the
 owner has a slingshot and shoots when he sees you. Every five minutes or so he feeds his fish and goes in to eat,
-and for about a minute the fish crowd at the top: *chakara*. Only a bird that sits by the house door hears him
+and for about a minute the fish crowd at the top, easy to catch. Only a bird that sits by the house door hears him
 getting up, so let a friend keep watch. A catch with a lookout counts double.
 
 With the first rains, fish climb the paddy stream to lay their eggs (**ഊത്തകയറ്റം**, *ooththakayattam*), and a bamboo
 trap closes their way. Once in a shower, at a moment nobody can know, they all push against it for 11 to 21
 seconds. Only then can it be bitten open: eight bites, from one bird or several. Some showers have no such wave. That pays 8 points and coins, and for two
 days more fish live in your river.
+
+## Chakara
+
+**ചാകര.** About twice in an hour and a quarter, at a time and place nobody can know, one rare kind (chemmeen, kuyil or
+varaal) crowds together until the water boils. Crows find it first; their noise is your sign. Then an eagle comes, and
+two men in canoes with cast nets. For 30 to 48 seconds one good dive almost surely gives you a fish. But a net may come
+down on you, the eagle strikes even low over the water, and the crows peck and tear at what you carry. Every bird of a
+Realm sees the same chakara. The real one happens at sea, over the mud banks off Alappuzha.
 
 The amounts of litter and weeds, the farm and the stream are invented for the game. They are not a survey of the real Chaliyar.
 
@@ -103,6 +111,7 @@ src/friends.js    other players, the mate, the young
 src/twigs.js      twigs and leaves for the nest
 src/litter.js     litter, bins, carrying and tangling
 src/hyacinth.js   the water weeds, and what they do to a dive
+src/chakara.js    the rare gathering: shoal, crows, men with cast nets
 src/farm.js       the fish farm, its owner, and the fish run   (src/dug.js digs them, src/pond.js builds them)
 src/person.js     the people: body, arms, slingshot
 src/rice.js       what grows in the paddy   (src/paddy.js lays out its plots and bunds)

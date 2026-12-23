@@ -31,6 +31,7 @@ import { Deep } from './deep.js';
 import { Fishers } from './fishers.js';
 import { updateHouseboat } from './kerala.js';
 import { Eagle } from './eagle.js';
+import { Chakara } from './chakara.js';
 import { Farm } from './farm.js';
 import { Twigs } from './twigs.js';
 import { Outfalls } from './factory.js';
@@ -54,7 +55,8 @@ const LESSONS = {
   rock: ['You hit a rock', 'You are slower now, and your breath is shorter. Eat a fish on a perch to get your strength back, or let a friend leave one on the bridge.'],
   light: ['Light on the water again', 'With the weeds gone, air returns and the fish grow strong. Keep the water clean and they stay away longer.'],
   board: ['ഇവിടെ മീൻ പിടിക്കാൻ പാടില്ല', '“No fishing here.” Luckily, a kingfisher cannot read. But the owner has a slingshot, and shoots if he sees you here. Wait until he goes in to eat, and let a friend watch from the house door, behind his back.'],
-  chakara: ['ചാകര! Chakara!', 'He has fed the fish and gone in. They crowd at the top, easy to catch, but not for long. From the house door you can hear him getting up.'],
+  gather: ['ചാകര! Chakara!', 'One rare kind crowds in one place, and everyone wants it: crows, an eagle, men with cast nets. One good dive and you have one. Watch the nets, get in, get out!'],
+  lunch: ['Nobody at the pond', 'He has fed the fish and gone in. They crowd at the top, easy to catch, but not for long. From the house door you can hear him getting up.'],
   run: ['ഊത്തകയറ്റം, the fish run', 'With the first rains, fish climb the paddy stream to lay their eggs. Someone has closed it with a trap. Once in a shower, for a few seconds, they all push against it. Be there, and bite!'],
   spawn: ['They are through!', 'Thousands of eggs will hatch in the paddy. For two days there are more fish in your river. Kerala forbids blocking the run, for this reason.'],
   escaped: ['The fish farm is under water', 'Its fish are in the river now. After the flood of 2018, foreign farm fish were found in Kerala’s rivers in just this way.'],
@@ -85,7 +87,7 @@ class Game {
 
     this.camDir = new THREE.Vector3(0, 0, 1); this.camYaw = 0; this.camPitch = 0; this.camBack = 1.4; this.camUp = 0.5; this.inside = 0; this.frameMs = 16; this.slowFrames = 0;
     this.view = 'chase'; this.friends = new Map(); this.flock = [this.bird]; this.pings = []; this.team = { score: 0, seasons: 0, members: [] };
-    this.litter = new Litter(this.world); this.twigs = new Twigs(this.world); this.hyacinth = new Hyacinth(this.world); this.deep = new Deep(this.world, (k) => [this.creatures.held[k] || this.creatures.held.paral, this.creatures.mat]); this.fishers = new Fishers(this.world, (k) => [this.creatures.held[k], this.creatures.mat]); this.outfalls = new Outfalls(this.world); this.eagle = new Eagle(this.world); this.farm = new Farm(this.world, this.creatures); this.bird.gulpFx = this.fx; this.mate = new Mate(this.scene, this.world); this.young = new Fledgling(this.scene); this.journal = new Journal(this); this.net = new Net(this.wires());
+    this.litter = new Litter(this.world); this.twigs = new Twigs(this.world); this.hyacinth = new Hyacinth(this.world); this.deep = new Deep(this.world, (k) => [this.creatures.held[k] || this.creatures.held.paral, this.creatures.mat]); this.fishers = new Fishers(this.world, (k) => [this.creatures.held[k], this.creatures.mat]); this.outfalls = new Outfalls(this.world); this.eagle = new Eagle(this.world); this.farm = new Farm(this.world, this.creatures); this.chakara = new Chakara(this.world, this.creatures); this.bird.gulpFx = this.fx; this.mate = new Mate(this.scene, this.world); this.young = new Fledgling(this.scene); this.journal = new Journal(this); this.net = new Net(this.wires());
     this.voice = new Voice({ send: (d, to) => this.net.send(to ? { t: 'v', to, d } : { t: 'v', d }), changed: () => { this.fx.duck(this.voice.someone || this.voice.live); this.hud.voice(this); }, trouble: (id) => this.toast(`Voice could not reach ${this.nameOf(id)}. Some networks block it; the calls still work.`, '#ffd27a') }); this.story = new Story(this);
     this.voice.loud(this.levels.voice / 100); this.reset(); this.story.load(keep.read('season', null)); this.state = 'title'; this.phone = new Phone(this); this.hud.wire(this); this.hud.showTitle(); this.refreshBoard();
     window.addEventListener('blur', () => this.voice.hold(false)); // never leave a microphone open behind another window
@@ -104,7 +106,7 @@ class Game {
     { const q = this.perches.nearest(at, 0.6, null, false); this.bird.perched = q ? { kind: 'branch', at: q.rail.at(q.t), seat: { rail: q.rail, t: q.t } } : { kind: 'branch', at: perch.pos }; }
   }
   reset() {
-    this.sit(); this.creatures.reset(); this.farm.stock(this.creatures);
+    this.sit(); this.creatures.reset(); this.farm.stock(this.creatures); this.chakara.stock();
     this.time = 0; this.dayT = 0.075; this.feedT = 9; this.inside = 0; this.timeScale = 1; this.slow = 0; this.shake = 0; this.quiet = 0; this.place = null; this.sent = 0; this.told = 0;
     this.camYaw = this.bird.yaw; this.camPitch = 0;
   }
@@ -157,8 +159,8 @@ class Game {
     this.toast(`${planned ? 'Planned catch! ' : ''}Chemmeen, worth ${points('chemmeen', planned, Date.now())}`, '#9be7ff');
   }
   struck(what, harm) {
-    const b = this.bird, rock = what === 'rock', stone = what === 'stone' || what === 'eagle'; if (this.wall < (this.struckT || 0)) return; this.struckT = this.wall + 0.8; const was = b.wound; b.wound = Math.min(0.9, was + harm); this.shake = rock ? 1.2 : stone ? 0.9 : 0.5; if (stone) { this.fx.crack(); this.particles.drop(b.pos.x, b.pos.y, b.pos.z, 0, 1, 0); if (was > 0.2 && b.carrying) { b.dropFish(); this.toast('You dropped the fish!', '#ffb199'); } } else if (rock) { this.fx.crack(); this.slowmo(0.35, 0.3); if (b.carrying) b.dropFish(); } else this.fx.thud(); if (!stone) this.particles.mud(b.pos.x, b.pos.y, b.pos.z, rock ? 8 : 24);
-    if (was <= 0.25 && b.wound > 0.25) this.net.act('hurt'); if (!(rock && this.lesson('rock'))) this.toast(`${rock ? 'You hit a rock!' : what === 'eagle' ? 'The eagle struck you!' : stone ? 'A stone hit you!' : 'Into the mud!'} Strength ${Math.round(100 - b.wound * 100)}%`, rock || stone ? '#ff9a8a' : '#ffd27a');
+    const b = this.bird, rock = what === 'rock', stone = what === 'stone' || what === 'eagle' || what === 'crow' || what === 'cast'; if (this.wall < (this.struckT || 0)) return; this.struckT = this.wall + 0.8; const was = b.wound; b.wound = Math.min(0.9, was + harm); this.shake = rock ? 1.2 : stone ? 0.9 : 0.5; if (stone) { this.fx.crack(); this.particles.drop(b.pos.x, b.pos.y, b.pos.z, 0, 1, 0); if (was > 0.2 && b.carrying) { b.dropFish(); this.toast('You dropped the fish!', '#ffb199'); } } else if (rock) { this.fx.crack(); this.slowmo(0.35, 0.3); if (b.carrying) b.dropFish(); } else this.fx.thud(); if (!stone) this.particles.mud(b.pos.x, b.pos.y, b.pos.z, rock ? 8 : 24);
+    if (was <= 0.25 && b.wound > 0.25) this.net.act('hurt'); if (!(rock && this.lesson('rock'))) this.toast(`${rock ? 'You hit a rock!' : what === 'eagle' ? 'The eagle struck you!' : what === 'crow' ? 'A crow pecked you!' : what === 'cast' ? 'The net fell on you! You slip out.' : stone ? 'A stone hit you!' : 'Into the mud!'} Strength ${Math.round(100 - b.wound * 100)}%`, rock || stone ? '#ff9a8a' : '#ffd27a');
   }
   // ---------------------------------------------------------------- fishermen and their nets
   warned() { if (!this.lesson('fisher')) this.toast('He has seen you! Get away, or dive', '#ffd27a'); }
@@ -329,7 +331,7 @@ class Game {
     this.creatures.update(dt, this.bird, this);
     this.creatures.tryCatch(this.bird, this); this.struggle(dt);
     if (this.state !== 'title') this.story.update(dt); const st = this.story.stage.id, nestShows = this.world; nestShows.hatched = this.story.hatched; nestShows.eggs = st === 'gift' || st === 'nest' ? 0 : this.story.left; nestShows.built = this.story.s.built || this.story.s.stage > 1 ? 8 : st === 'nest' ? this.story.s.got : 0; nestShows.heat = st === 'eggs' ? this.story.s.heat : 1; nestShows.mad = approach(nestShows.mad || 0, this.story.angry ? 1 : 0, 2, dt); nestShows.grown = st === 'flood' ? 1 : st !== 'chicks' ? 0 : clamp(this.story.s.got / 24, 0, 0.8);
-    this.litter.update(dt, this); this.twigs.update(dt, this); this.hyacinth.update(dt, this.camera, this.pipeline.quality); this.deep.update(dt, this); this.fishers.update(dt, this); this.outfalls.update(dt, this); updateHouseboat(this.world, dt, this); this.eagle.update(dt, this); this.farm.update(dt, this); this.strength(dt); this.mate.update(dt, this, st !== 'eggs'); this.kickBall(dt); this.talk(raw);
+    this.litter.update(dt, this); this.twigs.update(dt, this); this.hyacinth.update(dt, this.camera, this.pipeline.quality); this.deep.update(dt, this); this.fishers.update(dt, this); this.outfalls.update(dt, this); updateHouseboat(this.world, dt, this); this.chakara.update(dt, this); this.eagle.update(dt, this); this.farm.update(dt, this); this.strength(dt); this.mate.update(dt, this, st !== 'eggs'); this.kickBall(dt); this.talk(raw);
     this.particles.update(dt, this.water);
     this.checkNest(dt);
     const home = this.bird.perched && this.bird.perched.kind === 'nest';
@@ -393,7 +395,7 @@ class Game {
       if (b.inWater && !b.carrying && !b.netted) { const bed = this.deep.near(b.pos); let k = null, far = 9; for (const p of bed.prawns) { const q = p.p.distanceTo(b.pos); if (p.gone < this.deep.time && q < far) { far = q; k = p; } } if (k) pts.push({ at: k.p.clone(), kind: 'prawn', label: 'Chemmeen', color: '#ffb98a' }); }
       if (!b.carrying && !(b.inWater && b.pos.y < -2)) { const m = this.deep.beds.filter((q) => this.story.marked(q.i) && Math.abs(q.z - b.pos.z) < 130).sort((p, q) => Math.abs(p.z - b.pos.z) - Math.abs(q.z - b.pos.z))[0]; if (m) { const q = Math.hypot(m.x - b.pos.x, m.z - b.pos.z), up = b.pos.y - U.uLevel.value; pts.push({ at: V3(m.x, U.uLevel.value + 0.1, m.z), kind: 'prawn', label: q > 18 ? `Chemmeen ${Math.round(q)} m` : `Chemmeen · ${up < CONFIG.deep.high * (1 + b.wound * 0.5) ? `go ${Math.ceil(CONFIG.deep.high * (1 + b.wound * 0.5) - up)} m higher` : 'high enough: drop!'}`, color: '#ffb98a' }); } }
       { const shelf = (this.story.s.shelf || []).length, lame = b.carrying && !b.carrying.litter && [...this.friends.values()].some((f) => f.unwell); if ((b.wound > 0.15 && shelf && !b.carrying) || lame) pts.push({ at: this.deep.trayAt.clone(), kind: 'bin', label: `${lame ? 'Leave it for your friend' : 'Fish on the bridge'} ${Math.round(this.deep.trayAt.distanceTo(b.pos))} m`, color: '#b6f09c' }); }
-      this.farm.points(b, pts);
+      this.farm.points(b, pts); this.chakara.points(b, pts);
       for (const p of this.pings) pts.push({ at: p.at, kind: 'ping', label: p.label, color: p.color });
     }
     this.pings = this.pings.filter((p) => (p.t -= 1 / 60) > 0); this.hud.pointers(pts, this.camera);

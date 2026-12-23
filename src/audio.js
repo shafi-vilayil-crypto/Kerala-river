@@ -82,11 +82,32 @@ export class AudioFx {
     o.start(t); o.stop(t + dur + 0.05);
   }
 
+  // Going under, as in a film: a light splash swells, the water closes over it and shuts out everything bright, and
+  // what is left is the slow, deep pressure of the river and a few bubbles going up. i: how hard, 0 … 1.
   splash(i = 0.5) {
-    this.noise(0.25 + 0.4 * i, 1200 - 500 * i, 0.7, 0.35 * i + 0.08, 400);
-    this.tone(140, 0.25, 'sine', 0.18 * i, 50);
+    if (!this.ctx || this.muted) return; const c = this.ctx, t = c.currentTime + 0.005, shut = t + 0.10 + 0.09 * i, deep = i ** 1.4, long = 0.7 + 1.1 * i, out = this.hall(), gain = (to) => { const g = c.createGain(); g.gain.value = 0; g.connect(to); return g; };
+    for (const side of [-1, 1]) { // the splash: two streams of noise, a little left and a little right
+      const n = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createBiquadFilter(), p = c.createStereoPanner(), g = gain(p); n.buffer = this.noiseBuf; f.type = 'lowpass'; f.Q.value = 0.4; h.type = 'highpass'; h.frequency.value = 170; p.pan.value = side * 0.55; p.connect(out); n.connect(f); f.connect(h); h.connect(g);
+      f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(7200, shut - 0.03); f.frequency.exponentialRampToValueAtTime(260, shut + 0.09); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.10 + 0.24 * i, shut - 0.02); g.gain.exponentialRampToValueAtTime(0.012, shut + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, shut + 0.6); n.start(t, Math.random() * 0.9); n.stop(shut + 0.65);
+    }
+    for (const [from, to, v, type] of [[78, 47, 0.37, 'sine'], [66, 43.6, 0.23, 'sine'], [148, 94, 0.11, 'triangle']]) { // the pressure: two low notes that beat slowly against each other, and one that small speakers can play
+      const o = c.createOscillator(), g = gain(out); o.type = type; o.connect(g); o.frequency.setValueAtTime(from, shut - 0.04); o.frequency.exponentialRampToValueAtTime(to, shut + 0.28); g.gain.setValueAtTime(0.0001, shut - 0.04); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v * deep), shut + 0.07); g.gain.setTargetAtTime(v * deep * 0.55, shut + 0.16, 0.22); g.gain.setTargetAtTime(0, shut + 0.3 + long * 0.35, long * 0.2); o.start(shut - 0.04); o.stop(shut + 0.4 + long * 1.5);
+    }
+    { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = gain(out); n.buffer = this.noiseBuf; n.connect(f); f.connect(g); f.type = 'lowpass'; f.frequency.setValueAtTime(210, shut); f.frequency.exponentialRampToValueAtTime(75, shut + long); g.gain.setValueAtTime(0.0001, shut - 0.02); g.gain.exponentialRampToValueAtTime(0.0002 + 0.5 * deep, shut + 0.08); g.gain.setTargetAtTime(0, shut + 0.2, long * 0.3); n.start(shut - 0.02, Math.random() * 0.2); n.stop(shut + Math.min(1.7, long * 1.5)); } // water moving past
+    for (let k = Math.round(4 + 11 * i), at = shut + 0.12; k > 0; k--) { // bubbles, each a drop of sound that rises in pitch
+      at += 0.02 + Math.random() * 0.11; const o = c.createOscillator(), p = c.createStereoPanner(), g = gain(p), f = 260 + Math.random() ** 2 * 620, d = 0.05 + Math.random() * 0.06; p.pan.value = Math.random() * 1.4 - 0.7; p.connect(out); o.connect(g); o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 1.7, at + d); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime((0.012 + 0.03 * Math.random()) * (0.4 + i), at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + d); o.start(at); o.stop(at + d + 0.01);
+    }
   }
-  exitWater() { this.noise(0.18, 2500, 1.2, 0.08, 900); }
+  // a dark, wide room for the dive to sound in; made once
+  hall() {
+    if (this.room) return this.room; const c = this.ctx, n = Math.round(c.sampleRate * 1.5), b = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let s = 0; for (let j = 0; j < n; j++) { const u = j / n; s += (Math.random() * 2 - 1 - s) * (0.16 * (1 - u) ** 2 + 0.012); d[j] = s * (1 - u) ** 2.2; } }
+    const into = c.createGain(), v = c.createConvolver(), wet = c.createGain(); v.buffer = b; wet.gain.value = 0.32; into.connect(this.rest); into.connect(v); v.connect(wet); wet.connect(this.rest); return this.room = into;
+  }
+  // Coming up again: the sound opens, and drops fall off the feathers.
+  exitWater() {
+    if (!this.ctx || this.muted) return; const c = this.ctx, t = c.currentTime + 0.005, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.noiseBuf; f.type = 'lowpass'; n.connect(f); f.connect(g); g.connect(this.hall()); f.frequency.setValueAtTime(320, t); f.frequency.exponentialRampToValueAtTime(5200, t + 0.13); f.frequency.exponentialRampToValueAtTime(1500, t + 0.4); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.085, t + 0.09); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42); n.start(t, Math.random()); n.stop(t + 0.45);
+    for (let k = 0, at = t + 0.16; k < 6; k++) { at += 0.03 + Math.random() * 0.09; const o = c.createOscillator(), q = c.createGain(), w = 1100 + Math.random() * 1500; o.connect(q); q.connect(this.rest); o.frequency.setValueAtTime(w, at); o.frequency.exponentialRampToValueAtTime(w * 1.35, at + 0.03); q.gain.setValueAtTime(0.0001, at); q.gain.exponentialRampToValueAtTime(0.012, at + 0.005); q.gain.exponentialRampToValueAtTime(0.0001, at + 0.04); o.start(at); o.stop(at + 0.05); }
+  }
   step() { this.noise(0.025, 1500 + Math.random() * 900, 3, 0.022); }
   hiss() { this.noise(0.9, 5200, 0.8, 0.10, 3800); }
   flap() { this.noise(0.07, 420, 1.5, 0.035); }
@@ -102,6 +123,7 @@ export class AudioFx {
   chirps() { for (let i = 0; i < 7; i++) this.chirp(i * 85 + Math.random() * 40); }
   laugh() { for (let i = 0; i < 9; i++) setTimeout(() => this.tone(2900 - i * 130, 0.05, 'triangle', 0.09, 3500 - i * 150), i * 68); }
   call(k) { if (k === 'great') { this.whistle(1.2); setTimeout(() => this.laugh(), 380); } else if (k === 'care') this.alarm(); else if (k === 'wait') this.whistle(0.8); else if (k === 'come') { this.chirp(0); this.chirp(90); this.whistle(1.08); } else if (k === 'laugh') this.laugh(); else if (k === 'nest') { this.whistle(0.9); setTimeout(() => this.whistle(0.9), 420); } else if (k === 'drive') this.whistle(1.15); else { this.chirp(0); this.chirp(110); this.whistle(1); } }
+  caw(v = 1) { const n = 2 + Math.floor(Math.random() * 2), f = 560 + Math.random() * 130; for (let i = 0; i < n; i++) setTimeout(() => { this.tone(f, 0.21, 'sawtooth', 0.030 * v, f * 0.78); this.tone(f * 2.02, 0.19, 'square', 0.008 * v, f * 1.6); this.noise(0.2, 1500, 2.2, 0.05 * v, 1050); }, i * 330); }
   heron() { this.tone(230, 0.32, 'sawtooth', 0.07, 130); this.noise(0.3, 700, 1.2, 0.09, 380); }
   clack() { for (let i = 0; i < 4; i++) setTimeout(() => this.noise(0.03, 2600, 6, 0.2), i * 55); }
   whack() { this.tone(210, 0.06, 'triangle', 0.22, 90); this.noise(0.05, 900, 1.5, 0.2); }

@@ -37,6 +37,11 @@ export class Bird {
   get r() { return B.size * 0.35; }
   get forward() { return this._f.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   // direction the beak points, including pitch
+  // Is the nest near and ahead, nearer to the line of flight than any other perch? Then E goes home.
+  seesHome(n, target) {
+    if (this.perched || this.inWater || this.tucked || this.homing || this.landing || this.netted || this.blackout > 0 || this.leaving > 0) return false; const x = n.x - this.pos.x, y = n.y - this.pos.y, z = n.z - this.pos.z, d = Math.hypot(x, y, z); if (x > -0.4 || d > CONFIG.home.call) return false;
+    const aim = (a, c) => (a * Math.sin(this.yaw) + c * Math.cos(this.yaw)) / (Math.hypot(a, c) || 1), k = aim(x, z); if (k < 0.5) return false; if (!target) return true; const t = target.at; return k > 0.8 && k >= aim(t.x - this.pos.x, t.z - this.pos.z) - (target.rail.spot && target.rail.spot.mate ? 0.03 : 0.05);
+  }
   headDir() { return new THREE.Vector3(0, 0, 1).applyEuler(this.group.rotation); }
 
   // seat: { rail, t }, a place on a branch, an edge or a rope (perches.js). floor: a bridge deck
@@ -139,6 +144,7 @@ export class Bird {
     const vh = this.hSpeed;
 
     // ---------------- landing where you chose (E): the bird flies itself there and flares; any key breaks it off
+    if (controls && this.goHome && !this.homing && input.once('sit')) { this.homing = true; this.homeT = 0; this.landing = null; this.noHome = 0; input.pressed.sit = false; }
     if (controls && !prevIn && !this.landing && input.once('sit') && game.perches.target) { this.landing = { ...game.perches.target, t0: this.time, was: L || R || F || D }; }
     if (this.landing) {
       const g = this.landing, to = g.rail.at(g.t); to.y += 0.13; const gap = to.sub(this.pos), d = gap.length(), key = L || R || F || D; if (!key) g.was = false;
@@ -214,9 +220,16 @@ export class Bird {
     const out = this.pos.x - n.x, dy = this.pos.y - n.y, dz = this.pos.z - n.z, away = Math.hypot(dy, dz), faces = -Math.sin(this.yaw); // faces: 1 = straight at the bank
     const shut = this.inWater || this.tucked || this.leaving > 0 || this.blackout > 0;
     // Coming down on the stick below the hole is a landing there, not a visit to the nest; a flap from there goes in.
-    if (!this.homing && !shut && out > -0.2 && out < 2.6 && away < 0.85 + out * 0.4 && faces > 0.35 && (dy > 0.2 || away < 0.4 || (this.lastFlap < 0.1 && out < 1))) this.homing = true;
-    if (this.homing && (shut || out > 3.2 || away > 2.2)) this.homing = false;
-    if (this.homing) {
+    // A slow bird keeps the narrow rule, so it can still choose the stick; so does everybody while a raider is on the wall.
+    this.noHome = Math.max(0, (this.noHome || 0) - dt); const wideIn = this.speed > 3 && !game.creatures.crabs.climbers.length && !game.creatures.snakes.climbers.length, near = out > -0.2 && out < 2.6 && away < 0.85 + out * 0.4 && faces > 0.35 && (dy > 0.2 || away < 0.4 || (this.lastFlap < 0.1 && out < 1));
+    if (!this.homing && !shut && !this.noHome && (near || (wideIn && out > 0 && out < CONFIG.home.reach && away < 1.4 + out * 0.5 && faces > 0.3))) { this.homing = true; this.homeT = 0; }
+    if (this.homing) { // steering away from the hole, or diving, breaks it off
+      this.homeT += dt; const side = turnTo(this.yaw, Math.atan2(-out, -dz)); this.balk = turn && out > 0.9 && (turn > 0 ? side > -0.15 : side < 0.15) ? (this.balk || 0) + dt : 0; if (shut || this.homeT > 5 || this.balk > 0.45) { this.homing = false; this.noHome = 1; this.balk = 0; }
+    }
+    if (this.homing && out > 1.1) { // still some way off: glide to a point just before the hole
+      const ax = 0.7 - out, d = Math.hypot(ax, dy, dz), sp = clamp(d * 2.4, 3, 7.5), k = 1 - Math.exp(-6 * dt); this.vel.x += (ax / d * sp - this.vel.x) * k; this.vel.y += (-dy / d * sp - this.vel.y) * k; this.vel.z += (-dz / d * sp - this.vel.z) * k; if (this.lastFlap > 0.3 && dy < 0.3) { this.lastFlap = 0; fx.flap(); }
+      if (this.hSpeed > 0.4) this.yaw += turnTo(this.yaw, Math.atan2(this.vel.x, this.vel.z)) * k;
+    } else if (this.homing) {
       const wide = clamp((away - 0.2) / 0.6, 0, 1), k = 1 - Math.exp(-9 * dt); // line up with the hole first, then go in
       this.vel.x += (lerp(-3.6, out > 0.75 ? -1.2 : 0.8, wide) - this.vel.x) * k;
       this.vel.y += (clamp(-dy * 6, -4, 4) - this.vel.y) * k; this.vel.z += (clamp(-dz * 6, -4, 4) - this.vel.z) * k;

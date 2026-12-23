@@ -333,7 +333,7 @@ class Game {
     this.dayT = (this.dayT + dt / CONFIG.day.lengthSeconds * (this.dayT > 0.56 && this.dayT < 0.95 ? CONFIG.day.nightSpeed : 1)) % 1; if (this.state === 'title') this.dayT = 0.085;
 
     this.lookAround(); this.creatures.aim(this.bird, dt); this.bird.update(dt, input, this.world, this.water, this);
-    this.perches.look(this.bird, U.uLevel.value, dt); for (const f of this.friends.values()) f.follow(dt, this);
+    this.perches.look(this.bird, U.uLevel.value, dt); if (this.bird.goHome = this.state === 'play' && this.bird.seesHome(this.world.nest, this.perches.target)) this.perches.target = null; for (const f of this.friends.values()) f.follow(dt, this);
     this.creatures.update(dt, this.bird, this);
     this.creatures.tryCatch(this.bird, this); this.struggle(dt);
     if (this.state !== 'title') this.story.update(dt); const st = this.story.stage.id, nestShows = this.world; nestShows.hatched = this.story.hatched; nestShows.eggs = st === 'gift' || st === 'nest' ? 0 : this.story.left; nestShows.built = this.story.s.built || this.story.s.stage > 1 ? 8 : st === 'nest' ? this.story.s.got : 0; nestShows.heat = st === 'eggs' ? this.story.s.heat : 1; nestShows.mad = approach(nestShows.mad || 0, this.story.angry ? 1 : 0, 2, dt); nestShows.grown = st === 'flood' ? 1 : st !== 'chicks' ? 0 : clamp(this.story.s.got / 24, 0, 0.8);
@@ -391,6 +391,7 @@ class Game {
     if (out) {
       const at = V3(n0.x + 0.2, n0.y + 0.6, n0.z), d = at.distanceTo(b.pos), st = this.story.stage.id; if (d > 6 && (this.quiet < 12 || this.story.cry)) pts.push({ at, kind: 'nest', label: `${st === 'gift' ? 'Your mate' : st === 'eggs' ? `Eggs ${Math.round(this.story.s.heat * 100)}% warm ·` : this.story.angry ? 'Angry young!' : 'Nest'} ${Math.round(d)} m`, ...(this.story.cry ? { color: '#ff9a8a' } : {}) });
       const away = (name, p) => { const q = p.distanceTo(b.pos); return q > 6 ? `${name} ${Math.round(q)} m` : name; }; for (const c of this.creatures.crabs.climbers) if (c.state !== 'fall') pts.push({ at: c.p.clone().setY(c.p.y + 0.3), kind: 'crab', label: away('Crab', c.p) }); for (const s of this.creatures.snakes.climbers) pts.push({ at: s.head.clone().setY(s.head.y + 0.3), kind: 'crab', label: away('Snake', s.head) });
+      if (b.goHome) pts.push({ at: V3(n0.x + 0.15, n0.y, n0.z), kind: 'perch', label: this.input.touchSeen ? '' : 'E · home' });
       const g = b.landing || this.perches.target; if (g) { const p = g.rail.at(g.t); pts.push({ at: p, kind: 'perch', label: b.landing || this.input.touchSeen ? '' : 'E' }); }
       for (const f of this.friends.values()) if (f.to && !(f.perched && f.perched.kind === 'nest')) { const q = f.pos.distanceTo(b.pos); pts.push({ at: f.pos.clone().setY(f.pos.y + 0.45), kind: 'friend', label: `${f.netted ? `Bite ${f.name} free!` : f.name}${f.unwell && !f.netted ? ', hurt' : ''}${q > 25 ? ` ${Math.round(q)} m` : ''}`, color: f.color }); }
       if (st === 'nest' && !b.carrying && !b.inWater) for (const q of this.twigs.near(b.pos)) { const r = q.p.distanceTo(b.pos); pts.push({ at: q.p.clone().setY(q.p.y + 0.25), kind: 'bin', label: `${q.kind === 'leaf' ? 'Leaf' : 'Twig'}${r > 5 ? ` ${Math.round(r)} m` : ''}`, color: '#e8c98a' }); }

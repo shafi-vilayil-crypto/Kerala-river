@@ -108,6 +108,9 @@ the eagle 32%, a crow 7%. While it lasts, height gives no safety from the eagle,
 stay hatched. Snakes or cold can take every egg; then she lays again for one more fine fish. Crabs never get the last
 young one: the mate throws them off, and the fright only makes it hungry. What was fed to the young is never lost.
 
+**Coming home** should be easy, the hunt is the hard part: a bird flying at the hole is led in from 5 m, E (`goHome`) flies it home from 13 m
+(`CONFIG.home`), and diving or steering away breaks it off. With a raider on the wall the pull is narrow, so you can strike.
+
 **Inside the nest** (`src/nestlife.js`). The view turns freely round the chamber and never leaves its walls; the entrance
 is really open, so the river shows. In the doorway a bird keeps watch and can jab at raiders, but warms nothing. On the
 eggs it now and then rises, reaches over one with the bill and rolls it back under the breast, as real kingfishers do;

@@ -1,0 +1,48 @@
+// The front door: who you are and which team you fly for. It works from the first second, long before the
+// forest has loaded: friends see who is playing, press the button, and are let in as soon as the river is ready.
+// Names come from other people, so they only ever go in through textContent.
+import { TEAM_MAX } from './rules.js';
+import { keep, asked, teams, about } from './net.js';
+
+const $ = (id) => document.getElementById(id), NEW = 'new';
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const list = (names) => (names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+class Door {
+  constructor() {
+    const mine = teams(), known = mine.find((t) => t.code === asked); this.game = null; this.choice = null; this.share = 0; this.nudged = false;
+    this.teams = [...(asked ? [{ code: asked, name: known?.name || '', me: known?.me, invited: !known }] : []), ...mine.filter((t) => t.code !== asked)].slice(0, 3); this.pick = this.teams[0]?.code || NEW;
+    $('myName').value = keep.read('name', ''); $('myName').addEventListener('input', () => $('myName').classList.remove('ask'));
+    $('start').addEventListener('submit', (e) => { e.preventDefault(); this.press(); });
+    this.draw(); this.ask(); this.timer = setInterval(() => { if (!document.hidden) this.ask(); }, 6000);
+  }
+  get team() { return this.teams.find((t) => t.code === this.pick) || null; }
+  async ask() { await Promise.all(this.teams.map(async (t) => { t.now = await about(t.code, t.me); if (t.now?.name) t.name = t.now.name; })); if (this.timer) this.draw(); }
+  shut(t) { return !!t && !!t.now && ((t.invited && t.now.error === 'none') || (t.now.on || []).length >= TEAM_MAX); } // no way in
+
+  tell(t) {
+    const a = t.now; if (a === undefined) return 'Looking who is there…'; if (a === null) return 'No connection to the team right now'; if (a.error) return t.invited ? 'This invite link no longer works' : 'Your nest is waiting';
+    const on = a.on || [], off = a.off ? `${a.off} offline` : ''; if (on.length >= TEAM_MAX) return `${list(on)} are playing. All ${TEAM_MAX} places are taken right now`;
+    return [on.length ? `${list(on)} ${on.length > 1 ? 'are' : 'is'} playing now` : 'Nobody is flying right now', off].filter(Boolean).join(' · ');
+  }
+  draw() {
+    const t = this.team, box = $('teams'), focus = document.activeElement?.dataset?.team; box.hidden = !this.teams.length;
+    const card = (code, name, small, cls = '') => { const b = el('button', cls); b.type = 'button'; b.dataset.team = code; b.setAttribute('aria-pressed', code === this.pick); b.append(el('b', '', name), el('small', '', small)); b.disabled = !!this.choice; b.addEventListener('click', () => { this.pick = code; this.draw(); if (code === NEW) $('teamName').focus(); }); return b; };
+    box.replaceChildren(...this.teams.map((q) => { const b = card(q.code, q.name || 'Your friends’ team', this.tell(q), (q.now?.on || []).length ? 'live' : ''); if (q.invited) b.prepend(el('em', '', 'You are invited')); return b; }), card(NEW, 'Start a new team', 'Name your own nest and invite friends'));
+    if (focus) box.querySelector(`[data-team="${focus}"]`)?.focus();
+    $('teamRow').hidden = !!t; const on = t?.now?.on || [], alone = t && t.now && !t.now.error && !on.length; $('doorTell').hidden = !alone; $('doorTell').textContent = 'Fly on your own for now. What you catch counts for the team, and your friends see you when they come.';
+    const b = $('startButton'); b.disabled = !!this.choice || this.shut(t);
+    b.textContent = this.choice ? (this.share < 1 ? `You are in. Growing the forest… ${Math.round(this.share * 100)}%` : 'You are in. Almost there…') : !t ? 'Start flying' : on.length && !this.shut(t) ? `Play with ${on.length > 2 ? `${on[0]} and ${on.length - 1} more` : list(on)}` : 'Enter the team';
+    $('loading').hidden = !!this.game || !!this.choice; $('loading').firstElementChild.style.width = `${Math.round(this.share * 100)}%`;
+  }
+  progress(k) { const was = Math.round(this.share * 100); this.share = k; if (Math.round(k * 100) === was) return; if (this.choice) this.draw(); else $('loading').firstElementChild.style.width = `${Math.round(k * 100)}%`; }
+  press() {
+    const t = this.team, name = $('myName'); if (this.choice || this.shut(t)) return;
+    if (!name.value.trim() && !this.nudged) { this.nudged = true; name.classList.add('ask'); name.placeholder = t ? 'Type your name, so your friends know you' : 'What shall we call you?'; name.focus(); return; }
+    document.activeElement?.blur(); this.choice = [name.value, t ? t.name : $('teamName').value, t ? t.code : null]; this.draw(); if (this.game) this.enter();
+  }
+  open(game) { this.game = game; if (this.choice) this.enter(); else this.draw(); } // the river is ready
+  enter() { clearInterval(this.timer); this.timer = 0; this.game.begin(...this.choice); }
+  broken(text) { clearInterval(this.timer); this.timer = 0; const b = $('startButton'); b.disabled = true; b.textContent = text; $('loading').hidden = true; }
+}
+export const door = new Door();

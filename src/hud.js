@@ -13,12 +13,11 @@ const nameAt = (z) => nearestPlace(z).name;
 
 export class HUD {
   constructor() {
-    this.el = {}; for (const id of ['stageName', 'got', 'progressFill', 'eggs', 'kids', 'score', 'clock', 'where', 'depth', 'breath', 'breathFill', 'toasts', 'overlay', 'card', 'cardText', 'cardAction', 'controls', 'vignette', 'hint', 'marks', 'points', 'crew', 'banner', 'start', 'myName', 'teamName', 'teamRow', 'invitedTo', 'pages', 'callMenu', 'grip', 'gripFill', 'purse', 'here']) this.el[id] = $(id);
+    this.el = {}; for (const id of ['stageName', 'got', 'progressFill', 'eggs', 'kids', 'score', 'clock', 'where', 'depth', 'breath', 'breathFill', 'toasts', 'overlay', 'card', 'cardText', 'cardAction', 'controls', 'vignette', 'hint', 'marks', 'points', 'crew', 'banner', 'start', 'pages', 'callMenu', 'grip', 'gripFill', 'purse', 'here']) this.el[id] = $(id);
     this.el.h1 = this.el.card.querySelector('h1'); this.el.h2 = this.el.card.querySelector('h2'); this.lastToast = { text: '', t: 0 };
   }
   wire(game) {
     this.game = game; const E = this.el;
-    E.start.addEventListener('submit', (e) => { e.preventDefault(); if (game.state !== 'title') return; document.activeElement?.blur(); game.begin(E.myName.value, E.teamName.value); });
     for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); if (game.state === 'title') return; if (b.dataset.open === 'board') game.refreshBoard(); this.open(b.dataset.open); game.state = 'card'; });
     E.callMenu.replaceChildren(...Object.entries(CALLS).map(([k, c], i) => { const b = el('button'), w = el('span'); b.type = 'button'; b.dataset.say = k; w.append(el('b', '', c.ml), el('small', '', `${c.say} · ${c.en}`)); b.append(el('kbd', '', `${i + 1}`), w); return b; }));
     this.wireVoice(game); $('callButton').addEventListener('click', () => { E.callMenu.classList.toggle('shown'); $('callButton').blur(); }); for (const b of document.querySelectorAll('[data-say]')) b.addEventListener('click', () => { E.callMenu.classList.remove('shown'); b.blur(); game.say(b.dataset.say); });
@@ -50,8 +49,8 @@ export class HUD {
 
   // the birds in your team, top right
   team(game) {
-    const E = this.el, on = new Set([game.net.me, ...game.friends.keys()]), rows = game.team.members.filter((m) => on.has(m[0]) || m[0] === 'me').slice(0, 4), have = new Set(rows.map((r) => r[0])); for (const f of game.friends.values()) if (!have.has(f.id)) rows.push([f.id, f.name, 0]); if (!rows.length) rows.push(['me', game.net.name || 'You', 0]);
-    E.crew.replaceChildren(el('b', '', game.net.team || ''), ...rows.map((m) => { const r = el('div'), d = el('i'), f = game.friends.get(m[0]); d.style.background = f ? f.color : COLORS[0]; const v = game.voice.of(f ? m[0] : game.net.me); if (v) r.className = `v-${v}`; r.append(d, el('span', '', m[1]), el('s', ''), el('em', '', `${m[2]}`)); return r; }));
+    const E = this.el, on = new Set([game.net.me, ...game.friends.keys()]), rows = game.team.members.filter((m) => on.has(m[0]) || m[0] === 'me').slice(0, 4), have = new Set(rows.map((r) => r[0])); for (const f of game.friends.values()) if (!have.has(f.id)) rows.push([f.id, f.name, 0]); const off = game.net.online ? game.team.members.filter((m) => !on.has(m[0]) && m[0] !== 'me').length : 0; if (!rows.length) rows.push(['me', game.net.name || 'You', 0]);
+    E.crew.replaceChildren(el('b', '', game.net.team || ''), ...rows.map((m) => { const r = el('div'), d = el('i'), f = game.friends.get(m[0]); d.style.background = f ? f.color : COLORS[0]; const v = game.voice.of(f ? m[0] : game.net.me); if (v) r.className = `v-${v}`; r.append(d, el('span', '', m[1]), el('s', ''), el('em', '', `${m[2]}`)); return r; }), ...(off ? [el('small', '', `${off} offline`)] : []));
   }
 
   // ---------------------------------------------------------------- voice
@@ -90,10 +89,7 @@ export class HUD {
 
   // ---------------------------------------------------------------- cards
   show(kind, big, small, action) { const E = this.el; if (this.game?.input.touchSeen || matchMedia('(pointer: coarse)').matches) action = action.replace(/^.*tap( outside)? to/i, 'Tap to'); E.card.scrollTop = 0; document.body.classList.add('carded'); E.overlay.className = kind; E.h1.textContent = big; E.h2.textContent = small; E.cardAction.textContent = action; E.controls.style.display = kind === 'help' ? '' : 'none'; E.cardText.style.display = E.start.style.display = kind === 'title' ? '' : 'none'; for (const p of E.pages.children) p.hidden = p.id !== `page-${kind}`; }
-  async showTitle(net) {
-    const E = this.el; this.show('title', 'PONMAN', 'പൊന്മാൻ · Kingfisher of the Chaliyar', ''); E.myName.value = net.name || ''; E.teamName.value = net.saved ? net.saved.name : ''; $('startButton').textContent = net.saved || net.invited ? 'Fly' : 'Start flying'; $('startButton').disabled = false;
-    if (net.invited) { E.teamRow.hidden = true; E.invitedTo.hidden = false; E.invitedTo.textContent = 'Your friends are waiting for you.'; const a = await net.about(net.invited); if (a && a.name) E.invitedTo.textContent = `You are invited to ${a.name}${a.members.length ? `, with ${a.members.slice(0, 4).join(', ')}` : ''}.`; }
-  }
+  showTitle() { this.show('title', 'PONMAN', 'പൊന്മാൻ · Kingfisher of the Chaliyar', ''); } // the rest is door.js
   showCenter(big, small, action) { this.show('center', big, small, action); }
   showHelp() { this.show('help', 'How to fly', '', 'H or tap to close'); }
   open(what) { this[`page_${what}`]?.(); }
@@ -125,7 +121,7 @@ export class HUD {
   }
   page_invite() {
     const g = this.game, box = $('page-invite'), on = g.net.online; if (!on) box.replaceChildren(el('p', '', 'The team server cannot be reached right now, so friends cannot join. Your own nest is kept on this device.'));
-    else { const i = el('input'), b = el('button', 'main', navigator.share ? 'Send to a friend' : 'Copy the link'), n = el('p', 'dim', 'Up to four birds can fly together. Anyone with this link can join, so share it only with friends.'); i.readOnly = true; i.value = g.net.link; i.setAttribute('aria-label', 'Invite link'); b.type = 'button'; b.addEventListener('click', async () => { try { if (navigator.share) await navigator.share({ title: 'Ponman', text: `Come and fly with ${g.net.team}`, url: g.net.link }); else { await navigator.clipboard.writeText(g.net.link); b.textContent = 'Copied'; } } catch { i.focus(); i.select(); } }); box.replaceChildren(i, b, n); }
+    else { const i = el('input'), b = el('button', 'main', navigator.share ? 'Send to a friend' : 'Copy the link'), n = el('p', 'dim', 'Up to four birds can fly together. Anyone with this link can join, so share it only with friends. The address of this page is the same link.'); i.readOnly = true; i.value = g.net.link; i.setAttribute('aria-label', 'Invite link'); b.type = 'button'; b.addEventListener('click', async () => { try { if (navigator.share) await navigator.share({ title: 'Ponman', text: `Come and fly with ${g.net.team}`, url: g.net.link }); else { await navigator.clipboard.writeText(g.net.link); b.textContent = 'Copied'; } } catch { i.focus(); i.select(); } }); box.replaceChildren(i, b, n); }
     this.show('invite', 'Fly with friends', g.net.team || '', matchMedia('(pointer: coarse)').matches ? 'Tap outside to close' : 'I or tap outside to close');
   }
   season(d, by, game) { const w = ['The nest is empty', 'One young kingfisher is on the wing', 'Two young kingfishers are on the wing', 'All three are on the wing'][d.young] || ''; this.show('center', `Season ${d.n} complete`, `${w}${by ? `. Fish brought home: ${by}` : ''}`, 'The river falls, and she is calling again. Tap to go on'); if (game.state === 'play') game.state = 'card'; }

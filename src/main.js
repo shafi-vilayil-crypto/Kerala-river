@@ -14,6 +14,7 @@ import { U } from './materials.js';
 import { Pipeline, LEVELS } from './render.js';
 import { loadAssets } from './assets.js';
 import { Net, keep } from './net.js';
+import { door } from './door.js';
 import { Story } from './story.js';
 import { Friend, Mate, Fledgling, pack, COLORS } from './friends.js';
 import { Journal } from './journal.js';
@@ -82,9 +83,10 @@ class Game {
     this.view = 'chase'; this.friends = new Map(); this.flock = [this.bird]; this.pings = []; this.team = { score: 0, seasons: 0, members: [] };
     this.litter = new Litter(this.world); this.hyacinth = new Hyacinth(this.world); this.deep = new Deep(this.world, (k) => [this.creatures.held[k] || this.creatures.held.paral, this.creatures.mat]); this.fishers = new Fishers(this.world, (k) => [this.creatures.held[k], this.creatures.mat]); this.outfalls = new Outfalls(this.world); this.eagle = new Eagle(this.world); this.farm = new Farm(this.world, this.creatures); this.bird.gulpFx = this.fx; this.mate = new Mate(this.scene, this.world); this.young = new Fledgling(this.scene); this.journal = new Journal(this); this.net = new Net(this.wires());
     this.voice = new Voice({ send: (d, to) => this.net.send(to ? { t: 'v', to, d } : { t: 'v', d }), changed: () => { this.fx.duck(this.voice.someone || this.voice.live); this.hud.voice(this); }, trouble: (id) => this.toast(`Voice could not reach ${this.nameOf(id)}. Some networks block it; the calls still work.`, '#ffd27a') }); this.story = new Story(this);
-    this.voice.loud(this.levels.voice / 100); this.reset(); this.story.load(keep.read('season', null)); this.state = 'title'; this.phone = new Phone(this); this.hud.wire(this); this.hud.showTitle(this.net); this.refreshBoard();
+    this.voice.loud(this.levels.voice / 100); this.reset(); this.story.load(keep.read('season', null)); this.state = 'title'; this.phone = new Phone(this); this.hud.wire(this); this.hud.showTitle(); this.refreshBoard();
     window.addEventListener('blur', () => this.voice.hold(false)); // never leave a microphone open behind another window
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.voice.hold(false); this.net.send({ t: 'away', v: document.hidden }); this.last = performance.now(); });
+    for (const e of ['click', 'touchend', 'keydown']) window.addEventListener(e, () => this.fx.resume(), { passive: true }); // a browser may keep the sound back until the next touch
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.last = performance.now();
@@ -106,8 +108,8 @@ class Game {
   // ---------------------------------------------------------------- what the team server tells us
   wires() {
     return {
-      joined: (m) => { const fresh = !m.season; this.story.load(m.season || this.story.s); this.news = m.news || []; this.hud.team(this); if (this.net.invited) this.toast(`You joined ${m.team}`, '#9be7ff'); this.refreshBoard(); this.voice.joined(this.net.me); if (fresh) this.story.share(true); if (this.news.length) this.hud.news(this.news); },
-      refused: (why) => { this.net.stopped = true; if (this.net.invited) { this.net.invited = null; history.replaceState(null, '', location.pathname); } this.toast(why === 'full' ? 'That team already has four birds in the air. Flying alone for now.' : 'That invite link no longer works. Flying alone for now.', '#ffd27a'); },
+      joined: (m) => { this.meet = true; const fresh = !m.season; this.story.load(m.season || this.story.s); this.news = m.news || []; this.hud.team(this); if (this.net.invited) this.toast(`You joined ${m.team}`, '#9be7ff'); this.refreshBoard(); this.voice.joined(this.net.me); if (fresh) this.story.share(true); if (this.news.length) this.hud.news(this.news); },
+      refused: (why) => { this.net.stopped = true; if (why === 'none') history.replaceState(null, '', location.pathname); this.toast(why === 'full' ? 'That team already has four birds in the air. Flying alone for now.' : 'That invite link no longer works. Flying alone for now.', '#ffd27a'); },
       elsewhere: () => this.toast('You are flying in another tab, so this one flies alone', '#ffd27a'),
       alone: () => this.hud.team(this), offline: () => { this.roster([], this.net.host); this.toast('The line dropped. You can keep flying.', '#ffd27a'); this.creatures.becomeHost(); },
       roster: (on, before) => this.roster(on, before),
@@ -122,12 +124,12 @@ class Game {
   }
   roster(on, before) {
     const me = this.net.me, ids = new Set(on.map((o) => o[0])); if (this.net.online) this.voice.roster(ids); for (const [id, f] of this.friends) if (!ids.has(id)) { f.remove(); this.friends.delete(id); this.toast(`${f.name} flew home`, '#cfe6ea'); if (this.story.lead && this.story.lead.who === id) { this.story.lead = null; this.young.end(); } }
-    for (const [id, name] of on) if (id !== me && !this.friends.has(id)) { const f = new Friend(this.scene, id, name); f.color = COLORS[(this.friends.size + 1) % 4]; this.friends.set(id, f); this.toast(`${name} is here!`, f.color); this.fx.whistle(1.2); }
-    this.bird.id = me; this.flock = [this.bird, ...this.friends.values()]; const guest = this.net.guest; if (guest && !this.creatures.told) this.creatures.becomeGuest(); if (!guest && this.creatures.told) this.creatures.becomeHost(); if (this.net.online && !guest) this.story.share(false); this.hud.team(this);
+    for (const [id, name] of on) if (id !== me && !this.friends.has(id)) { const f = new Friend(this.scene, id, name); f.color = COLORS[(this.friends.size + 1) % 4]; this.friends.set(id, f); this.toast(this.meet ? `${name} is playing` : `${name} is here!`, f.color); this.fx.whistle(1.2); }
+    this.meet = false; this.bird.id = me; this.flock = [this.bird, ...this.friends.values()]; const guest = this.net.guest; if (guest && !this.creatures.told) this.creatures.becomeGuest(); if (!guest && this.creatures.told) this.creatures.becomeHost(); if (this.net.online && !guest) this.story.share(false); this.hud.team(this);
   }
   nameOf(id) { if (id === this.net.me) return 'You'; const f = this.friends.get(id), r = this.team.members.find((m) => m[0] === id); return f ? f.name : r ? r[1] : 'A friend'; }
-  begin(name, team) {
-    const N = this.net; N.start(name, team, N.invited || (N.saved && team === N.saved.name ? N.saved.code : null)); this.bird.id = N.me; this.fx.init(); this.fx.resume(); this.state = 'play'; this.hud.hide(); this.time = 0; this.hud.team(this);
+  begin(name, team, code) {
+    const N = this.net; N.start(name, team, code); this.bird.id = N.me; this.fx.init(); this.fx.resume(); this.state = 'play'; this.hud.hide(); this.time = 0; this.hud.team(this);
     const t = today(Date.now()); setTimeout(() => this.stageBegan(this.story.stage), 600); setTimeout(() => this.toast(`${t.news}. ${this.fishName(t.fish)} earn 2 extra today.`, '#cfe6ea'), 9000);
   }
   fishName(k) { return { paral: 'Paral', manjakoori: 'Manjakoori', karimeen: 'Karimeen', varaal: 'Varaal', kuyil: 'Kuyil', chemmeen: 'Chemmeen', thilapia: 'Thilapia' }[k]; }
@@ -431,7 +433,6 @@ class Game {
 }
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: location.search.includes('debug') });
-const action = document.getElementById('startButton');
-loadAssets(renderer, (k) => { action.textContent = `Growing the forest… ${Math.round(k * 100)}%`; })
-  .then(() => new Promise((r) => setTimeout(r, 30))).then(() => { window.game = new Game(renderer); })
-  .catch((e) => { console.error(e); action.textContent = 'Something did not load. Please refresh the page.'; });
+loadAssets(renderer, (k) => door.progress(k))
+  .then(() => new Promise((r) => setTimeout(r, 30))).then(() => { window.game = new Game(renderer); door.open(window.game); })
+  .catch((e) => { console.error(e); door.broken('Something did not load. Please refresh the page.'); });

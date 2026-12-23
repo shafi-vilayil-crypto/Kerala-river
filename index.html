@@ -54,9 +54,11 @@
         <p id="cardText">One monsoon on a real Kerala river. Wait, watch and dive for fish. Win a mate, guard the eggs, raise the young, and lead them out before the water rises. Alone, or with up to three friends.</p>
         <form id="start" autocomplete="off">
           <label>Your name<input id="myName" maxlength="16" placeholder="A nickname is best" enterkeyhint="go" /></label>
+          <div id="teams" role="group" aria-label="Your teams" hidden></div>
           <label id="teamRow">Team name<input id="teamName" maxlength="22" placeholder="Name your nest" enterkeyhint="go" /></label>
-          <p id="invitedTo" hidden></p>
-          <div class="go"><button id="startButton" class="main" disabled>Loading</button><button id="fullButton" type="button">Full screen</button></div>
+          <p id="doorTell" hidden></p>
+          <div class="go"><button id="startButton" class="main">Start flying</button><button id="fullButton" type="button">Full screen</button></div>
+          <div id="loading" role="img" aria-label="The river is loading"><i></i></div>
           <p class="fine">Both names appear on the public team board.</p>
         </form>
         <table id="controls" style="display:none"><tbody class="keys">
@@ -108,6 +110,7 @@
     </div>
     <div id="vignette"></div>
   </div>
+  <script type="module" src="src/door.js"></script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

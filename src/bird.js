@@ -24,7 +24,7 @@ export class Bird {
   reset(pos, yaw) {
     this.pos.copy(pos); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.roll = 0;
     this.floating = false; this.floatT = 0; this.tucked = false; this.inWater = false; this.breath = B.breathSeconds; this.blackout = 0;
-    this.wetness = 0; this.hurt = 0; this.wound = 0; this.swallow = null; this.netted = null; this.tangle = 0; this.carrying = null; this.perched = { kind: 'ground' }; this.fold = 0; this.wingT = 0;
+    this.wetness = 0; this.hurt = 0; this.wound = 0; this.swallow = null; this.netted = null; this.tangle = 0; this.carrying = null; this.perched = { kind: 'ground' }; this.fold = 1; this.wingT = 0;
     this.flapCd = 0; this.lastFlap = 9; this.time = 0; this.homing = false; this.landing = null; this.walking = 0; this.hop = 0; this.leaving = 0; this.keyHeld = false; this.lastTransition = -9; this.shakeOff = 0;
     if (this.fishMesh) { this.beakSlot.remove(this.fishMesh); this.fishMesh = null; }
     this.sync();

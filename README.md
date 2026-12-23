@@ -91,6 +91,7 @@ src/main.js       game loop and cameras   <- start here
 src/config.js     numbers that decide how it feels
 src/rules.js      points, prices and river health, shared by game and server
 src/net.js        team connection, and playing without one
+src/door.js       the first screen: your name, your teams, who is playing now
 src/story.js      the season: mate, eggs, chicks, flood
 src/friends.js    other players, the mate, the young
 src/litter.js     litter, bins, carrying and tangling

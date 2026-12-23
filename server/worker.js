@@ -15,7 +15,7 @@ export default {
     if (what === 'board') return json(await board(env).top(String(url.searchParams.get('me') || '').slice(0, 20)));
     if (!CODE.test(code || '')) return json({ error: 'code' }, 404);
     const room = env.ROOM.get(env.ROOM.idFromName(code));
-    if (what === 'team') return json(await room.about());
+    if (what === 'team') return json(await room.about(String(url.searchParams.get('me') || '').slice(0, 8)));
     if (what === 'room') {
       if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
       const from = req.headers.get('origin'); if (from && new URL(from).host !== url.host) return json({ error: 'origin' }, 403);
@@ -27,7 +27,10 @@ export default {
 
 export class Room extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.rate = new Map(); ctx.blockConcurrencyWhile(async () => { this.team = (await ctx.storage.get('team')) || null; }); }
-  about() { return this.team ? { name: this.team.name, birds: this.birds().length, members: Object.values(this.team.members).map((m) => m.name).slice(0, 8) } : { error: 'none' }; }
+  about(me) { // for the front door: who else is playing, and how many are not
+    if (!this.team) return { error: 'none' }; const on = this.birds().filter((b) => b.a.pid !== me), here = new Set(on.map((b) => b.a.pid));
+    return { name: this.team.name, on: on.map((b) => b.a.name).slice(0, TEAM_MAX), off: Object.values(this.team.members).filter((m) => m.pid !== me && !here.has(m.pid)).length };
+  }
   birds() { return this.ctx.getWebSockets().map((ws) => ({ ws, a: ws.deserializeAttachment() })).filter((b) => b.a && b.a.pid).sort((p, q) => !!p.a.away - !!q.a.away || p.a.at - q.a.at || p.a.seq - q.a.seq); }
   save() { return this.ctx.storage.put('team', this.team); }
 

@@ -28,6 +28,17 @@ Each one should be true, visible, and something players can turn around.
 - [ ] Joystick for touch, gamepad *(gfi)*
 - [ ] Malayalam text throughout
 
+## The look, bit by bit
+In this order: each step is small and seen everywhere.
+- [ ] Soft shade where things meet: grass and ground, bird and branch, under roofs (ambient occlusion)
+- [ ] Calmer, truer greens: every tree its own tone, dry and young leaves among the old
+- [ ] Sharper shadows close by, softer ones far away (two shadow pictures instead of one)
+- [ ] Softer feathers for the sitting bird, seen from close up
+- [ ] Monsoon air: mist over the water at dawn, wet leaves and drips after rain
+- [ ] Houses, boats and the bridge weathered: moss, stains, faded paint
+- [ ] Rounder hills and fuller trees in the distance
+- [ ] Banks with roots, fallen leaves, foam and drifting twigs
+
 ## The map
 - [ ] More real places between Edavanna and Areekode, one line each in `src/places.js` *(gfi)*
 - [ ] New things to build there: tea shop, boat jetty, church, school *(gfi)*

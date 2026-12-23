@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Ponman · Phone controller</title>
+  <meta name="robots" content="noindex" /><meta name="theme-color" content="#07131b" />
+  <meta name="mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="stylesheet" href="pad.css" /><link rel="icon" href="assets/icon-192.png" />
+</head>
+<body>
+  <main id="pad" hidden>
+    <header><span id="state"><i></i><b>Connecting</b></span><span id="points"></span><span id="power"></span><span class="gap"></span><button id="tiltButton" type="button">Tilt</button><button id="callsButton" type="button">Calls</button><button id="viewButton" type="button">View</button><button id="moreButton" type="button">More</button></header>
+    <div id="stick" aria-label="Steer"><i></i><span>turn</span></div>
+    <div id="look"><p id="tell"></p><div id="acts"></div></div>
+    <div id="keys"><button id="dive" type="button">▼<small>Dive</small></button><button id="flap" type="button">▲<small id="flapWord">Flap</small></button></div>
+    <div id="sheet" hidden></div>
+  </main>
+  <section id="front"><h1>PONMAN</h1><p id="frontTell">Hold the phone sideways with both hands, like a steering wheel.</p><button id="go" type="button">Start with tilt</button><button id="noTilt" type="button">Use the thumb stick</button><p id="fine">Tilt left and right to turn, tip forward to dive, tip back to climb.</p></section>
+  <script type="module" src="src/padphone.js"></script>
+</body>
+</html>

@@ -141,7 +141,7 @@ export class Bird {
 
     const prevIn = this.inWater;
     this.tucked = D;
-    const turn = (R ? 1 : 0) - (L ? 1 : 0);
+    const turn = clamp((R ? 1 : 0) - (L ? 1 : 0) + (controls ? input.steer : 0), -1, 1); // a phone steers softly, keys all the way
     const vh = this.hSpeed;
 
     // ---------------- landing where you chose (E): the bird flies itself there and flares; any key breaks it off

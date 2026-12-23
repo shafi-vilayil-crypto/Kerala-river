@@ -28,6 +28,7 @@ import { Voice } from './voice.js';
 import { Perches } from './perches.js';
 import { Skill } from './skill.js';
 import { Eyes, VIEWS, VIEW_TOLD } from './view.js';
+import { Pad } from './pad.js';
 import { Phone } from './phone.js';
 import { Hyacinth } from './hyacinth.js';
 import { Wind } from './wind.js';
@@ -102,7 +103,7 @@ class Game {
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.last = performance.now();
-    this.wall = 0; this.watchPicture();
+    this.wall = 0; this.watchPicture(); this.pad = new Pad(this); document.getElementById('padButton').addEventListener('click', () => this.pad.open());
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -319,7 +320,7 @@ class Game {
   }
 
   update(raw) {
-    const input = this.input; this.talkKey(input);
+    const input = this.input; this.pad.update(); this.talkKey(input); if (input.once('phone')) this.pad.open();
     if (input.once('mute')) { this.setMuted(!this.fx.muted); this.toast(this.fx.muted ? 'Muted' : 'Sound on'); }
     if (input.once('view')) this.setView(VIEWS[(VIEWS.indexOf(this.view) + 2) % 3]); // from the whole bird to its eyes, then to the river alone
     if (input.once('quality')) { const q = ['high', 'medium', 'low'], n = q[(q.indexOf(this.pipeline.quality) + 1) % 3]; this.fixedQuality = true; this.pipeline.setQuality(n); this.toast(`Picture quality: ${n}`); }

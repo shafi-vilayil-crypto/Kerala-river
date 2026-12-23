@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 rm -rf dist && mkdir dist
-cp index.html style.css manifest.webmanifest dist/
+cp index.html style.css pad.html pad.css manifest.webmanifest dist/
 cp -R src assets dist/
 for f in dist/src/*.js; do node --check "$f"; done
 # The browser may load only what the game needs. The import map in index.html is allowed by its fingerprint.

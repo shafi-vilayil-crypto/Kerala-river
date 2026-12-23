@@ -1,9 +1,11 @@
 // Ponman's little server, for Cloudflare Workers.
 //   Room   one per Realm (called `team` in the code): up to four birds, who passes messages for whom, the shared nest and the score
 //   Board  one for everybody: this week's teams
+//   Pad    one per computer that is steered by a phone: introduces the two, and keeps nothing
 // The game itself runs in the browsers. One of them (the host) looks after the nest and the animals.
 import { DurableObject } from 'cloudflare:workers';
 import { HIDDEN } from './hidden.js';
+import { PAD_CODE } from '../src/padlink.js';
 import { dare, crashCost, TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -18,8 +20,12 @@ export default {
     const url = new URL(req.url), [, api, what, code] = url.pathname.split('/');
     if (api !== 'api') return env.ASSETS.fetch(req);
     const ip = req.headers.get('cf-connecting-ip'); if (req.method !== 'GET') return json({ error: 'method' }, 405);
-    if (!(await may(what === 'room' ? env.OPENS : env.ASKS, ip))) return json({ error: 'slow down' }, 429);
+    if (!(await may(what === 'room' || what === 'pad' ? env.OPENS : env.ASKS, ip))) return json({ error: 'slow down' }, 429);
     if (what === 'board') return json(await board(env).top(String(url.searchParams.get('me') || '').slice(0, 20)));
+    if (what === 'pad') {
+      if (!PAD_CODE.test(code || '')) return json({ error: 'code' }, 404); if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
+      const from = req.headers.get('origin'); if (from && !sameHost(from, url.host)) return json({ error: 'origin' }, 403); return env.PAD.get(env.PAD.idFromName(code)).fetch(req);
+    }
     if (!CODE.test(code || '')) return json({ error: 'code' }, 404);
     const room = env.ROOM.get(env.ROOM.idFromName(code));
     if (what === 'team') return json(await room.about(String(url.searchParams.get('me') || '').slice(0, 8)));
@@ -134,6 +140,27 @@ export class Room extends DurableObject {
   async webSocketClose(ws) { await this.gone(ws); }
   async webSocketError(ws) { await this.gone(ws); }
   async alarm() { if (this.birds().length) return this.ctx.storage.setAlarm(Date.now() + 864e5); await this.ctx.storage.deleteAll(); this.team = null; }
+}
+
+// A computer and the phone that steers it. Whatever one says goes to the other, and nothing is stored.
+export class Pad extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.rate = new Map(); }
+  one(as, but) { return this.ctx.getWebSockets(as).find((ws) => ws !== but && ws.readyState === 1 && !(ws.deserializeAttachment() || {}).gone); }
+  fetch(req) {
+    const q = new URL(req.url).searchParams, as = q.get('as'), key = q.get('k') || ''; if ((as !== 'screen' && as !== 'phone') || !/^[a-f0-9]{16}$/.test(key)) return json({ error: 'who' }, 400);
+    const [mine, theirs] = Object.values(new WebSocketPair()), old = this.one(as), other = this.one(as === 'screen' ? 'phone' : 'screen'); this.ctx.acceptWebSocket(theirs, [as]); theirs.serializeAttachment({ as, key });
+    if (as === 'screen' && old && old.deserializeAttachment().key !== key) { theirs.serializeAttachment({ as, key, gone: true }); theirs.send('{"t":"no"}'); return new Response(null, { status: 101, webSocket: mine }); } // nobody can pretend to be your computer
+    if (old) { old.serializeAttachment({ ...old.deserializeAttachment(), gone: true }); old.close(4001, 'opened somewhere else'); } // the phone that scanned last steers
+    theirs.send(JSON.stringify({ t: 'there', v: !!other })); if (other) other.send('{"t":"there","v":true}'); return new Response(null, { status: 101, webSocket: mine });
+  }
+  webSocketMessage(ws, raw) {
+    if (typeof raw !== 'string' || raw.length > 6000) return ws.close(1009, 'too big'); const a = ws.deserializeAttachment() || {}; if (a.gone) return ws.close(4003, 'taken');
+    const now = Date.now(), r = this.rate.get(ws) || { t: now, n: 0 }; if (now - r.t > 1000) { r.t = now; r.n = 0; } this.rate.set(ws, r); if (++r.n > 90) { if (r.n > 400) ws.close(1008, 'too fast'); return; }
+    if (raw.startsWith('{"t":"there"')) return; const to = this.one(a.as === 'screen' ? 'phone' : 'screen'); if (to) try { to.send(raw); } catch { /* it is closing */ }
+  }
+  gone(ws) { const a = ws.deserializeAttachment() || {}; this.rate.delete(ws); if (a.gone) return; ws.serializeAttachment({ ...a, gone: true }); const to = this.one(a.as === 'screen' ? 'phone' : 'screen'); if (to && !this.one(a.as, ws)) try { to.send('{"t":"there","v":false}'); } catch { /* it is closing */ } }
+  webSocketClose(ws) { this.gone(ws); }
+  webSocketError(ws) { this.gone(ws); }
 }
 
 export class Board extends DurableObject {

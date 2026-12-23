@@ -221,3 +221,12 @@ the horizon line stays glued to the water.
 deep tint and an ambient light level. Light below 1 multiplies the whole
 frame with a bluish tint at the end of rendering; stars and fireflies
 fade in below ~0.7.
+
+## The phone as a controller
+
+The computer shows a QR code with a fresh ten-letter code (`src/qr.js`). The phone opens `pad.html`; the `Pad` object on the
+server introduces the two and then they talk directly (WebRTC). The direct line never repeats a lost message: each one holds the
+lean, what is held and how often every button was pressed, so the next one makes up for it. Without a direct line the server
+passes the messages on. If the phone is silent for half a second, everything is let go. The phone can only press what is in
+`PRESSES` (`src/padlink.js`), and tilting never moves a sitting bird or breaks off a landing. Nothing is stored.
+Web Bluetooth was looked at and left out: iPhones do not have it, and a web page cannot be a Bluetooth controller.

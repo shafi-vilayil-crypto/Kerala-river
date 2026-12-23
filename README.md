@@ -35,6 +35,7 @@ npm test           # checks the team server (needs npm run team in another windo
 | River · Realms · Journal · Invite | C · B · J · I |
 | Picture quality · mute · rest · help | Q · M · P · H |
 | Settings: how loud the river, the birds and your friends are | O |
+| Your phone as the controller, the game on the computer | K, or the Phone button: scan the code with the phone's camera. Tilt to turn, tip forward to dive, tip back to climb, or use the thumb stick |
 | Phone or tablet | buttons appear on the first touch |
 
 - **Wait before you dive.** Fish shy away from movement above them. Sit still and they come up.
@@ -127,6 +128,8 @@ src/config.js     numbers that decide how it feels
 src/solid.js      what the bird cannot fly through
 src/skill.js      points for fine flying
 src/view.js       the three views
+pad.html, pad.css, src/padphone.js   the phone as a controller: what the phone shows and sends
+src/pad.js, src/padlink.js, src/qr.js   the computer's side, the line between the two, the QR code
 src/rules.js      points, prices and river health, shared by game and server
 src/net.js        team connection, and playing without one
 src/door.js       the first screen: your name, your Realms, who is playing now

@@ -4,12 +4,12 @@
   "main": "server/worker.js",
   "compatibility_date": "2025-09-01",
   "assets": { "directory": "./dist", "binding": "ASSETS" },
-  "durable_objects": { "bindings": [ { "name": "ROOM", "class_name": "Room" }, { "name": "BOARD", "class_name": "Board" } ] },
+  "durable_objects": { "bindings": [ { "name": "ROOM", "class_name": "Room" }, { "name": "BOARD", "class_name": "Board" }, { "name": "PAD", "class_name": "Pad" } ] },
   // per internet address and minute: questions to the server, lines opened, new Realms made
   "ratelimits": [
     { "name": "ASKS", "namespace_id": "4101", "simple": { "limit": 300, "period": 60 } },
     { "name": "OPENS", "namespace_id": "4102", "simple": { "limit": 90, "period": 60 } },
     { "name": "MAKES", "namespace_id": "4103", "simple": { "limit": 20, "period": 60 } }
   ],
-  "migrations": [ { "tag": "v1", "new_sqlite_classes": ["Room", "Board"] } ]
+  "migrations": [ { "tag": "v1", "new_sqlite_classes": ["Room", "Board"] }, { "tag": "v2", "new_sqlite_classes": ["Pad"] } ]
 }

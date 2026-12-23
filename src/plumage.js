@@ -242,8 +242,8 @@ export class Plumage {
     this.tail = new THREE.Group(); group.add(this.tail); this.rect = new THREE.InstancedMesh(F.build(), cloth(stiff, { envMapIntensity: 0.35, roughness: 0.72 }), 12); this.rect.castShadow = this.rect.receiveShadow = true; this.rect.frustumCulled = false; this.tail.add(this.rect);
 
     const horn = surface({ vertexColors: true, roughness: 0.32, detail: 0.12, scale: 70, bump: 0.0004, side: THREE.DoubleSide }), black = col(0x14110f);
-    cast(new THREE.Mesh(mandible(0.0535, 0.0465, 0.0124, 0.0146, 0.196, col(0x231a16), black, 1), horn), top);
-    this.jaw = new THREE.Group(); this.jaw.position.set(0, 0.0485, 0.212); top.add(this.jaw); const lower = mandible(-0.0008, -0.0026, 0.0114, 0.0120, 0.187, col(0x8a3a1c), col(0x2a1712), -1); lower.translate(0, 0, -0.212); cast(new THREE.Mesh(lower, horn), this.jaw);
+    this.upper = cast(new THREE.Mesh(mandible(0.0535, 0.0465, 0.0124, 0.0146, 0.196, col(0x231a16), black, 1), horn), top);
+    this.jaw = new THREE.Group(); this.jaw.position.set(0, 0.0485, 0.212); top.add(this.jaw); const lower = mandible(-0.0008, -0.0026, 0.0114, 0.0120, 0.187, col(0x8a3a1c), col(0x2a1712), -1); lower.translate(0, 0, -0.212); this.lower = cast(new THREE.Mesh(lower, horn), this.jaw);
     const eye = surface({ color: 0x070403, roughness: 0.04, detail: 0, bump: 0, envMapIntensity: 2.2 }), lid = surface({ color: 0x1a1512, roughness: 0.6, detail: 0.2, scale: 90, bump: 0 });
     for (const s of [-1, 1]) {
       const { p, n } = skin(s * 1.27, 0.189, -0.0042), e = new THREE.Mesh(new THREE.SphereGeometry(0.0098, 24, 18), eye), r = new THREE.Mesh(new THREE.TorusGeometry(0.0092, 0.0016, 8, 26), lid);

@@ -6,6 +6,7 @@ import { clamp, lerp, smoothstep, approach, rand, turnTo } from './util.js';
 import { terrainH } from './world.js';
 import { RIVER, channelCenter } from './river.js';
 import { Plumage } from './plumage.js';
+import { called } from './skill.js';
 
 const B = CONFIG.bird;
 const W = CONFIG.world, SOLE = new THREE.Vector3();
@@ -81,8 +82,8 @@ export class Bird {
       const T = P.seat.rail.dir(P.seat.t); this.yaw += turnTo(this.yaw, Math.atan2(T.x * go, T.z * go)) * (1 - Math.exp(-9 * dt)); P.seat.rail.at(P.seat.t, P.at);
     } else {
       look.yaw -= side * 2.0 * dt; const push = U || input.held.left || input.held.right; this.yaw += turnTo(this.yaw, look.yaw) * (1 - Math.exp(-9 * dt)); if (!push) { this.walking = 0.3; return false; } // on a phone the turn buttons also walk
-      const x = this.pos.x + Math.sin(this.yaw) * pace * 1.25 * dt, z = this.pos.z + Math.cos(this.yaw) * pace * 1.25 * dt, F = P.floor, y = F ? F[3] + 0.16 : terrainH(x, z) + 0.16, rise = (y - this.pos.y) / (pace * 1.25 * dt + 1e-6);
-      if (F && (x < F[0] || x > F[1] || z < F[4] || z > F[5])) return U; if (rise < -3) return U; if (rise > 1.6 || (!F && y - 0.16 < world.level() + 0.01)) return false; this.pos.set(x, y, z);
+      const x = this.pos.x + Math.sin(this.yaw) * pace * 1.25 * dt, z = this.pos.z + Math.cos(this.yaw) * pace * 1.25 * dt, F = P.floor, S = world.solid, f = F ? S.floor(x, this.pos.y + 0.1, z) : null, y = F ? (f === null ? -9 : f + 0.16) : terrainH(x, z) + 0.16, rise = (y - this.pos.y) / (pace * 1.25 * dt + 1e-6);
+      { const q = this.pos.clone().set(x, y + 0.06, z); S.gather(q); if (y > -8 && S.push(q, 0.1) && Math.abs(S.best.y) < 0.6) return false; } if (rise < -3) return U; if (rise > 1.6 || (!F && y - 0.16 < world.level() + 0.01)) return false; this.pos.set(x, y, z);
     }
     this.walking = 1; this.hop += pace * dt / 0.15; if (Math.floor(this.hop) !== this.hopN) { this.hopN = Math.floor(this.hop); game.fx.step(); } this.satFor = Math.min(this.satFor, 0.5); return false;
   }
@@ -210,8 +211,9 @@ export class Bird {
     }
 
     if (prevIn) { this.skim = 0; this.over = 0; }
-    const prevY = this.pos.y;
+    const prevY = this.pos.y, was = this.pos.clone();
     this.pos.addScaledVector(this.vel, dt);
+    if (!this.homing && this.leaving <= 0) this.bump(was, dt, world, game); if (this.perched) { this.animate(dt, false, 0); this.sync(); return; }
 
     // ---------------- surface crossing
     const overWater = water.over(this.pos.x, this.pos.z);
@@ -279,11 +281,6 @@ export class Bird {
         }
       }
     }
-    // ---------------- bridge decks
-    for (const [x0, x1, y0, y1, z0, z1] of world.solids) if (this.pos.x > x0 && this.pos.x < x1 && this.pos.z > z0 && this.pos.z < z1 && this.pos.y > y0 - 0.12 && this.pos.y < y1 + 0.16) {
-      if (prevY >= y1) { this.pos.y = y1 + 0.16; if (this.speed < B.perchSpeed && !this.tucked) this.perchOn(this.pos.y, 'ground', null, null, null, [x0, x1, y0, y1, z0, z1]); else this.vel.y = Math.abs(this.vel.y) * 0.3; }
-      else if (prevY <= y0) { this.pos.y = y0 - 0.12; this.vel.y = -Math.abs(this.vel.y) * 0.3; } else { const s = this.pos.z > (z0 + z1) / 2 ? 1 : -1; this.pos.z = s > 0 ? z1 : z0; this.vel.z = s * Math.abs(this.vel.z) * 0.4; this.yaw = Math.atan2(this.vel.x, this.vel.z); fx.thud(); }
-    }
     // ---------------- branches
     if (!this.perched && !this.tucked && this.vel.y <= 0) {
       for (const p of world.perches) {
@@ -307,6 +304,19 @@ export class Bird {
 
     this.animate(dt, L || R || F, turn);
     this.sync();
+  }
+
+  // Walls, bridges, trunks, boats: the bird slides off what it brushes, and pays for what it flies into.
+  bump(was, dt, world, game) {
+    const S = CONFIG.solid, flat = this.hSpeed, t = world.solid.move(this.pos, was, this.vel, this.r); this.side = Math.max(0, (this.side || 0) - dt);
+    if (t) {
+      const n = t.n, hit = t.into; if (n.y > 0.65 && !this.inWater && !this.tucked && this.vel.y <= 0.3 && this.lastFlap > 0.3 && this.speed < B.perchSpeed && hit < S.hard && !t.thin) { const y = world.solid.floor(this.pos.x, this.pos.y, this.pos.z); if (y !== null && y > world.level() + 0.05) return this.perchOn(y + 0.16, 'ground', null, null, null, true); }
+      if (Math.abs(n.y) < 0.75) { this.side = 0.3; this.wallYaw = Math.atan2(n.x, n.z); this.vel.addScaledVector(n, Math.min(hit * 0.28, 2.2)); }
+      if (hit > S.touch) game.skill.touch(); if (hit > S.knock) { game.shake = Math.max(game.shake, 0.3); if (this.time - (this.knockT || -9) > 0.4) { this.knockT = this.time; game.fx.thud(); } } if (hit > S.hard && this.time - (this.offAt || -9) > 0.5) game.struck('wall', clamp(0.04 + (hit - S.hard) * S.harm, 0, S.most) * (t.thin ? 0.4 : 1), called(t.name));
+      if (hit > S.knock) { const k = 1 - clamp((hit - S.knock) / 30, 0, 0.6); this.vel.multiplyScalar(k); }
+    }
+    // it turns along the wall, so nobody is left beating against it
+    if (this.side > 0 && !this.inWater) { const off = turnTo(this.yaw, this.wallYaw), over = Math.abs(off) - 1.35; if (over > 0) { this.yaw += Math.sign(off) * Math.min(over, 6 * dt); if (t && flat > 1) { const h = this.hSpeed; this.vel.x = Math.sin(this.yaw) * h; this.vel.z = Math.cos(this.yaw) * h; } } }
   }
 
   // two birds do not sit on the same spot

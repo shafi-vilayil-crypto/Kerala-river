@@ -19,7 +19,7 @@ class Kit { // collects parts, then becomes one mesh
   add(geo, color, m) { this.parts.push({ geo, color: C(color), matrix: m }); return this; }
   box(w, h, d, x, y, z, color, ry = 0) { return this.add(new THREE.BoxGeometry(w, h, d), color, at(x, y, z, ry)); }
   rod(a, b, r0, r1, color, n = 7) { const d = V(0, 0, 0).subVectors(b, a), L = d.length(); return this.add(new THREE.CylinderGeometry(r1, r0, L, n), color, new THREE.Matrix4().compose(V(0, 0, 0).addVectors(a, b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()), V(1, 1, 1))); }
-  done(extra = {}) { for (const p of this.parts) p.geo.deleteAttribute('uv'); const m = new THREE.Mesh(merge(this.parts), surface({ vertexColors: true, detail: 0.35, scale: 2.4, bump: 0.012, ...extra })); m.castShadow = m.receiveShadow = true; this.world.scene.add(m); return m; }
+  done(extra = {}) { this.world.solid.parts(this.parts); for (const p of this.parts) p.geo.deleteAttribute('uv'); const m = new THREE.Mesh(merge(this.parts), surface({ vertexColors: true, detail: 0.35, scale: 2.4, bump: 0.012, ...extra })); m.castShadow = m.receiveShadow = true; this.world.scene.add(m); return m; }
 }
 const perch = (w, x, y, z, r = 0.8, more = {}) => w.perches.push({ pos: V(x, y, z), r, kind: 'branch', ...more });
 
@@ -31,7 +31,7 @@ function roadBridge(world, z, { deck = 9.2, paint = 0xc9c4b2 }) {
   for (let i = 0; i <= n; i++) { const x = lerp(x0 + 4, x1 - 4, i / n), y = terrainH(x, z) - 1; if (y > deck - 2.2) continue; for (const s of [-1, 1]) k.rod(V(x, y, z + s * 2.2), V(x, deck - 1.9, z + s * 2.2), 0.62, 0.58, conc, 16); k.box(1.3, 0.75, 7.2, x, deck - 1.65, z, conc); k.box(0.12, 0.5, 5, x + 0.66, 0.3, z, 0x6d6a5e); perch(world, x, deck - 1.27, z + 3.3, 0.9, { shade: true }); if (y < -1) for (const s of [-1, 1]) k.add(new THREE.CylinderGeometry(0.95, 1.05, 0.5, 16), 0x6b695c, at(x, 0.05, z + s * 2.2)); }
   for (let x = x0 + 12; x < x1; x += 22) { k.rod(V(x, deck, z - 3.9), V(x, deck + 5.4, z - 3.9), 0.09, 0.06, 0x8a8f90); k.rod(V(x, deck + 5.35, z - 3.9), V(x, deck + 5.7, z - 2.4), 0.05, 0.04, 0x8a8f90); k.box(0.24, 0.1, 0.7, x, deck + 5.72, z - 2.2, 0xd8dcd8); }
   for (const f of [0.38, 0.5, 0.62]) perch(world, lerp(x0, x1, f), deck + 1.1, z + 3.82, 1.1);
-  k.done({ roughness: 0.92 }); world.solids.push([x0, x1, deck - 1.35, deck + 0.05, z - 4, z + 4]);
+  k.done({ roughness: 0.92 });
 }
 
 function hangingBridge(world, z) {
@@ -132,6 +132,6 @@ export class Bolt {
 }
 
 export function buildShore(world) {
-  world.solids = []; const make = { roadBridge, hangingBridge, ghat, temple, mosque, football, factory, drain, home, farm, stream }; for (const p of PLACES) if (p.build) make[p.build](world, p.z, p); posts(world); buildIslet(world);
+  const called = { roadBridge: 'bridge', hangingBridge: 'hanging', football: 'goal', drain: 'factory', ghat: 'boat', stream: 'posts' }, S = world.solid, make = { roadBridge, hangingBridge, ghat, temple, mosque, football, factory, drain, home, farm, stream }; for (const p of PLACES) if (p.build) { S.name = called[p.build] || p.build; make[p.build](world, p.z, p); } S.name = 'posts'; posts(world); S.name = 'house'; buildIslet(world);
   world.mateAt = V(world.nest.x + 0.62, 2.336, 0.1); world.perches.push({ pos: V(world.nest.x + 0.61, 2.29, 0.64), r: 0.95, kind: 'branch', mate: true }); world.board = new TeamBoard(world); world.rain = new Rain(world.scene); world.bolt = new Bolt(world.scene);
 }

@@ -26,7 +26,7 @@ export const grove = (world, items, lines, keep = null) => { if (lines.length) w
 
 export class Perches {
   constructor(world) {
-    this.fixed = world.rails; this.groves = world.groves; this.grown = new Map(); this.list = []; this.from = V(1e9, 0, 0); this.d = new THREE.Object3D(); this.target = null; this.wait = 0;
+    this.solid = world.solid; this.fixed = world.rails; this.groves = world.groves; this.grown = new Map(); this.list = []; this.from = V(1e9, 0, 0); this.d = new THREE.Object3D(); this.target = null; this.wait = 0;
     for (const p of world.perches) if (p.kind === 'branch') this.fixed.push(new Rail([p.pos], { spot: p }));
   }
   grow(g, k, i) {
@@ -58,7 +58,7 @@ export class Perches {
   look(bird, level, dt) {
     if (bird.perched || bird.inWater || bird.tucked || bird.homing || bird.landing || bird.speed > 13 || bird.blackout > 0) { this.target = null; return; }
     if ((this.wait -= dt) > 0) return; this.wait = 0.1; const f = V(Math.sin(bird.yaw), clamp(bird.vel.y / Math.max(bird.hSpeed, 4), -0.45, 0.3), Math.cos(bird.yaw)).normalize(), old = this.target, q = V(); let best = null, top = -1e9;
-    const weigh = (r, t, w, bonus) => { q.copy(w).sub(bird.pos); const D = q.length(); if (D < 1.1 || D > 9.5 || w.y < level + 0.12) return; const c = q.dot(f) / D; if (c < 0.8) return; const s = c * 3 - D * 0.11 + bonus + (old && old.rail === r && Math.abs(old.t - t) < 0.5 ? 0.25 : 0); if (s > top) { top = s; best = { rail: r, t, at: w.clone() }; } };
+    const weigh = (r, t, w, bonus) => { q.copy(w).sub(bird.pos); const D = q.length(); if (D < 1.1 || D > 9.5 || w.y < level + 0.12) return; const c = q.dot(f) / D; if (c < 0.8) return; const s = c * 3 - D * 0.11 + bonus + (old && old.rail === r && Math.abs(old.t - t) < 0.5 ? 0.25 : 0); if (s > top && this.solid.open(bird.pos, q.copy(w).setY(w.y + 0.16)) * D > D - 0.45) { top = s; best = { rail: r, t, at: w.clone() }; } };
     for (const r of this.near(bird.pos)) { const w = V(); if (r.p.length === 1) { weigh(r, 0, r.at(0, w), 0.2); continue; } if (!r.frame && r.c.distanceTo(bird.pos) > r.rad + 9.5) continue; for (let i = 0; i < r.flat.length; i++) if (r.flat[i]) { const end = i === r.flat.length - 1, t = end ? r.len - Math.min(0.06, r.len / 2) : (r.cum[i] + r.cum[i + 1]) / 2; weigh(r, t, r.at(t, w), end && r.tip ? 0.12 : 0); } }
     this.target = best;
   }

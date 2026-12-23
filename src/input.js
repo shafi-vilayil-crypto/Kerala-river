@@ -2,7 +2,7 @@ const KEYMAP = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   ArrowUp: 'up', KeyW: 'up', Space: 'flap', KeyE: 'sit', KeyF: 'eat', // in the air up and flap are the same; on a perch up walks and flap flies
   ArrowDown: 'dive', KeyS: 'dive', ShiftLeft: 'dive', ShiftRight: 'dive',
-  KeyP: 'pause', Escape: 'pause', KeyM: 'mute', KeyB: 'board', KeyJ: 'journal', KeyI: 'invite', KeyC: 'river', KeyX: 'letgo', Digit1: 'say1', Digit2: 'say2', Digit3: 'say3', Digit4: 'say4', Digit5: 'say5', Digit6: 'say6', Digit7: 'say7', Digit8: 'say8', KeyT: 'talk', KeyO: 'settings', Enter: 'start', KeyH: 'help', KeyV: 'view', KeyQ: 'quality',
+  KeyP: 'pause', Escape: 'pause', KeyM: 'mute', KeyB: 'board', KeyJ: 'journal', KeyI: 'invite', KeyC: 'river', KeyX: 'letgo', Digit1: 'say1', Digit2: 'say2', Digit3: 'say3', Digit4: 'say4', Digit5: 'say5', Digit6: 'say6', Digit7: 'say7', Digit8: 'say8', KeyT: 'talk', KeyO: 'settings', Enter: 'start', KeyH: 'help', KeyV: 'view', KeyG: 'calls', KeyQ: 'quality',
 };
 
 export class Input {

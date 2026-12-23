@@ -100,7 +100,7 @@ function foliage(sprigs, cell, centre, { fold = true, cross = true } = {}) {
 // ---------------------------------------------------------------- growing a tree
 // o: H height, r trunk radius, start where limbs begin, limbs, reach, rise (0 flat … 1 upright), arch, bend, twigs, leaf size, cell, whorl, stems
 function growTree(rng, o) {
-  const near = new Wood(), far = new Wood(), line = new Wood(), sprigs = [], seats = []; const seat = (pts, a, b) => seats.push(pts.map((p, i) => V(p.x, p.y + lerp(a, b, Math.pow(i / (pts.length - 1), 0.85)), p.z))); const j = (k) => (rng() - 0.5) * k;
+  const near = new Wood(), far = new Wood(), line = new Wood(), sprigs = [], seats = [], limbs = []; const seat = (pts, a, b) => seats.push(pts.map((p, i) => V(p.x, p.y + lerp(a, b, Math.pow(i / (pts.length - 1), 0.85)), p.z))); const j = (k) => (rng() - 0.5) * k;
   const walk = (p, d, len, n, wander, lift) => { const pts = [p.clone()], dirs = [d.clone()], q = p.clone(), e = d.clone(); for (let i = 0; i < n; i++) { e.x += j(wander); e.y += j(wander) + lift; e.z += j(wander); e.normalize(); q.addScaledVector(e, len / n); pts.push(q.clone()); dirs.push(e.clone()); } return { pts, dirs }; };
   const along = (w, t) => { const f = t * (w.pts.length - 1), i = Math.min(Math.floor(f), w.pts.length - 2); return { p: w.pts[i].clone().lerp(w.pts[i + 1], f - i), d: w.dirs[Math.min(i + 1, w.dirs.length - 1)] }; };
   const leaf = (p, d, k = 1) => sprigs.push({ p, d: d.clone().normalize(), L: o.leaf * k * (0.8 + rng() * 0.45), roll: j(1.6), tone: 0.85 + rng() * 0.3 });
@@ -108,11 +108,11 @@ function growTree(rng, o) {
   for (let s = 0; s < stems; s++) {
     const a0 = s / stems * TAU + rng(), tilt = stems > 1 ? 0.22 + rng() * 0.25 : 0, H = o.H * (stems > 1 ? 0.8 + rng() * 0.3 : 1), r = o.r * (stems > 1 ? 0.75 : 1);
     const trunk = walk(V(Math.cos(a0) * 0.12 * (stems - 1), -0.7, Math.sin(a0) * 0.12 * (stems - 1)), V(Math.cos(a0) * tilt + j(0.05), 1, Math.sin(a0) * tilt + j(0.05)).normalize(), H + 0.7, 13, o.bend || 0.10, 0.045);
-    near.tube(trunk.pts, r, r * 0.16, 11, o.flare === undefined ? 0.7 : o.flare); far.tube(trunk.pts.filter((_, i) => i % 3 === 0 || i === 13), r * 1.1, r * 0.2, 5, 0.4); line.tube([0, 5, 9, 13].map((i) => trunk.pts[i]), r * 1.1, r * 0.25, 4, 0.3); let az = rng() * TAU; const N = Math.round(o.limbs / stems);
+    limbs.push({ p: trunk.pts.filter((_, i) => i % 2 === 0 || i === 13), r0: r, r1: r * 0.16 }); near.tube(trunk.pts, r, r * 0.16, 11, o.flare === undefined ? 0.7 : o.flare); far.tube(trunk.pts.filter((_, i) => i % 3 === 0 || i === 13), r * 1.1, r * 0.2, 5, 0.4); line.tube([0, 5, 9, 13].map((i) => trunk.pts[i]), r * 1.1, r * 0.25, 4, 0.3); let az = rng() * TAU; const N = Math.round(o.limbs / stems);
     for (let i = 0; i < N; i++) {
       const u = (i + rng() * 0.6) / N, t = o.whorl ? o.start + (1 - o.start) * 0.97 * (Math.floor(u * o.whorl) + 0.5) / o.whorl : o.start + (0.985 - o.start) * Math.pow(u, 0.9); az += o.whorl ? TAU / (N / o.whorl) + j(0.3) : 2.4 + j(0.7);
       const b = along(trunk, t), v = (t - o.start) / (1 - o.start), rise = lerp(o.rise, Math.min(o.rise + 0.55, 1.25), v * v), len = o.reach * (o.shape ? o.shape(v) : Math.sqrt(Math.max(0.12, 1 - v * v * 0.92)) * (0.72 + 0.28 * Math.min(1, v * 4))) * (0.75 + rng() * 0.5), R = Math.max(0.022, r * 0.42 * Math.sqrt(len / o.reach) * (1 - v * 0.45));
-      const m = walk(b.p, V(Math.cos(az), rise, Math.sin(az)).normalize(), len, 7, 0.26, o.arch); near.tube(m.pts, R, R * 0.22, 6); seat(m.pts, R, R * 0.22); far.tube([m.pts[0], m.pts[3], m.pts[7]], R * 1.15, R * 0.4, 3); if (i % 2 === 0) line.tube([m.pts[0], m.pts[6]], R * 1.3, R * 0.6, 3);
+      const m = walk(b.p, V(Math.cos(az), rise, Math.sin(az)).normalize(), len, 7, 0.26, o.arch); if (R > 0.055) limbs.push({ p: [m.pts[0], m.pts[2], m.pts[4], m.pts[6]], r0: R, r1: R * 0.3 }); near.tube(m.pts, R, R * 0.22, 6); seat(m.pts, R, R * 0.22); far.tube([m.pts[0], m.pts[3], m.pts[7]], R * 1.15, R * 0.4, 3); if (i % 2 === 0) line.tube([m.pts[0], m.pts[6]], R * 1.3, R * 0.6, 3);
       for (let k = 0; k < o.twigs; k++) {
         const c = along(m, 0.28 + 0.70 * (k + rng() * 0.7) / o.twigs), sd = (k % 2 ? 1 : -1) * (0.7 + rng() * 0.6), e = V(c.d.x * Math.cos(sd) - c.d.z * Math.sin(sd), c.d.y * 0.4 + 0.12 + j(0.7), c.d.x * Math.sin(sd) + c.d.z * Math.cos(sd)).normalize(), l = len * (0.24 + rng() * 0.18), w = walk(c.p, e, l, 3, 0.3, o.arch * 0.6); near.tube(w.pts, R * 0.36, 0.008, 3); seat(w.pts, R * 0.36, 0.008);
         for (const q of [0.35, 0.7, 1]) { const g = along(w, q); leaf(g.p, g.d.clone().add(V(j(0.7), j(0.6), j(0.7)))); }
@@ -123,17 +123,17 @@ function growTree(rng, o) {
   }
   const top = Math.max(...sprigs.map((s) => s.p.y)), low = Math.min(...sprigs.map((s) => s.p.y)), c = V(0, 0, 0); for (const s of sprigs) c.add(s.p); c.multiplyScalar(1 / sprigs.length); c.y = lerp(low, top, 0.42);
   const mid = sprigs.map((s) => ({ ...s, L: s.L * 1.1 })), some = sprigs.filter((_, i) => i % 7 < 2).map((s) => ({ ...s, L: s.L * 1.5 })), plain = { fold: false, cross: false };
-  return { wood: near.build(), woodMid: far.build(), woodFar: line.build(), leaf: foliage(sprigs, o.cell, c), leafMid: foliage(mid, o.cell, c, plain), leafFar: foliage(some, o.cell, c, plain), count: sprigs.length, seats };
+  return { wood: near.build(), woodMid: far.build(), woodFar: line.build(), leaf: foliage(sprigs, o.cell, c), leafMid: foliage(mid, o.cell, c, plain), leafFar: foliage(some, o.cell, c, plain), count: sprigs.length, seats, limbs };
 }
 function growBamboo(rng) { // a clump of arching culms, feathery toward the tips
-  const near = new Wood(), far = new Wood(), sprigs = [], seats = [];
+  const near = new Wood(), far = new Wood(), sprigs = [], seats = [], limbs = [];
   for (let i = 0; i < 22; i++) {
     const a = i * 2.4 + rng(), r0 = Math.sqrt(i / 22) * 0.85, H = 8 + rng() * 5, out = 0.10 + 0.24 * rng() + r0 * 0.12, pts = []; const D = V(Math.cos(a), 0, Math.sin(a));
     for (let k = 0; k <= 12; k++) { const u = k / 12, b = out * H * (0.35 * u + 1.5 * u * u * u); pts.push(V(D.x * (r0 + b), -0.3 + H * (u - 0.17 * u * u * u * u), D.z * (r0 + b))); }
-    near.tube(pts, 0.052 + rng() * 0.012, 0.010, 6, 0, 0.75 + rng() * 0.45); seats.push(pts.slice(6).map((p) => V(p.x, p.y + 0.015, p.z))); if (i % 2 === 0) far.tube(pts.filter((_, k) => k % 4 === 0), 0.07, 0.02, 3);
+    limbs.push({ p: [pts[0], pts[3], pts[6], pts[8]], r0: 0.06, r1: 0.03 }); near.tube(pts, 0.052 + rng() * 0.012, 0.010, 6, 0, 0.75 + rng() * 0.45); seats.push(pts.slice(6).map((p) => V(p.x, p.y + 0.015, p.z))); if (i % 2 === 0) far.tube(pts.filter((_, k) => k % 4 === 0), 0.07, 0.02, 3);
     for (let k = 4; k <= 12; k++) for (let q = 0; q < 2; q++) { const p = pts[k], d = V(rng() - 0.5, 0.1 + rng() * 0.3, rng() - 0.5).addScaledVector(D, 0.5).normalize(); sprigs.push({ p: p.clone(), d, L: (0.95 + rng() * 0.6) * (k > 9 ? 0.85 : 1), roll: (rng() - 0.5) * 2, tone: 0.8 + rng() * 0.4 }); }
   }
-  const c = V(0, 6, 0), fw = far.build(); return { wood: near.build(), woodMid: fw, woodFar: fw, leaf: foliage(sprigs, 'bamboo', c, { cross: false }), leafMid: foliage(sprigs.filter((_, i) => i % 2 === 0).map((s) => ({ ...s, L: s.L * 1.4 })), 'bamboo', c, { fold: false, cross: false }), leafFar: foliage(sprigs.filter((_, i) => i % 4 === 0).map((s) => ({ ...s, L: s.L * 1.9 })), 'bamboo', c, { fold: false, cross: false }), count: sprigs.length, seats };
+  const c = V(0, 6, 0), fw = far.build(); return { wood: near.build(), woodMid: fw, woodFar: fw, leaf: foliage(sprigs, 'bamboo', c, { cross: false }), leafMid: foliage(sprigs.filter((_, i) => i % 2 === 0).map((s) => ({ ...s, L: s.L * 1.4 })), 'bamboo', c, { fold: false, cross: false }), leafFar: foliage(sprigs.filter((_, i) => i % 4 === 0).map((s) => ({ ...s, L: s.L * 1.9 })), 'bamboo', c, { fold: false, cross: false }), count: sprigs.length, seats, limbs };
 }
 
 // the head of a palm, simple enough to repeat by the hundred
@@ -189,9 +189,10 @@ export function buildFlora(world) {
   for (let i = 0; i < 9500; i++) { const z = (rng() * 2 - 1) * (half + 160), s = rng() < 0.5 ? -1 : 1, d = 118 + Math.pow(rng(), 0.8) * 300, f = forest(z), p = at(z, s, d), wood = noise2(p.x * 0.9 + 40, z * 0.9); if (p.y < 0.7 || wood < -0.15 - f * 0.6) continue; if (rng() < 0.72 - f * 0.55) farPalms.push({ ...p, y: p.y - 0.1, s: 0.75 + rng() * 0.5, rot: rng() * TAU }); else farLists[[0, 1, 2, 0, 1, 3, 5][Math.floor(rng() * 7)]].push({ ...p, y: p.y - 0.2, s: 0.8 + rng() * 0.6, rot: rng() * TAU, tilt: 0, lean: 0 }); }
   for (let i = 0; i < 2600; i++) { const z = (rng() * 2 - 1) * half, s = rng() < 0.5 ? -1 : 1, d = 44 + rng() * 80, p = at(z, s, d); if (p.y < 0.7 || open(d, s, z) || rng() < forest(z) * 0.8 || noise2(p.x + 90, z * 1.3) < -0.1) continue; farPalms.push({ ...p, y: p.y - 0.1, s: 0.8 + rng() * 0.45, rot: rng() * TAU }); }
   const stemM = surface({ map: T.palmbark, color: BARK, detail: 0.3, scale: 1.2, bump: 0.02 }), headG = palmG.clone().translate(top.x, top.y, top.z); new Field(world, farPalms, [{ to: 85, parts: [{ geo: headG, mat: leafy(T.frond, 0, { vertexColors: true, color: 0xb4c096 }), shadow: true }, { geo: stemF, mat: stemM, shadow: true }] }, { to: 430, parts: [cards.palm] }]);
+  world.solid.stand(farPalms, { limbs: [{ p: [V(0, -0.5, 0), V(0.25, 3.4, 0), V(0.7, 7, 0), V(0.75, 10.2, 0)], r0: 0.19, r1: 0.12 }], name: 'palm' });
   farLists.forEach((l, i) => { if (l.length) new Field(world, l, [{ to: 430, parts: [cards[i]] }]); });
   const tree = (k, wood, list) => new Field(world, list, [{ to: 22, parts: [{ geo: k.leaf, mat: leafM, shadow: true }, { geo: k.wood, mat: wood, shadow: true }] }, { to: 62, parts: [{ geo: k.leafMid, mat: leafM, shadow: true }, { geo: k.woodMid, mat: wood, shadow: true }] }, { to: 380, parts: [cards[k.id]] }]);
-  kinds.forEach((k, i) => tree(k, bark, lists[i])); tree(bamboo, culm, clumps); kinds.forEach((k, i) => grove(world, lists[i], k.seats)); grove(world, clumps, bamboo.seats); world.treeKinds = kinds; world.treeSpots = lists;
+  kinds.forEach((k, i) => tree(k, bark, lists[i])); tree(bamboo, culm, clumps); kinds.forEach((k, i) => grove(world, lists[i], k.seats)); grove(world, clumps, bamboo.seats); kinds.forEach((k, i) => world.solid.stand(lists[i], { limbs: k.limbs, name: 'tree' })); world.solid.stand(clumps, { limbs: bamboo.limbs, name: 'bamboo' }); world.treeKinds = kinds; world.treeSpots = lists;
 
   // ---- scanned shrubs, ferns and broad-leaved herbs along the bank and under the trees
   const shrubM = leafy(T.shrub, 0.006), under = spots(5200, 0.5, 24, 1.7, (z, s, d) => !open(d, s, z) && gorge(z) < 0.5 + rng()).filter((b) => b.y > 0.25), sets = [[], [], []];
@@ -220,13 +221,13 @@ export function buildFlora(world) {
   scatter(world, stem, surface({ map: T.palmbark, color: BARK, detail: 0.3, scale: 1.2, bump: 0.02 }), palms, { far: 340, shadow: true });
   new Field(world, heads, [{ to: 60, parts: [{ geo: frond(8, 1.5, ribs), mat: fm, shadow: true }] }, { to: 360, parts: [{ geo: frond(3, 1.7), mat: fm }] }]); scatter(world, merge(nuts), surface({ vertexColors: true, roughness: 0.55 }), heads, { far: 110 });
 
-  grove(world, heads, ribs);
+  grove(world, heads, ribs); world.solid.stand(palms, { limbs: [{ p: new THREE.CatmullRomCurve3([V(0, -0.5, 0), V(0.5, 3, 0), V(1.1, 6.6, 0), V(1.35, 10, 0)]).getPoints(6), r0: 0.20, r1: 0.12 }], name: 'palm' });
   // rows of them along the water, bent far out over it, on the paddy bund, by the houses and on the island
   { const r2 = mulberry32(6061), bent = limb([V(0, -0.5, 0), V(1.7, 2.8, 0), V(3.3, 6.2, 0), V(4.1, 10.4, 0)], 0.19, 0.11, 18, 9), row = [], near = (z) => PLACES.some((p) => p.build === 'home' && Math.abs(p.z - z) < 24);
     for (const side of [-1, 1]) for (let z = -668; z < 640; z += 3.6 + r2() * 5) { const bund = side > 0 && z > PADDY.z0 - 4 && z < PADDY.z1 + 4, d = bund ? 1.6 + r2() * 2.6 : 0.5 + r2() * 2.4; if (gorge(z) > 0.3 || cleared(d, side, z) || (side < 0 && Math.abs(z) < W.wallZ + 7)) continue; if (!bund && !near(z) && (r2() < forest(z) * 1.15 - 0.2 || noise2(z * 1.9 + side * 40, 5) < -0.12)) continue; const p = at(z, side, d); row.push({ ...p, y: p.y - 0.1, s: 0.72 + r2() * 0.5, rot: (side > 0 ? Math.PI : 0) + (r2() - 0.5) * 1.5 }); }
     for (const p of PLACES) if (p.build === 'home') for (let i = 0; i < 5; i++) { const zz = p.z + (i - 2) * 4 + r2() * 2, q = at(zz, p.side, 14 + r2() * 8), u = [r2() * 0.45, r2() * TAU]; if (!cleared(14, p.side, zz) || Math.abs(zz - p.z) < 8) row.push({ ...q, s: 0.8 + u[0], rot: u[1] }); }
     for (const [a, d, s] of [[0.5, 6.6, 0.8], [1.25, 7.4, 0.95], [2.2, 6.9, 0.72], [3.5, 7.1, 0.88], [4.4, 7.8, 1.0], [5.3, 7.2, 0.76]]) { const x = channelCenter(ISLET.z) + ISLET.off + Math.cos(a) * d, z = ISLET.z + Math.sin(a) * d * 1.2; row.push({ x, z, y: terrainH(x, z) - 0.1, s, rot: -a + (r2() - 0.5) * 0.5 }); }
-    const tops = row.map((t) => ({ ...t, x: t.x + Math.cos(t.rot) * 4.1 * t.s, y: t.y + 10.4 * t.s, z: t.z - Math.sin(t.rot) * 4.1 * t.s })); scatter(world, bent, surface({ map: T.palmbark, color: BARK, detail: 0.3, scale: 1.2, bump: 0.02 }), row, { far: 360, shadow: true }); const lean2 = []; new Field(world, tops, [{ to: 60, parts: [{ geo: frond(8, 1.5, lean2), mat: fm, shadow: true }] }, { to: 380, parts: [{ geo: frond(3, 1.7), mat: fm }] }]); scatter(world, merge(nuts), surface({ vertexColors: true, roughness: 0.55 }), tops.map((t) => ({ ...t })), { far: 110 }); grove(world, tops, lean2); }
+    const tops = row.map((t) => ({ ...t, x: t.x + Math.cos(t.rot) * 4.1 * t.s, y: t.y + 10.4 * t.s, z: t.z - Math.sin(t.rot) * 4.1 * t.s })); scatter(world, bent, surface({ map: T.palmbark, color: BARK, detail: 0.3, scale: 1.2, bump: 0.02 }), row, { far: 360, shadow: true }); const lean2 = []; new Field(world, tops, [{ to: 60, parts: [{ geo: frond(8, 1.5, lean2), mat: fm, shadow: true }] }, { to: 380, parts: [{ geo: frond(3, 1.7), mat: fm }] }]); scatter(world, merge(nuts), surface({ vertexColors: true, roughness: 0.55 }), tops.map((t) => ({ ...t })), { far: 110 }); grove(world, tops, lean2); world.solid.stand(row, { limbs: [{ p: new THREE.CatmullRomCurve3([V(0, -0.5, 0), V(1.7, 2.8, 0), V(3.3, 6.2, 0), V(4.1, 10.4, 0)]).getPoints(7), r0: 0.19, r1: 0.11 }], name: 'palm' }); }
 
   // ---- grass: scanned tufts at your feet, simpler blades beyond
   const blade = surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, roughness: 0.5, wind: 0.10, detail: 0.2, scale: 0.5, envMapIntensity: 0.5 });

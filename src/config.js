@@ -8,6 +8,9 @@ export const CONFIG = {
     wallTop: 6,         // height of the bank plateau above the water
     nest: { y: 3.0, z: 0, r: 0.4, depth: 1.6 }, // hole in the wall at (wallX, y, z)
   },
+  // Flying into things. into: metres a second straight at the wall. touch: a pass no longer counts; knock: a thud and
+  // a loss of speed; hard: from here it costs strength, `harm` for each metre a second more, never over `most`.
+  solid: { touch: 0.6, knock: 3.5, hard: 8.5, harm: 0.013, most: 0.34 },
   bird: {
     size: 0.42,          // body length in metres (real bird ~0.16; bigger reads better)
     gravity: 14,

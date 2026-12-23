@@ -164,3 +164,10 @@ body #voiceButton.shut::before { -webkit-mask-image: url("data:image/svg+xml,%3C
 
 /* inside the nest */
 #nestActs { display: none; } .nested #nestActs { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 8px; } #nestActs button[hidden] { display: none; } .small.nested #nestActs { flex-direction: column; align-items: flex-end; gap: 8px; } .small #nestActs button { height: 40px; border-radius: 20px; padding: 0 14px; } body:not(.small) #nestActs button { height: 36px; padding: 0 14px; border-radius: 18px; font-weight: 500; } .nested #sitButton { visibility: hidden !important; } .small.holding #nestActs { display: none; } .small.carded #nestActs { visibility: hidden; }
+
+/* points for fine flying: up over the bird, then into the counter */
+.pop { position: fixed; z-index: 6; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px; transform: translate(-50%, -50%); color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.75); white-space: nowrap; }
+.pop b { font-size: 34px; line-height: 1; font-weight: 800; color: #ffe08a; } .pop span { font-size: 15px; font-weight: 600; transition: opacity 0.25s; } .pop.go span { opacity: 0; }
+.pop.p4 b, .pop.p5 b { font-size: 44px; color: #ffcf5a; } .small .pop b { font-size: 26px; } .small .pop span { font-size: 13px; } .small .pop.p4 b, .small .pop.p5 b { font-size: 32px; }
+.bump { animation: bump 0.45s ease-out; } @keyframes bump { 35% { transform: scale(1.45); color: #ffe08a; } } .pop.lose b { color: #ff8a7a; } .bump.down { animation-name: drop; } @keyframes drop { 35% { transform: scale(1.3); color: #ff8a7a; } } #chips .bump { display: inline-block; }
+#gone { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #fff; background: #0b1c22; font-size: 18px; } #gone button { pointer-events: auto; cursor: pointer; padding: 12px 22px; border: 0; border-radius: 999px; font: inherit; font-weight: 700; color: #06222b; background: #7fe0f5; }

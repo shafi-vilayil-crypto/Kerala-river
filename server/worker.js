@@ -4,7 +4,7 @@
 // The game itself runs in the browsers. One of them (the host) looks after the nest and the animals.
 import { DurableObject } from 'cloudflare:workers';
 import { HIDDEN } from './hidden.js';
-import { TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
+import { dare, crashCost, TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 // How often one internet address may do something in a minute. The address is only counted, never kept. An office or a
@@ -79,7 +79,7 @@ export class Room extends DurableObject {
       for (const b of this.birds()) if (b.ws !== ws && (!to || b.a.pid === to)) try { b.ws.send(s); } catch { /* it is closing */ } return;
     }
     if (m.t === 'a' && typeof m.a === 'string' && m.a.length < 12) {
-      const d = m.d && typeof m.d === 'object' ? m.d : {}; await this.count(a, m.a, d, now, isHost); if (m.a === 'lost') ws.send(JSON.stringify({ t: 'lost', n: d.n || 0 })); this.tell({ t: 'a', i: a.pid, a: m.a, d }, ws);
+      const d = m.d && typeof m.d === 'object' ? m.d : {}; await this.count(a, m.a, d, now, isHost); if (m.a === 'lost') ws.send(JSON.stringify({ t: 'lost', n: d.n || 0 })); if (m.a === 'skill' || m.a === 'crash') { if (m.a === 'skill' || d.got) ws.send(JSON.stringify({ t: 'skill', n: d.got || 0 })); return; } this.tell({ t: 'a', i: a.pid, a: m.a, d }, ws);
     }
   }
 
@@ -110,6 +110,8 @@ export class Room extends DurableObject {
     if (act === 'feed' && !d.weak && KINDS.includes(d.k) && now - (me.fedAt || 0) > 2500) { me.fedAt = now; const team = this.birds().length > 1; got = points(d.k, !!d.planned && team, now, !!d.sick || !!d.ripe) + (d.stolen && now - (me.hot || 0) < 6e5 ? STEAL_POINTS : 0) + extra; if (d.stolen) me.hot = 0; this.river(); T.river.purse += got; T.food = (T.food || 0) + 1; if (d.k === 'kuyil') this.note(`${me.name} brought home a kuyil!`); else if (T.food % 6 === 0) this.note(`${me.name} has been feeding the nest`); }
     if (act === 'safe' && (T.food || 0) >= 5 && (T.safe || 0) < 3) { T.safe = (T.safe || 0) + 1; got = CHICK_POINTS; this.river(); T.river.purse += got; this.note(`${me.name} led a young one out of the flood`); }
     if (act === 'build' && S.stage === 1 && now - (me.builtAt || 0) > 2500 && (T.built || 0) < 12) { me.builtAt = now; T.built = (T.built || 0) + 1; this.river(); T.river.purse += got = BUILD_POINTS + extra; }
+    if (act === 'crash') { d.got = 0; if (now - (me.crashAt || 0) < 700) return; me.crashAt = now; const n = crashCost(d.n, me.score, T.score); if (!n) return; d.got = -n; me.score -= n; T.score -= n; me.run = Math.max(0, (me.run || 0) - n); await this.save(); this.tell(this.score()); return this.post(); }
+    if (act === 'skill') { d.got = now - (me.fineAt || 0) < 900 ? 0 : dare(me, d.n, now); me.fineAt = now; if (d.got) { this.river(); T.river.purse += got = d.got; } }
     if (act === 'warm' && S.stage === 2 && now - (me.warmAt || 0) > 25e3) { me.warmAt = now; this.river(); T.river.purse += got = WARM_POINTS + extra; }
     if (act === 'step') { if (!isHost || !Number.isInteger(d.to) || d.to <= (T.step || 0) || d.to >= STEP_POINTS.length || now - (T.stepAt || 0) < 2e4) return; T.step = d.to; T.stepAt = now; return this.all(STEP_POINTS[d.to], d.to); }
     if (act === 'season' && isHost && (T.food || 0) >= 5) { T.food = T.safe = T.step = T.built = 0; T.stepAt = now; T.seasons++; this.note(`Season ${T.seasons} is complete`); return this.all(SEASON_POINTS, 5); }

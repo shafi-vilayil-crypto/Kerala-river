@@ -29,10 +29,11 @@ npm test           # checks the team server (needs npm run team in another windo
 | Inside the nest: look about · watch from the doorway · turn the eggs · call your mate in · fly out | hold the mouse button and drag, or drag a finger · E · F · X · Space (on a phone, the buttons on the right) |
 | Afloat on the water: get out before the cold takes your strength | tap Space quickly |
 | Let go of what you carry | X |
-| Call to friends, in Malayalam | 1 fish here · 2 drive them to me · 3 guard the nest · 4 laugh · 5 come · 6 wait · 7 be careful · 8 brilliant |
+| View | 1 only the river ahead · 2 through the bird's eyes, with its bill · 3 the whole bird (V, or the eye button, goes round) |
+| Call to friends, in Malayalam | G, then 1 fish here · 2 drive them to me · 3 guard the nest · 4 laugh · 5 come · 6 wait · 7 be careful · 8 brilliant |
 | Talk to your Realm | hold T, or choose an open call and T mutes you (the first press explains it and turns it on). Tap the Realm's names to mute or turn off |
 | River · Realms · Journal · Invite | C · B · J · I |
-| View · picture quality · mute · rest · help | V · Q · M · P · H |
+| Picture quality · mute · rest · help | Q · M · P · H |
 | Settings: how loud the river, the birds and your friends are | O |
 | Phone or tablet | buttons appear on the first touch |
 
@@ -58,6 +59,16 @@ npm test           # checks the team server (needs npm run team in another windo
 | Kuyil | 10 |
 
 One kind earns 2 extra each day. A fish that has swallowed plastic is worth 1.
+
+## Fine flying
+
+Walls, bridges, trunks, thick branches, rocks and boats are solid. Brush them and you slide along; fly into them fast
+and it costs strength and 1 to 3 of your own points. Leaves and grass let you through.
+
+Slip through a narrow gap at speed without touching anything and it pays 1 to 5 points: under the hanging fishing
+net, between the weaver nests and the water, between two trunks, or in a sharp turn close past one. The narrower, the
+faster and the sharper, the more. The same place pays again after two and a half minutes. A bird can earn 20 such points in a row,
+then one more every 15 seconds.
 
 ## The river's health
 
@@ -113,6 +124,9 @@ gorges, the heights and the nest bank are invented.
 index.html        page and on-screen text
 src/main.js       game loop and cameras   <- start here
 src/config.js     numbers that decide how it feels
+src/solid.js      what the bird cannot fly through
+src/skill.js      points for fine flying
+src/view.js       the three views
 src/rules.js      points, prices and river health, shared by game and server
 src/net.js        team connection, and playing without one
 src/door.js       the first screen: your name, your Realms, who is playing now

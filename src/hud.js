@@ -28,6 +28,14 @@ export class HUD {
     const now = performance.now(); if (text === this.lastToast.text && now - this.lastToast.t < 1500) return; this.lastToast = { text, t: now };
     const d = el('div', '', text); d.style.color = color; this.el.toasts.appendChild(d); while (this.el.toasts.children.length > 3) this.el.toasts.firstChild.remove(); setTimeout(() => d.remove(), 1800 + text.length * 45);
   }
+  // Points for fine flying: they pop up over the bird, then fly to the counter.
+  pop(n, text, at, camera, to) {
+    if (!text) return; const v = at.clone().project(camera), W = innerWidth, H = innerHeight, d = el('div', n < 0 ? 'pop lose' : n ? `pop p${n}` : 'pop'), out = !(Math.abs(v.x) <= 1.2 && Math.abs(v.z) <= 1), x = out ? W / 2 : Math.min(W * 0.8, Math.max(W * 0.2, (v.x + 1) / 2 * W)), y = out ? H * 0.42 : Math.min(H * 0.62, Math.max(H * 0.24, (1 - v.y) / 2 * H - H * 0.16));
+    if (n) d.append(el('b', '', n < 0 ? `−${-n}` : `+${n}`)); d.append(el('span', '', text)); d.style.left = `${x}px`; d.style.top = `${y}px`; document.body.append(d);
+    const r = to.getBoundingClientRect(), seen = n && r.width > 0, dx = seen ? r.left + r.width / 2 - x : 0, dy = seen ? r.top + r.height / 2 - y : -30, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, C = 'translate(-50%, -50%)';
+    const a = d.animate(calm ? [{ opacity: 1, transform: C }, { opacity: 1, transform: C, offset: 0.9 }, { opacity: 0, transform: C }] : [{ opacity: 0, transform: `${C} scale(0.5)` }, { opacity: 1, transform: `${C} scale(1.14)`, offset: 0.09 }, { opacity: 1, transform: `${C} scale(1)`, offset: 0.15 }, { opacity: 1, transform: `${C} translateY(-8px) scale(1)`, offset: 0.62, easing: 'cubic-bezier(.5,0,.8,.4)' }, { opacity: seen ? 0.85 : 0, transform: `${C} translate(${dx}px, ${dy}px) scale(${seen ? 0.3 : 0.9})` }], { duration: calm ? 1800 : 1700 });
+    if (seen && !calm) setTimeout(() => d.classList.add('go'), 1050); a.onfinish = () => { d.remove(); if (seen) { to.classList.remove('bump'); void to.offsetWidth; to.classList.add('bump'); to.classList.toggle('down', n < 0); } };
+  }
   hurt(k) { const e = this.el.hurt; e.style.setProperty('--k', Math.min(1, 0.45 + k * 1.7).toFixed(2)); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   banner(big, small, seconds = 6) { const B = this.el.banner; B.replaceChildren(el('b', '', big), el('span', '', small)); B.classList.add('shown'); this.under(); clearTimeout(this.bannerT); this.bannerT = setTimeout(() => { B.classList.remove('shown'); this.under(); }, seconds * 1000); }
   // short notes go below a long banner, not over it

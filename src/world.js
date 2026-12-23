@@ -17,7 +17,8 @@ import { railLimb } from './perches.js';
 import { muddy, level } from './paddy.js';
 import { buildRice } from './rice.js';
 import { buildRiverbed } from './riverbed.js';
-import { buildNets, updateNets, buildBananas, buildMangroves, buildLogs, buildRocks, buildHouse } from './scenery.js';
+import { Solid } from './solid.js';
+import { buildNets, updateNets, buildBananas, buildMangroves, buildLogs, buildRocks, buildHouse, buildWeavers } from './scenery.js';
 
 export { channelCenter, channelHalf };
 // how far the face of the nest bank stands out at this height: slumped foot, overhanging turf
@@ -106,7 +107,7 @@ export class World {
     this.scene = scene; this.renderer = renderer;
     this.eggs = 3; this.hatched = false; this.grown = 0; this.time = 0; // what the nest shows; story.js decides
     this.nest = { x: W.wallX, y: W.nest.y, z: W.nest.z, r: W.nest.r, depth: W.nest.depth };
-    this.perches = []; this.rails = []; this.groves = []; this.fields = []; this.rng = mulberry32(11); this.sunDir = V(0.5, 0.8, 0.3);
+    this.solid = new Solid(); this.perches = []; this.rails = []; this.groves = []; this.fields = []; this.rng = mulberry32(11); this.sunDir = V(0.5, 0.8, 0.3);
 
     this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true;
     const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.bias = -0.0006; s.normalBias = 0.06;
@@ -116,7 +117,7 @@ export class World {
 
     this.buildSky(); this.buildTerrain(); this.buildBank(); this.buildHills();
     buildFlora(this); this.buildLotus(); this.buildSnag(); this.buildFireflies(); this.buildPlankton();
-    buildNets(this); buildHouseboat(this); buildBananas(this); buildRice(this); buildMangroves(this); buildLogs(this); buildRocks(this, scatter, Field); buildRiverbed(this); buildHouse(this); buildShore(this);
+    buildNets(this); buildHouseboat(this); buildBananas(this); buildRice(this); buildMangroves(this); buildLogs(this); buildRocks(this, scatter, Field); buildRiverbed(this); buildHouse(this); buildWeavers(this); buildShore(this);
     for (const m of [...scene.children]) splitUp(m); // see splitUp
   }
 
@@ -285,7 +286,7 @@ export class World {
   buildSnag() {
     const z = -70, x = channelCenter(z) + 12, bed = terrainH(x, z);
     const g = [limb([V(x, bed - 0.5, z), V(x + 0.3, 1, z + 0.2), V(x - 0.1, 4, z), V(x + 0.3, 7, z - 0.2)], 0.34, 0.1, 40, 18), limb([V(x + 0.1, 3.4, z), V(x + 1.4, 3.95, z + 0.1), V(x + 2.7, 4.0, z), V(x + 3.6, 4.25, z + 0.1)], 0.085, 0.022, 36, 14), limb([V(x, 4.9, z), V(x - 0.9, 5.7, z + 0.4), V(x - 1.5, 6.8, z + 0.6)], 0.09, 0.025, 7), limb([V(x + 1.5, 3.95, z + 0.1), V(x + 2.0, 4.6, z + 0.5), V(x + 2.2, 5.3, z + 0.9)], 0.05, 0.015, 6)];
-    const m = new THREE.Mesh(merge(g.map((geo) => ({ geo, color: new THREE.Color(1, 1, 1) }))), surface({ mode: 'bark', color: 0xcfc4b4, detail: 0.3, scale: 1.2, bump: 0.01 })); m.castShadow = m.receiveShadow = true; this.scene.add(m);
+    this.solid.parts(g.map((geo) => ({ geo })), 'tree'); const m = new THREE.Mesh(merge(g.map((geo) => ({ geo, color: new THREE.Color(1, 1, 1) }))), surface({ mode: 'bark', color: 0xcfc4b4, detail: 0.3, scale: 1.2, bump: 0.01 })); m.castShadow = m.receiveShadow = true; this.scene.add(m);
     railLimb(this, [V(x + 0.1, 3.4, z), V(x + 1.4, 3.95, z + 0.1), V(x + 2.7, 4.0, z), V(x + 3.6, 4.25, z + 0.1)], 0.085, 0.022, 14); railLimb(this, [V(x, 4.9, z), V(x - 0.9, 5.7, z + 0.4), V(x - 1.5, 6.8, z + 0.6)], 0.09, 0.025, 7); railLimb(this, [V(x + 1.5, 3.95, z + 0.1), V(x + 2.0, 4.6, z + 0.5), V(x + 2.2, 5.3, z + 0.9)], 0.05, 0.015, 6);
     this.perches.push({ pos: V(x + 2.7, 4.035, z), r: 1.6, kind: 'branch', snag: true });
   }

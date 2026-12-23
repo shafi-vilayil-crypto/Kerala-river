@@ -148,7 +148,7 @@ export class Wader {
     const near = birds.reduce((a, b) => (b.pos.distanceToSquared(p) < a.pos.distanceToSquared(p) ? b : a), me), d = near.pos.distanceTo(p); let walk = 0;
     if (this.state === 'fly') {
       const s = this.spot(this.home.z, this.home.side), dx = s.x - p.x, dz = s.z - p.z, D = Math.hypot(dx, dz), y = Math.max(terrainH(s.x, s.z), U.uLevel.value - 0.4) + this.leg, high = Math.min(3.2 + D * 0.05, 9) + U.uLevel.value;
-      const mid = channelCenter(p.z + sign(dz) * 12), gx = D > 26 ? mid + this.home.side * channelHalf(p.z) * 0.3 - p.x : dx, sp = D > 14 ? 7.5 : 2.2 + D * 0.38, l = Math.hypot(gx, dz) || 1;
+      const mid = channelCenter(p.z + sign(dz) * 12), gx = Math.abs(dz) > 26 ? mid + this.home.side * channelHalf(p.z) * 0.3 - p.x : dx, sp = D > 14 ? 7.5 : 2.2 + D * 0.38, l = Math.hypot(gx, dz) || 1;
       this.vel.x = approach(this.vel.x, gx / l * sp, 1.6, dt); this.vel.z = approach(this.vel.z, dz / l * sp, 1.6, dt); this.vel.y = approach(this.vel.y, clamp((D > 14 ? high : lerp(y, high, D / 14)) - p.y, -2.4, 2.6), 2.2, dt); p.addScaledVector(this.vel, dt);
       this.aim = Math.atan2(this.vel.x, this.vel.z); this.neck = SPECIES[this.kind].stretched ? 'reach' : 'tucked'; if (D < 0.5 && p.y < y + 0.25) { this.state = 'stand'; this.timer = rand(2, 5); p.set(s.x, y, s.z); game.water.splash(p.x, p.z, 0.25); }
     } else {
@@ -156,7 +156,7 @@ export class Wader {
       if (deep > 0.55 * this.size && this.state !== 'strike') this.leave({ z: p.z - this.home.side }, null);
       // a kingfisher carrying a fish past a hungry wader is an invitation
       if (near.carrying && !near.carrying.litter && d < 1.5 * this.size && this.greed <= 0 && near.speed > 0.5 && !near.perched) { this.state = 'strike'; this.timer = 0.55; this.victim = near; this.aim = Math.atan2(near.pos.x - p.x, near.pos.z - p.z); this.greed = 25; }
-      else if (this.state !== 'strike' && ((d < 3.4 && near.speed > 7) || d < 1.1)) { this.leave(near.pos, game); if (near === me) game.seen(this.kind); }
+      else if (this.state !== 'strike' && ((d < 4.2 * this.size && near.speed > 5) || (d < 2 * this.size && !near.perched) || d < 1.1)) { this.leave(near.pos, game); if (near === me) game.seen(this.kind); }
       else if (this.state === 'stand') { this.neck = this.timer > 3 ? 'rest' : 'up'; if (this.timer <= 0) { this.state = Math.random() < 0.6 ? 'stalk' : 'watch'; this.timer = rand(3, 7); this.aim = Math.atan2(-this.home.side * 0.25, Math.random() < 0.5 ? 1 : -1); } }
       else if (this.state === 'stalk') { walk = 0.32; this.neck = 'look'; const nx = p.x + Math.sin(this.yaw) * walk * dt, nz = p.z + Math.cos(this.yaw) * walk * dt, w = U.uLevel.value - terrainH(nx, nz); if (w < 0.4 * this.size && w > -0.5) { p.x = nx; p.z = nz; } else this.aim += dt * 1.2; if (this.timer <= 0) { this.state = 'watch'; this.timer = rand(1.5, 4); } }
       else if (this.state === 'watch') { this.neck = 'look'; if (this.timer <= 0) { this.state = 'strike'; this.timer = 0.6; this.victim = null; } }

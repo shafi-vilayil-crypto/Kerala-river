@@ -135,6 +135,20 @@ one thin fork, and thunder that rolls in seconds later. It follows the season's 
 answer each other far off at dusk, and crickets and cicadas (*cheeveedu*) carry the night. All stay well below the river.
 Within about 165 m of a factory they fade out, and a low hum takes their place: silence is the warning.
 
+**What is solid** (`src/solid.js`). The builders hand over the same parts they draw (`solid.parts`), so a wall is felt
+exactly where it is seen. Plants and stones that stand in many copies are `solid.stand`: trunks and branches thicker than a
+finger as tapering limbs, stones by their triangles. Moving things (houseboat, canoes, the tipping nets) are `solid.mover`
+and are felt in their own space. Nothing is worked out until the bird is close. The bird is a ball of 15 cm that moves in
+small steps, so even a stoop cannot pass a wall. It slides, bounces a little and is turned along the wall, so nobody beats
+against it. `CONFIG.solid` says when a touch becomes a thud and when it costs strength. Wires, twigs, leaves and people do
+not stop it. The camera is kept on the bird's side of walls and roofs.
+
+**Fine flying** (`src/skill.js`). While the bird is fast, it notes how close each solid thing came and on which side. Two
+things on opposite sides (the water counts as one) make a gap; the room between them, the speed and how sharply it turned
+give 1 to 5. A touch within 0.4 s spoils it. The server pays out of a store that refills slowly (`dare` in `rules.js`), and
+the popup shows what was really paid. A hard crash takes 1 to 3 points (`crash`), only the flyer's own and never below
+zero; the Realm's level never falls.
+
 **How the bird is built to fly** (`src/plumage.js`, `Bird.animate`). An open wing hangs on three bones (upper arm, forearm,
 hand) and every feather is rooted on its front edge with its own bearing, so folding the bones slides the feathers shut
 like a fan and stretching them parts the tips into fingers. A wing pose is `reach, lift, hand, twist, sweep, fan, flex, slot,
@@ -192,6 +206,9 @@ Litter means fewer and sicker fish, so fewer points. Returning it earns coins, c
 stretches hold more fish. The game never lectures; the player sees the grey water and the empty dive.
 
 ## Camera
+
+Three views (`src/view.js`): 1 only the river ahead, 2 through the bird's eyes with a copy of its bill before the lens, 3 the
+whole bird from behind. The first two follow the path, not the wing beats, and tilt a third of the bird's lean.
 
 Leads the bird by a fraction of its velocity. Shows more sky when flying,
 follows down when diving, and is clamped so the horizon never leaves a

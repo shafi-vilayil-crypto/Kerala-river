@@ -1,4 +1,4 @@
-// The quick calls to your friends: keys 1 to 8, or the Call button. Fixed words only, so nobody can
+// The quick calls to your friends: G or the Call button, then 1 to 8. Fixed words only, so nobody can
 // send anything unkind. ping: what to write on the spot the call points at.
 export const CALLS = {
   fish: { ml: 'ഇതാ മീൻ!', say: 'Itha meen!', en: 'Fish here!', ping: 'Fish' },

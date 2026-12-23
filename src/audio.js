@@ -145,5 +145,6 @@ export class AudioFx {
   croak() { this.tone(160, 0.12, 'sawtooth', 0.05, 110); }
   eggLost() { this.tone(300, 0.5, 'triangle', 0.15, 90); }
   gasp() { this.noise(0.4, 900, 0.8, 0.12, 300); }
+  fine(n) { [659, 784, 988, 1175, 1319].slice(0, 1 + n).forEach((f, i) => setTimeout(() => this.tone(f, 0.22, 'sine', 0.07), i * 70)); }
   win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.35, 'triangle', 0.12), i * 130)); }
 }

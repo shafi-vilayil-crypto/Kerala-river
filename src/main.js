@@ -441,7 +441,7 @@ class Game {
     }
     if (this.view === 'eye' && !b.floating) { // between the eyes, so the bill shows at the bottom of the view
       b.group.updateMatrixWorld(); cam.position.copy(b.group.localToWorld(new V(0, 0.135, 0.2))); cam.up.set(0, 1, 0);
-      if (this.look.on) { const l = this.look, f = Math.cos(l.pitch); b.yaw += turnTo(b.yaw, l.yaw) * (b.walking ? 0 : 1 - Math.exp(-10 * raw)); this.camYaw = l.yaw; this.camPitch = l.pitch; cam.lookAt(cam.position.x + Math.sin(l.yaw) * f, cam.position.y + Math.sin(l.pitch), cam.position.z + Math.cos(l.yaw) * f); } else { cam.lookAt(b.group.localToWorld(new V(0, 0.09, 6))); cam.rotateZ(b.roll * 0.6); this.camYaw = b.yaw; } fov = b.tucked ? 96 : 84;
+      if (this.look.on) { const l = this.look, f = Math.cos(l.pitch); b.yaw += turnTo(b.yaw, l.yaw) * (b.walking ? 0 : 1 - Math.exp(-10 * raw)); this.camYaw = l.yaw; this.camPitch = l.pitch; cam.lookAt(cam.position.x + Math.sin(l.yaw) * f, cam.position.y + Math.sin(l.pitch), cam.position.z + Math.cos(l.yaw) * f); } else { cam.lookAt(b.group.localToWorld(new V(0, 0.09, 6))); cam.rotateZ(-b.roll * 0.6); this.camYaw = b.yaw; } fov = b.tucked ? 96 : 84;
     } else {
       // The rig is rigid: only its direction and length ease, so the bird holds its place low in the frame.
       // Heading and pitch ease on their own, so the view can never roll over, whatever the bird bumps into.
@@ -464,7 +464,7 @@ class Game {
       if (Math.abs(p.z) < W.wallZ && p.y < W.wallTop + 0.4 && p.x < W.wallX + 0.6 && b.pos.x > W.wallX - 0.3) p.x = W.wallX + 0.6;
       p.y = Math.max(p.y, terrainH(p.x, p.z) + 0.22);
       const look = b.pos.clone().addScaledVector(this.camDir, 7).addScaledVector(up, this.camUp - (b.tucked || b.inWater ? 0.6 : 1.15)); // a little downward, so the river fills the frame
-      cam.up.copy(up); cam.lookAt(look); cam.rotateZ(-b.roll * 0.22);
+      cam.up.copy(up); cam.lookAt(look); cam.rotateZ(-b.roll * 0.20);
       fov = b.tucked ? C.diveFov : C.fov + clamp(b.speed - 7, 0, 14) * 0.7;
     }
     if (cam.aspect < 1) fov += 24 * Math.min(1, (1 - cam.aspect) * 1.6); // tall screens see less to the sides

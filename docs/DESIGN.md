@@ -135,6 +135,15 @@ one thin fork, and thunder that rolls in seconds later. It follows the season's 
 answer each other far off at dusk, and crickets and cicadas (*cheeveedu*) carry the night. All stay well below the river.
 Within about 165 m of a factory they fade out, and a low hum takes their place: silence is the warning.
 
+**How the bird is built to fly** (`src/plumage.js`, `Bird.animate`). An open wing hangs on three bones (upper arm, forearm,
+hand) and every feather is rooted on its front edge with its own bearing, so folding the bones slides the feathers shut
+like a fan and stretching them parts the tips into fingers. A wing pose is `reach, lift, hand, twist, sweep, fan, flex, slot,
+thumb`, and left and right get their own. Down stroke: stretched, tips bent up. Up stroke: wrist folded, feathers turned to
+let the air through. Turning: it leans first (`steer`, bank from speed and turn rate, inner wing down), the inner wing is
+drawn in, the outer one reaches, the tail spreads and twists against the turn, the head stays level and looks ahead. Slow:
+wings and tail wide open, thumb up. Fast: swept back, tail shut. The body hangs a little nose up (`carriage`); that is only
+looks, `headDir` leaves it out. The flying body shape (`fly`) is separate from the sitting one, measured from photographs.
+
 **Held wings, low water, and the stoop.** Lift stands square to the path (`src/bird.js`), so a bird that holds its wings
 trades height for speed: from 20 m it glides about 100 m. Opened at the end of a stoop, the same wings bend the fall into
 a long fast sweep (`pull`), and speed won from height fades slowly. Within a wingspan of the water the air is squeezed

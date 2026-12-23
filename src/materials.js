@@ -142,7 +142,7 @@ export function surface(params = {}) {
         #endif
         #ifdef VEIL
           // a fast wing: solid near the body, then a stack of see-through moments of the beat toward the tip
-          float solid = 1.0 - smoothstep(0.22, 0.30, vPlume.x) * smoothstep(0.35, 0.6, uKeep), coin = fract(uDither + 52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          float solid = 1.0 - 0.38 * smoothstep(0.45, 1.0, vPlume.x) * smoothstep(0.35, 0.6, uKeep), coin = fract(uDither + 52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           if (VEIL < 0.5 && coin > solid) discard;
         #endif
         float bumpH = 0.0, gloss = 0.0, thin = 0.0;
@@ -194,7 +194,7 @@ export function surface(params = {}) {
             // structural colour: blues slide toward violet-blue edge-on and toward green facing the light
             vec3 ev = normalize(cameraPosition - vW); float face = abs(dot(ev, normalize(vWN))), blue = smoothstep(0.02, 0.25, diffuseColor.b - diffuseColor.r);
             diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(0.5, 0.72, 1.18), vec3(0.95, 1.12, 1.0), face), blue);
-            diffuseColor.a = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0) * step(0.15, diffuseColor.a); thin = 0.35;
+            diffuseColor.a = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0) * step(0.15, diffuseColor.a); thin = 0.35 + 0.42 * (1.0 - blue) * smoothstep(0.0, 0.3, vPlume.x); // the brown quills of the hand let the sun through
           #elif MODE == 6
             diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.4, 0.45, 0.15))) * vec3(1.06, 1.0, 0.90), diffuseColor.rgb, 0.35); // weathered: grey, not red
             float grain = dot(diffuseColor.rgb, vec3(1.4)), lichen = smoothstep(0.60, 0.74, fbm(vW * 4.0 + 9.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.37, 0.29) * (0.45 + grain), lichen * 0.5);
@@ -237,7 +237,7 @@ export function surface(params = {}) {
       .replace('#include <opaque_fragment>', `
         vec3 toSun = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), toEye = normalize(vViewPosition);
         // leaves and feather edges glow when the sun is behind them
-        outgoingLight += diffuseColor.rgb * uSunCol * thin * (0.40 * max(dot(-normal, toSun), 0.0) + 0.16 + 1.1 * pow(max(dot(-toEye, toSun), 0.0), 4.0)) * (0.35 + 0.9 * vnoise(vW * 0.7)) * vec3(0.92, 1.05, 0.62);
+        outgoingLight += diffuseColor.rgb * uSunCol * thin * (0.40 * max(dot(-normal, toSun), 0.0) + 0.16 + 1.1 * pow(max(dot(-toEye, toSun), 0.0), 4.0)) * (MODE == 3 ? vec3(0.95, 0.78, 0.60) : (0.35 + 0.9 * vnoise(vW * 0.7)) * vec3(0.92, 1.05, 0.62));
         #if MODE == 2
           outgoingLight -= reflectedLight.directSpecular * 0.82; // a leaf against a low sun shines, it does not turn white
           outgoingLight += diffuseColor.rgb * uSkyBot * 0.20 * vec3(0.95, 1.1, 0.55); // green light passed down from the canopy
@@ -264,7 +264,7 @@ export function surface(params = {}) {
         }
         outgoingLight = haze(outgoingLight, vW, cameraPosition);
         #ifdef VEIL
-          if (VEIL > 0.5) diffuseColor.a *= (1.0 - solid) * 0.34;
+          if (VEIL > 0.5) diffuseColor.a *= (1.0 - solid) * 0.42;
         #endif
         #include <opaque_fragment>`);
   };

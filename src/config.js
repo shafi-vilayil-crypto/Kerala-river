@@ -39,7 +39,7 @@ export const CONFIG = {
     catchRadius: 0.45,
     perchSpeed: 6,
   },
-  camera: { back: 1.25, up: 0.5, fov: 62, diveFov: 78 },
+  camera: { back: 1.22, up: 0.62, fov: 62, diveFov: 78 },
   struggle: { from: 3, seconds: 15 }, // fish worth this much or more wriggle; whack them on a perch before they slip
   deep: { entry: 9, dive: 0.18, watch: 0.04, rest: 100, stay: [40, 115], rockFrom: 4, mudFrom: 9 }, // chemmeen: speed at the surface you need, the luck of one dive and of ten seconds of watching, about how long until the next, how long they stay (nobody is told); then the speeds at which rock and mud hurt
   fishers: { round: 11, sees: 13, far: 30, draw: 1.1, reload: 1.5, stone: 30, wild: 0.22, hit: 0.36, harm: 0.24, grab: 0.95, slow: 0.9, anger: 9, restock: 150 }, // seconds he takes to look round once, metres he sees, stone speed in m/s, strength lost

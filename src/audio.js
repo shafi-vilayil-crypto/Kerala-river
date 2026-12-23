@@ -1,11 +1,12 @@
 // Every sound is worked out here, with no audio files, so there is nothing to license or load.
 import { murmur, WATER } from './watersound.js';
+import { AirSound } from './airsound.js';
 import { clamp } from './util.js';
 export class AudioFx {
   constructor(levels) { this.ctx = null; this.muted = false; this.levels = levels; }
 
   // the sliders in Settings: 0 is silent, 50 as intended, 100 nearly three times that
-  volume(levels) { this.levels = levels; if (!this.ctx) return; const t = this.ctx.currentTime, k = (v) => (v / 50) ** 1.5; this.stream.gain.setTargetAtTime(k(levels.river), t, 0.05); this.rest.gain.setTargetAtTime(k(levels.rest), t, 0.05); }
+  volume(levels) { this.levels = levels; if (!this.ctx) return; const t = this.ctx.currentTime, k = (v) => (v / 50) ** 1.5; this.stream.gain.setTargetAtTime(k(levels.river), t, 0.05); this.rest.gain.setTargetAtTime(k(levels.rest), t, 0.05); this.wild.gain.setTargetAtTime(k(levels.wild ?? 50), t, 0.05); }
 
   init() {
     if (this.ctx) return;
@@ -15,14 +16,14 @@ export class AudioFx {
       this.master.gain.value = 0.45;
       this.muffle = this.ctx.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 18000;
       this.master.connect(this.muffle); this.muffle.connect(this.ctx.destination);
-      this.stream = this.ctx.createGain(); this.rest = this.ctx.createGain(); this.stream.connect(this.master); this.rest.connect(this.master); this.volume(this.levels); // the river, and everything else
+      this.stream = this.ctx.createGain(); this.rest = this.ctx.createGain(); this.wild = this.ctx.createGain(); this.wild.connect(this.master); this.stream.connect(this.master); this.rest.connect(this.master); this.volume(this.levels); // the river, and everything else
       const len = this.ctx.sampleRate * 2;
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       // a steady bed: river low down, wind that rises with speed
       const bed = (freq, q) => { const n = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); n.buffer = this.noiseBuf; n.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; n.connect(f); f.connect(g); g.connect(this.rest); n.start(); return { f, g }; };
-      this.air = bed(1100, 0.3); this.air.g.disconnect(); this.air.g.connect(this.stream); this.wind = bed(500, 0.5); this.shower = bed(3400, 0.3); this.water = {}; this.fillRiver();
+      this.air = bed(1100, 0.3); this.air.g.disconnect(); this.air.g.connect(this.stream); this.wind = bed(500, 0.5); this.shower = bed(3400, 0.3); this.water = {}; this.living = new AirSound(this, this.wild); this.fillRiver().then(() => this.living.fill());
     } catch (e) { this.ctx = null; }
   }
 
@@ -41,7 +42,7 @@ export class AudioFx {
 
   // called every frame
   // place: { rock 0 … 1 how much the river is squeezed between rocks, bank metres to the nearest shore, flood 0 … 1 }
-  ambient(speed, height, under, night, inside, dt, place = { rock: 0, bank: 20, flood: 0 }) {
+  ambient(speed, height, under, inside, dt, place = { rock: 0, bank: 20, flood: 0 }) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, on = this.muted ? 0 : 1, set = (p, v) => p.setTargetAtTime(v, t, 0.12);
     set(this.muffle.frequency, under ? 480 : inside ? 1400 : 18000);
@@ -49,9 +50,7 @@ export class AudioFx {
     vol('brook', under ? 0.35 : near * (0.33 + 0.22 * shore + 0.28 * wild)); vol('deep', under ? 0.9 : near * (0.07 + 0.04 * shore + 0.36 * wild)); vol('drops', under ? 0 : near * (0.05 + 0.13 * shore + 0.1 * wild));
     set(this.air.g.gain, on * (under ? 0.02 : near * (0.004 + 0.03 * wild))); const gust = 0.7 + 0.3 * Math.sin(t * 1.3) * Math.sin(t * 0.47 + 1);
     set(this.wind.g.gain, on * (under ? 0 : Math.min(speed / 34, 1) ** 2 * 0.17 * gust)); set(this.wind.f.frequency, 320 + speed * 22);
-    if (under || Math.random() > dt * (night ? 2.2 : 0.45)) return;
-    if (night) { const f = 3800 + Math.random() * 500; for (let i = 0; i < 4; i++) setTimeout(() => this.tone(f, 0.05, 'sine', 0.012), i * 75); }
-    else { const f = 1700 + Math.random() * 1900, n = 1 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) setTimeout(() => this.tone(f, 0.11, 'sine', 0.014, f * (0.75 + Math.random() * 0.6)), i * 170); }
+    if (this.living) this.living.update(dt, { t: place.t ?? 0.1, works: place.works || 0, rain: place.rain || 0, hush: under ? 0.12 : inside ? 0.45 : 1 });
   }
 
   noise(dur, freq, q, gain, slideTo) {

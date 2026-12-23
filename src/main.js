@@ -32,6 +32,7 @@ import { Fishers } from './fishers.js';
 import { updateHouseboat } from './kerala.js';
 import { Eagle } from './eagle.js';
 import { Chakara } from './chakara.js';
+import { nearWorks } from './airsound.js';
 import { Farm } from './farm.js';
 import { Twigs } from './twigs.js';
 import { Outfalls } from './factory.js';
@@ -74,7 +75,7 @@ class Game {
     this.camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 2200);
 
     this.input = new Input();
-    this.levels = { river: 50, rest: 50, voice: 100 }; const kept = keep.read('sound', {}); for (const k in this.levels) if (Number.isFinite(kept[k])) this.levels[k] = clamp(kept[k], 0, 100);
+    this.levels = { river: 50, wild: 50, rest: 50, voice: 100 }; const kept = keep.read('sound', {}); for (const k in this.levels) if (Number.isFinite(kept[k])) this.levels[k] = clamp(kept[k], 0, 100);
     this.fx = new AudioFx(this.levels);
     this.hud = new HUD();
     this.world = new World(this.scene, this.renderer);
@@ -345,7 +346,7 @@ class Game {
     const pal = this.world.update(dt, this.dayT, this.camera, this.bird.pos, this.pipeline.q.plants, this.inside > 0.5 ? 1 : 0);
     this.warm = pal.warm;
     this.world.updatePlankton(this.camera, this.camUnder, dt);
-    this.fx.ambient(this.bird.speed, this.bird.pos.y, this.camUnder, pal.day < 0.3, this.inside > 0.5, raw, this.riverHere());
+    this.fx.ambient(this.bird.speed, this.bird.pos.y, this.camUnder, this.inside > 0.5, raw, this.riverHere());
     this.updateMarkers();
     this.shake = approach(this.shake, 0, 6, raw); const moving = !this.bird.perched || input.any(); this.quiet = moving ? 0 : this.quiet + raw; this.whereAmI();
     this.fx.rain(U.uRain.value, this.camUnder || this.inside > 0.5); if (this.story.rain > 0.7 && Math.random() < dt * 0.03) { this.world.flash = 1; setTimeout(() => this.fx.thunder(), rand(400, 2600)); }
@@ -360,7 +361,7 @@ class Game {
   }
 
   // what the water sounds like where the bird is
-  riverHere() { const p = this.bird.pos; return { rock: gorge(p.z), bank: Math.abs(Math.abs(p.x - channelCenter(p.z)) - channelHalf(p.z)), flood: this.story.stage.id === 'flood' ? 0.6 : this.story.rain * 0.3 }; }
+  riverHere() { const p = this.bird.pos; return { t: this.dayT, works: nearWorks(p, this.world.chimneys), rain: this.story.rain, rock: gorge(p.z), bank: Math.abs(Math.abs(p.x - channelCenter(p.z)) - channelHalf(p.z)), flood: this.story.stage.id === 'flood' ? 0.6 : this.story.rain * 0.3 }; }
 
   // Tell the others where we are, and, for the host, where the animals are.
   talk(raw) {

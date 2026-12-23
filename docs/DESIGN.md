@@ -96,6 +96,10 @@ no message is needed and all friends agree; `cast(P, i)` does the same for the t
 landed), the eagle can be dodged with a hard turn, and the crows punish staying. A net costs 20% strength and the fish,
 the eagle 32%, a crow 7%. While it lasts, height gives no safety from the eagle, only water and a perch do.
 
+**What you hear.** `src/airsound.js` follows the hour: small birds sing most from dawn to mid-morning, jackals and a dog
+answer each other far off at dusk, and crickets and cicadas (*cheeveedu*) carry the night. All stay well below the river.
+Within about 165 m of a factory they fade out, and a low hum takes their place: silence is the warning.
+
 ## The water
 
 `src/water.js` is one flat grid that follows the camera. The world is drawn first without water;

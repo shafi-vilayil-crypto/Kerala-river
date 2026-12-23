@@ -40,21 +40,24 @@ function ribbons(rng, n, segs, tall, c0, c1) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(id); return g;
 }
 
-export function buildRiverbed(world) {
-  const rng = mulberry32(7741), half = RIVER.length / 2, bank = (z, s) => s < 0 && Math.abs(z) < CONFIG.world.wallZ + 3;
+export function buildRiverbed(world) { for (const _ of bed(world)); }
+export function* bed(world, up = false) { // up: the upper river, see upper.js
+  const rng = mulberry32(up ? 7742 : 7741), half = RIVER.length / 2, mid = up ? half + 700 : 0, K = world.bedKit = world.bedKit || {}, keep = (k, make) => K[k] || (K[k] = make()), bank = (z, s) => s < 0 && Math.abs(z) < CONFIG.world.wallZ + 3;
   // ---- stones, in bars: big ones first, small ones filling in between
   const kinds = [[0.7, 0.62, 1.25], [1, 0.5, 1.5], [0.8, 0.74, 1.08], [1.2, 0.56, 1.3]], lists = kinds.map(() => []);
   for (let i = 0; i < 90000; i++) {
-    const z = (rng() * 2 - 1) * half, u = (rng() * 2 - 1), x = channelCenter(z) + Math.sign(u) * Math.pow(Math.abs(u), 0.75) * channelHalf(z) * 0.99, bar = noise2(x * 1.7 + 9, z * 1.1) + gorge(z) * 0.5; if (bar < -0.04 + rng() * 0.20) continue; const y = terrainH(x, z); if (y > -0.12 || y < -7.5) continue;
+    const z = mid + (rng() * 2 - 1) * half, u = (rng() * 2 - 1), x = channelCenter(z) + Math.sign(u) * Math.pow(Math.abs(u), 0.75) * channelHalf(z) * 0.99, bar = noise2(x * 1.7 + 9, z * 1.1) + gorge(z) * 0.5; if (bar < -0.04 + rng() * 0.20) continue; const y = terrainH(x, z); if (y > -0.12 || y < -7.5) continue;
     const s = 0.045 + Math.pow(rng(), 2.7) * (0.40 + gorge(z) * 0.3); lists[i % 4].push({ x, z, y: y + s * 0.18, s, rot: rng() * TAU, tilt: (rng() - 0.5) * 0.35 });
   }
-  const stone = surface({ mode: 'stone', roughness: 0.62, detail: 0.2, scale: 14, bump: 0.012, envMapIntensity: 0.4 });
-  kinds.forEach((k, i) => { const seed = 60 + i; new Field(world, lists[i], [{ to: 5, parts: [{ geo: cobble(mulberry32(seed), 6, ...k), mat: stone }] }, { to: 13, parts: [{ geo: cobble(mulberry32(seed), 3, ...k), mat: stone }] }, { to: 34, parts: [{ geo: cobble(mulberry32(seed), 1, ...k), mat: stone }] }], { small: true }); });
+  yield;
+  const stone = keep('stone', () => surface({ mode: 'stone', roughness: 0.62, detail: 0.2, scale: 14, bump: 0.012, envMapIntensity: 0.4 }));
+  kinds.forEach((k, i) => { const seed = 60 + i; new Field(world, lists[i], [{ to: 5, parts: [{ geo: keep(`c6${i}`, () => cobble(mulberry32(seed), 6, ...k)), mat: stone }] }, { to: 13, parts: [{ geo: keep(`c3${i}`, () => cobble(mulberry32(seed), 3, ...k)), mat: stone }] }, { to: 34, parts: [{ geo: keep(`c1${i}`, () => cobble(mulberry32(seed), 1, ...k)), mat: stone }] }], { small: true }); });
 
   // ---- plants, in gardens between the stones
-  const soft = surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, wind: 0.09, roughness: 0.6, envMapIntensity: 0.4 }), long = surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, wind: 0.05, roughness: 0.5, envMapIntensity: 0.4 }), M1 = [], M2 = [], R1 = [];
+  yield;
+  const soft = keep('soft', () => surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, wind: 0.09, roughness: 0.6, envMapIntensity: 0.4 })), long = keep('long', () => surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, wind: 0.05, roughness: 0.5, envMapIntensity: 0.4 })), M1 = [], M2 = [], R1 = [];
   for (let i = 0; i < 26000; i++) {
-    const z = (rng() * 2 - 1) * half, x = channelCenter(z) + (rng() * 2 - 1) * channelHalf(z) * 0.97, y = terrainH(x, z); if (y > -0.75 || y < -6.5) continue; const g = noise2(x * 2.1 + 40, z * 1.6 + 7), h = noise2(x * 1.3 - 20, z * 0.9 + 60), room = Math.min(1, -y - 0.35);
+    const z = mid + (rng() * 2 - 1) * half, x = channelCenter(z) + (rng() * 2 - 1) * channelHalf(z) * 0.97, y = terrainH(x, z); if (y > -0.75 || y < -6.5) continue; const g = noise2(x * 2.1 + 40, z * 1.6 + 7), h = noise2(x * 1.3 - 20, z * 0.9 + 60), room = Math.min(1, -y - 0.35);
     if (g > 0.22) (rng() < 0.72 ? M1 : M2).push({ x, z, y: y - 0.02, s: (0.55 + rng() * 0.9) * room, rot: rng() * TAU }); else if (h > 0.16) R1.push({ x, z, y: y - 0.02, s: (0.7 + rng() * 0.8) * room, rot: (rng() - 0.5) * 0.7 });
   }
   const two = (near, far, mat, items) => new Field(world, items, [{ to: 7, parts: [{ geo: near, mat }] }, { to: 30, parts: [{ geo: far, mat }] }], { small: true, thin: true, wet: true });
@@ -62,17 +65,18 @@ export function buildRiverbed(world) {
   two(ribbons(mulberry32(6), 26, 9, 1.35, 0x1d4410, 0x86b83a), ribbons(mulberry32(6), 12, 4, 1.35, 0x1d4410, 0x86b83a), long, R1);
 
   // ---- roots of the bank trees, reaching down through the water. They follow the slope of the bank, arching clear of it. Each spreads from the bank (+x is out over the river)
-  const bark = surface({ mode: 'bark', color: 0xb59a7c, detail: 0.35, scale: 2.2, bump: 0.03 }), rootSet = [0, 1, 2].map((q) => {
+  yield;
+  const bark = keep('bark', () => surface({ mode: 'bark', color: 0xb59a7c, detail: 0.35, scale: 2.2, bump: 0.03 })), rootSet = keep('rootSet', () => [0, 1, 2].map((q) => {
     const r = mulberry32(300 + q), parts = []; for (let i = 0; i < 8; i++) {
       const z0 = (r() - 0.5) * 1.3, out = 1.2 + r() * 2.0, dz = z0 * 1.3 + (r() - 0.5) * 1.8, arch = 0.16 + r() * 0.46, bed = (x) => -0.35 * x - 0.10, pts = [V(-0.9, 0.75, z0 * 0.5), V(-0.05, 0.36 + r() * 0.2, z0), V(out * 0.38, bed(out * 0.38) + arch, z0 + dz * 0.3 + (r() - 0.5) * 0.3), V(out * 0.72, bed(out * 0.72) + arch * 0.6, z0 + dz * 0.7 + (r() - 0.5) * 0.3), V(out, bed(out) - 0.12, dz + z0)], R0 = 0.05 + r() * 0.075; parts.push({ geo: limb(pts, R0, 0.022, 16, 8), color: C(0xffffff) });
       for (let j = 0; j < 3; j++) { const k = 1 + (j % 3), a = pts[k], L = 0.30 + r() * 0.5; parts.push({ geo: limb([a.clone(), a.clone().add(V((r() - 0.3) * L * 0.5, -L * 0.4, (r() - 0.5) * L)), a.clone().add(V((r() - 0.3) * L, -L, (r() - 0.5) * L * 1.4))], 0.030, 0.006, 6, 5), color: C(0xffffff) }); }
     } return merge(parts);
-  }), rootAt = [[], [], []];
-  for (let i = 0; i < 520; i++) { const z = (rng() * 2 - 1) * half, s = rng() < 0.5 ? -1 : 1; if (bank(z, s) || gorge(z) > 0.45 || noise2(z * 0.9 + s * 30, 3) < -0.05) continue; const x = channelCenter(z) + s * (channelHalf(z) - 0.25); if (terrainH(x, z) > 0.5) continue; rootAt[i % 3].push({ x, z, y: 0.02, s: 0.75 + rng() * 0.6, rot: (s > 0 ? Math.PI : 0) + (rng() - 0.5) * 0.5 }); }
+  })), rootAt = [[], [], []];
+  for (let i = 0; i < 520; i++) { const z = mid + (rng() * 2 - 1) * half, s = rng() < 0.5 ? -1 : 1; if (bank(z, s) || gorge(z) > 0.45 || noise2(z * 0.9 + s * 30, 3) < -0.05) continue; const x = channelCenter(z) + s * (channelHalf(z) - 0.25); if (terrainH(x, z) > 0.5) continue; rootAt[i % 3].push({ x, z, y: 0.02, s: 0.75 + rng() * 0.6, rot: (s > 0 ? Math.PI : 0) + (rng() - 0.5) * 0.5 }); }
   rootAt.forEach((l, i) => scatter(world, rootSet[i], bark, l, { far: 60, small: true }));
 
   // ---- trees that sank long ago
   const logs = [0, 1].map((q) => { const r = mulberry32(900 + q), L = 5.2 + q, y = (t) => 0.16 + Math.sin(t * 2.4 + q) * 0.14, parts = [{ geo: limb([V(-L / 2, y(0), 0), V(-L / 6, y(0.33), 0.22), V(L / 6, y(0.66), 0.10), V(L / 2, y(1) + 0.1, -0.2)], 0.30 - q * 0.06, 0.15, 26, 12), color: C(0xffffff) }]; for (let i = 0; i < 5; i++) { const t = -0.35 + i * 0.19, a = r() * 2 - 1, H = 0.5 + r() * 1.1, o = V(t * L, 0.2, 0.08); parts.push({ geo: limb([o, o.clone().add(V(H * 0.25, H * 0.5, a * H * 0.5)), o.clone().add(V(H * 0.55, H * 0.85, a * H))], 0.085, 0.045, 9, 8), color: C(0xffffff) }); } for (const [t, x, z, r0] of [[0, -L / 2, 0, 0.30 - q * 0.06], [1, L / 2, -0.2, 0.15]]) parts.push({ geo: new THREE.SphereGeometry(r0 * 0.98, 12, 8).scale(0.35, 1, 1).translate(x, y(t) + t * 0.1, z), color: C(0xffffff) }); return merge(parts); }), sunk = [[], []];
-  for (let i = 0; i < 170; i++) { const z = (rng() * 2 - 1) * half, x = channelCenter(z) + (rng() * 2 - 1) * channelHalf(z) * 0.86, y = terrainH(x, z); if (y > -1.7 || y < -6) continue; const rot = rng() * TAU, a = terrainH(x + Math.cos(rot) * 2, z - Math.sin(rot) * 2), b = terrainH(x - Math.cos(rot) * 2, z + Math.sin(rot) * 2); sunk[i % 2].push({ x, z, y: Math.min(y, (a + b) / 2) - 0.02, s: 0.75 + rng() * 0.4, rot, lean: Math.atan2(a - b, 4) }); }
+  for (let i = 0; i < 170; i++) { const z = mid + (rng() * 2 - 1) * half, x = channelCenter(z) + (rng() * 2 - 1) * channelHalf(z) * 0.86, y = terrainH(x, z); if (y > -1.7 || y < -6) continue; const rot = rng() * TAU, a = terrainH(x + Math.cos(rot) * 2, z - Math.sin(rot) * 2), b = terrainH(x - Math.cos(rot) * 2, z + Math.sin(rot) * 2); sunk[i % 2].push({ x, z, y: Math.min(y, (a + b) / 2) - 0.02, s: 0.75 + rng() * 0.4, rot, lean: Math.atan2(a - b, 4) }); }
   sunk.forEach((l, i) => scatter(world, logs[i], bark, l, { far: 60, small: true }));
 }

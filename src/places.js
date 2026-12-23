@@ -3,6 +3,7 @@
 // One line is one place. Run `npm run check` afterwards: it tells you in plain words what does not fit.
 //
 //   z       metres along the river in the game: 700 is the upstream end, -700 the downstream end, 0 the nest
+//           (the upper river, from 700 to 2100, has its own list further down: UPPER_PLACES)
 //   name    what the bird is told on arriving, up to 32 letters
 //   local   the same name in Malayalam, if you are sure of the spelling
 //   build   what stands there (leave it out for a place that is only a name); see BUILDINGS below
@@ -47,6 +48,29 @@ export const PLACES = [
   { z: -680, name: 'Akkaraparamb' },
 ];
 
+// The upper river: the next stretch of the same map, closed until a Realm reaches this level. z goes on from 700.
+// Edavanna, Mampad and the two bridges are where OpenStreetMap has them; the houses are invented, as they are below.
+export const UPPER = { from: 700, to: 2100, level: 11, clean: 0.92 };
+export const UPPER_PLACES = [
+  { z: 952, name: 'The long sandbank', local: 'മണൽത്തിട്ട' },
+  { z: 1040, build: 'home', side: 1 },
+  { z: 1076, build: 'home', side: -1 },
+  { z: 1114, name: 'Edavanna', local: 'എടവണ്ണ', build: 'ghat', side: -1 },
+  { z: 1148, name: 'Othayi–Edavanna bridge', build: 'roadBridge', deck: 9.8, paint: 0xb9c3a6 },
+  { z: 1186, build: 'mosque', side: -1 },
+  { z: 1190, build: 'home', side: 1 },
+  { z: 1240, build: 'home', side: 1 },
+  { z: 1478, name: 'The rock gate' },
+  { z: 1596, name: 'The forest sandbank' },
+  { z: 1930, build: 'home', side: 1 },
+  { z: 1962, name: 'Mampad', local: 'മമ്പാട്', build: 'ghat', side: -1 },
+  { z: 1996, build: 'temple', side: 1 },
+  { z: 2002, build: 'home', side: -1 },
+  { z: 2064, name: 'The bridge at Mampad', build: 'roadBridge', deck: 9.0, paint: 0xc9c4b2 },
+];
+// Banks of sand in the wide water of the upper river: off is metres from the middle, rz and rx half the size.
+export const SANDBARS = [{ z: 952, off: 6, rz: 42, rx: 11 }, { z: 1596, off: -7, rz: 34, rx: 12 }, { z: 1888, off: 5, rz: 36, rx: 12 }];
+
 // What can be built, and the clearing each needs: from d0 to d1 metres back from the water's edge, and
 // `half` metres to either side along the bank. The shapes themselves are drawn in shore.js.
 export const BUILDINGS = {
@@ -69,7 +93,8 @@ export const ISLET = { z: 66, off: 9, r: 11 };
 // Sheets of still water behind the palms (kayal and flooded paddy): d is metres from the bank, rz and rd half the size.
 export const LAKES = [{ z: -25, side: 1, d: 128, rz: 105, rd: 50 }, { z: -40, side: -1, d: 175, rz: 120, rd: 72 }, { z: -300, side: 1, d: 150, rz: 110, rd: 62 }, { z: -430, side: -1, d: 135, rz: 95, rd: 48 }, { z: -610, side: 1, d: 140, rz: 110, rd: 60 }];
 
-// Places that open as the Realm rises, one for every level from 2 to 10. They are invented, not on any map.
+// Places that open as the Realm rises, one for every level from 2 on. They are invented, not on any map,
+// but for level 11: that is the upper river itself.
 //   level   the level that opens it          make   what is built there, see spots.js
 //   half    the clearing it needs in the forest, along the bank (only for those that stand on land)
 export const SPOTS = [
@@ -82,10 +107,14 @@ export const SPOTS = [
   { level: 8, name: 'The sunken boat', z: 18, side: 1, make: 'wreck', tell: 'An old rice boat lies on the river bed near your nest. Dive between its ribs, and look for the lamp.' },
   { level: 9, name: 'The snake boat', local: 'ചുണ്ടൻ വള്ളം', z: -650, side: 1, make: 'snakeboat', tell: 'Twenty-five metres long, and as proud as a cobra. It rests here between two races.' },
   { level: 10, name: 'The great banyan', local: 'പേരാൽ', z: 556, side: -1, half: 13, make: 'banyan', tell: 'One tree that is nearly a forest. Lamps burn under it at night.' },
+  { level: 11, name: 'The upper river', z: 760, side: 0, make: 'upper', tell: 'The Chaliyar goes on past the upper bend, clear and full of fish: Edavanna, its bridge, the rock gate and Mampad.' },
+  { level: 12, name: 'The boulder run', z: 1330, side: 0, make: 'boulders', tell: 'Granite blocks stand all over the river. The fast way is between them.' },
+  { level: 13, name: 'The teak wood', local: 'തേക്ക്', z: 1720, side: 1, half: 21, make: 'teak', tell: 'Tall trunks in straight rows, like those planted near Nilambur long ago. Fly down one row and back up the next.' },
+  { level: 14, name: 'The golden sand', local: 'പൊന്മണൽ', z: 1888, side: 0, make: 'gold', tell: 'People have long washed gold dust out of the sand here. Look closely when the sun is low.' },
 ];
 // is this bit of forest kept open for one of them?
 export const glade = (d, side, z) => SPOTS.some((s) => s.half && s.side === side && Math.abs(z - s.z) < s.half && d < s.half * 1.7);
 
-export const NAMED = PLACES.filter((p) => p.name);
-export const CLEARINGS = PLACES.filter((p) => p.build).map((p) => ({ ...BUILDINGS[p.build], z: p.z, side: p.side || 0 }));
+export const ALL = [...PLACES, ...UPPER_PLACES], NAMED = ALL.filter((p) => p.name);
+export const CLEARINGS = ALL.filter((p) => p.build).map((p) => ({ ...BUILDINGS[p.build], z: p.z, side: p.side || 0 }));
 export const nearestPlace = (z) => NAMED.reduce((a, b) => (Math.abs(b.z - z) < Math.abs(a.z - z) ? b : a));

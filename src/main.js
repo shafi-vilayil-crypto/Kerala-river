@@ -21,8 +21,9 @@ import { Friend, Mate, Fledgling, pack, COLORS } from './friends.js';
 import { Journal } from './journal.js';
 import { Litter, NAMES } from './litter.js';
 import { points, today, zoneOf, fishShare, WORKS, LITTER_POINTS, FREE_POINTS, STEAL_POINTS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, crash, KEEPER_POINTS, levelName, levelOf, grand } from './rules.js';
-import { gorge, channelCenter, channelHalf } from './river.js';
-import { nearestPlace } from './places.js';
+import { gorge, reach, channelCenter, channelHalf } from './river.js';
+import { nearestPlace, UPPER } from './places.js';
+import { Upper } from './upper.js';
 import { CALLS } from './calls.js';
 import { NestLife } from './nestlife.js';
 import { Voice } from './voice.js';
@@ -98,7 +99,7 @@ class Game {
     this.home = new NestLife(this); this.camDir = new THREE.Vector3(0, 0, 1); this.camYaw = 0; this.camPitch = 0; this.camBack = 1.4; this.camUp = 0.5; this.inside = 0; this.frameMs = 16; this.slowFrames = 0;
     this.view = VIEWS.includes(keep.read('view', '')) ? keep.read('view', '') : 'bird'; this.eyes = new Eyes(this.scene, this.bird.look); this.friends = new Map(); this.flock = [this.bird]; this.pings = []; this.team = { score: 0, seasons: 0, members: [] };
     this.litter = new Litter(this.world); this.twigs = new Twigs(this.world); this.hyacinth = new Hyacinth(this.world); this.wind = new Wind(this.scene || this.world.scene); this.deep = new Deep(this.world, (k) => [this.creatures.held[k] || this.creatures.held.paral, this.creatures.mat]); this.fishers = new Fishers(this.world, (k) => [this.creatures.held[k], this.creatures.mat]); this.outfalls = new Outfalls(this.world); this.eagle = new Eagle(this.world); this.farm = new Farm(this.world, this.creatures); this.chakara = new Chakara(this.world, this.creatures); this.bird.gulpFx = this.fx; this.mate = new Mate(this.scene, this.world); this.young = new Fledgling(this.scene); this.journal = new Journal(this); this.net = new Net(this.wires());
-    this.voice = new Voice({ send: (d, to) => this.net.send(to ? { t: 'v', to, d } : { t: 'v', d }), sound: (ids, b) => this.net.sendSound(ids, b), ctx: () => this.fx.ctx, changed: (soft) => { this.fx.duck(this.voice.someone || (!this.voice.free && this.voice.live)); this.hud.voice(this, soft); }, trouble: (id) => this.toast(`Voice could not reach ${this.nameOf(id)}. Some networks block it; the calls still work.`, '#ffd27a') }); this.spots = new Spots(this); this.story = new Story(this);
+    this.voice = new Voice({ send: (d, to) => this.net.send(to ? { t: 'v', to, d } : { t: 'v', d }), sound: (ids, b) => this.net.sendSound(ids, b), ctx: () => this.fx.ctx, changed: (soft) => { this.fx.duck(this.voice.someone || (!this.voice.free && this.voice.live)); this.hud.voice(this, soft); }, trouble: (id) => this.toast(`Voice could not reach ${this.nameOf(id)}. Some networks block it; the calls still work.`, '#ffd27a') }); this.spots = new Spots(this); this.upper = new Upper(this); this.story = new Story(this);
     this.voice.loud(this.levels.voice / 100); this.voice.free = keep.read('talk', '') === 'open'; this.reset(); this.story.load(keep.read('season', null)); this.story.of = keep.read('seasonOf', null); this.state = 'title'; this.phone = new Phone(this); this.hud.wire(this); this.hud.showTitle(); this.refreshBoard();
     window.addEventListener('blur', () => this.voice.hold(false)); // a held key would stay down behind another window; an open call goes on until the page is hidden
     document.addEventListener('visibilitychange', () => { this.voice.rest(document.hidden || this.state === 'title'); this.net.send({ t: 'away', v: document.hidden }); this.last = performance.now(); });
@@ -158,7 +159,7 @@ class Game {
 
   // ---------------------------------------------------------------- the health of the river
   riverIs(r) { const old = this.litter.river, z = zoneOf(this.bird.pos.z); this.litter.river = this.hyacinth.river = r; if (old && old.weed && r.weed && old.weed[z] - r.weed[z] > 0.2) { this.journal.see('hyacinth'); this.fx.win(); if (!this.lesson('light')) this.toast('Light on the water again', '#b6f09c'); } if (old && old.clean[z] < 0.55 && r.clean[z] >= 0.55) { this.lesson('back'); this.fx.win(); } this.hud.river(this); }
-  fishShare(z) { return this.litter.river ? fishShare(this.litter.river, zoneOf(z), Date.now()) : 0.5; }
+  fishShare(z) { return z > UPPER.from ? 0.96 : this.litter.river ? fishShare(this.litter.river, zoneOf(z), Date.now()) : 0.5; }
   lesson(k) { const seen = keep.read('lessons', {}); if (seen[k]) return false; seen[k] = 1; keep.write('lessons', seen); this.hud.banner(...LESSONS[k], 11); return true; }
   pickedUp(q) { this.bird.carry(this.litter.held(q.kind), { kind: q.kind, litter: true, zone: q.zone, name: NAMES[q.kind] }); this.net.act('pick', { id: q.id }); this.fx.noise(0.12, 3200, 1.5, 0.12, 1800); if (!this.lesson('first')) this.toast(`A ${NAMES[q.kind]}. Take it back to people`, '#b6f09c'); }
   // ---------------------------------------------------------------- deep water, wounds and food
@@ -209,7 +210,7 @@ class Game {
   shallow(x, z) { const d = U.uLevel.value - terrainH(x, z); return d > 0.05 && d < 1.5 && this.hyacinth.choke(z) <= 0.15; }
   nursery() { // the nearest shallow water by a bank, away from the weeds
     if (this.nurseT > this.wall) return this.nurse; this.nurseT = this.wall + 0.5; const p = this.bird.pos; let best = null, far = 1e9;
-    for (let k = -12; k <= 12; k++) { const z = p.z + k * 10; if (Math.abs(z) > 660) continue; for (const s of [-1, 1]) { if (s < 0 && Math.abs(z) < W.wallZ + 4) continue; for (let u = 1; u > 0.7; u -= 0.03) { const x = channelCenter(z) + s * channelHalf(z) * u, d = U.uLevel.value - terrainH(x, z); if (d < 0.5) continue; const q = Math.hypot(x - p.x, z - p.z); if (d < 1.3 && q < far && this.shallow(x, z)) { far = q; best = V3(x, U.uLevel.value + 0.25, z); } break; } } }
+    for (let k = -12; k <= 12; k++) { const z = p.z + k * 10; if (z < -660 || z > reach.top - 40) continue; for (const s of [-1, 1]) { if (s < 0 && Math.abs(z) < W.wallZ + 4) continue; for (let u = 1; u > 0.7; u -= 0.03) { const x = channelCenter(z) + s * channelHalf(z) * u, d = U.uLevel.value - terrainH(x, z); if (d < 0.5) continue; const q = Math.hypot(x - p.x, z - p.z); if (d < 1.3 && q < far && this.shallow(x, z)) { far = q; best = V3(x, U.uLevel.value + 0.25, z); } break; } } }
     return this.nurse = best;
   }
   // Letting a fish go. A starved one recovers if the water is open, one full of eggs wants the shallows.
@@ -229,7 +230,7 @@ class Game {
   binned(bin) { const c = this.bird.carrying; this.bird.dropFish(); this.fx.clack(); this.fx.chirp(80); this.net.act('litter', { z: c.zone }); this.toast(`${bin.name}: returned to sender. +${LITTER_POINTS} and ${LITTER_POINTS} coins`, '#b6f09c'); this.journal.see('litter'); }
   tangled(q) { const b = this.bird; b.tangle = 1.1; b.tangleCool = 4; b.vel.multiplyScalar(0.25); b.breath = Math.max(0.6, b.breath - 1.6); b.hurt = 1; if (b.carrying) b.dropFish(); this.litter.pick(q.id); this.net.act('pick', { id: q.id }); this.fx.gasp(); this.shake = 0.7; if (!this.lesson('bag')) this.toast('Tangled in a plastic bag! Sit on a perch to put your feathers right', '#ffb199'); }
   preened() { this.toast('Feathers clean again', '#9be7ff'); this.fx.chirp(); }
-  buy(what) { const z = zoneOf(this.bird.pos.z), r = this.litter.river; if (!r || r.purse < WORKS[what].cost) return; this.net.act('work', { w: what, z }); this.fx.win(); }
+  buy(what) { if (this.bird.pos.z > UPPER.from) return this.toast('The upper river is clean. Your work is needed below the upper bend.', '#ffd27a'); const z = zoneOf(this.bird.pos.z), r = this.litter.river; if (!r || r.purse < WORKS[what].cost) return; this.net.act('work', { w: what, z }); this.fx.win(); }
 
   setLevel(k, v) { this.levels[k] = clamp(v, 0, 100); keep.write('sound', this.levels); this.fx.volume(this.levels); this.voice.loud(this.levels.voice / 100); }
   setMuted(v) { this.fx.muted = v; this.voice.hush(v); if (this.fx.ctx) this.fx.master.gain.setTargetAtTime(v ? 0 : 0.45, this.fx.ctx.currentTime, 0.05); this.fx.ducked = false; }
@@ -353,7 +354,7 @@ class Game {
     this.creatures.update(dt, this.bird, this);
     this.creatures.tryCatch(this.bird, this); this.struggle(dt);
     if (this.state !== 'title') this.story.update(dt); const st = this.story.stage.id, nestShows = this.world; nestShows.hatched = this.story.hatched; nestShows.eggs = st === 'gift' || st === 'nest' || !this.story.nursery ? 0 : this.story.left; nestShows.built = !this.story.nursery || this.story.s.built || this.story.s.stage > 1 ? 8 : st === 'nest' ? this.story.s.got : 0; nestShows.heat = st === 'eggs' ? this.story.s.heat : 1; nestShows.mad = approach(nestShows.mad || 0, this.story.angry ? 1 : 0, 2, dt); nestShows.grown = st === 'flood' ? 1 : st !== 'chicks' ? 0 : clamp(this.story.s.got / 24, 0, 0.8);
-    this.spots.update(dt); this.litter.update(dt, this); this.twigs.update(dt, this); this.hyacinth.update(dt, this.camera, this.pipeline.quality); this.deep.update(dt, this); this.fishers.update(dt, this); this.outfalls.update(dt, this); updateHouseboat(this.world, dt, this); this.chakara.update(dt, this); this.eagle.update(dt, this); this.farm.update(dt, this); this.strength(dt); this.mate.update(dt, this, st !== 'eggs'); this.kickBall(dt); this.talk(raw);
+    this.spots.update(dt); this.upper.update(dt); this.litter.update(dt, this); this.twigs.update(dt, this); this.hyacinth.update(dt, this.camera, this.pipeline.quality); this.deep.update(dt, this); this.fishers.update(dt, this); this.outfalls.update(dt, this); updateHouseboat(this.world, dt, this); this.chakara.update(dt, this); this.eagle.update(dt, this); this.farm.update(dt, this); this.strength(dt); this.mate.update(dt, this, st !== 'eggs'); this.kickBall(dt); this.talk(raw);
     this.particles.update(dt, this.water);
     this.checkNest(dt);
     this.home.step(raw); const home = this.home.here && !this.home.door;

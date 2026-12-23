@@ -1,16 +1,17 @@
-// Places that open as a Realm rises: one for every level from 2 to 10. They are listed in places.js; here is what
+// Places that open as a Realm rises: one for every level from 2 on. They are listed in places.js; here is what
 // they are made of. All friends see the same ones, because the level belongs to the Realm, not to one bird.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, mulberry32, smoothstep, noise2 } from './util.js';
 import { channelCenter, channelHalf } from './river.js';
 import { surface, U, NOISE, HAZE } from './materials.js';
 import { terrainH, merge } from './world.js';
-import { rail, railLimb, Rail } from './perches.js';
-import { limb } from './flora.js';
+import { rail, railLimb, grove, Rail } from './perches.js';
+import { limb, growTree, Field } from './flora.js';
 import { canoe, moor } from './shore.js';
+import { M } from './assets.js';
 import { leafGeometry } from './twigs.js';
 import { Wader } from './waders.js';
-import { SPOTS } from './places.js';
+import { SPOTS, SANDBARS } from './places.js';
 
 const M1 = [1, 0.25, 0]; // rock with moss on it
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (h) => new THREE.Color(h), UP = V(0, 1, 0), ONE = C(0xffffff);
@@ -33,13 +34,49 @@ class Build { // collects wood, painted things and earth, then becomes a few mes
 // leaves of a grown tree, set wherever they are wanted: list of [x, y, z, size, turn]
 function crowns(world, geo, mat, list) { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach(([x, y, z, s, r = 0, lean = 0], i) => m.setMatrixAt(i, at(x, y, z, r, 0, lean, s))); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); world.scene.add(m); return m; }
 // a boulder: a ball cut flat on many sides, the way granite breaks, with worn edges. cut(point) may reshape it
-function boulder(x, y, z, w, h, d, seed, cut = null) {
-  const rng = mulberry32(seed * 971 + 3), planes = Array.from({ length: 17 }, () => { const u = rng() * 2 - 1, a = rng() * TAU, r = Math.sqrt(1 - u * u); return [V(Math.cos(a) * r, u, Math.sin(a) * r), 0.70 + rng() * 0.28]; }), g = new THREE.IcosahedronGeometry(1, 15), p = g.attributes.position, v = V();
+function boulder(x, y, z, w, h, d, seed, cut = null, fine = 15) {
+  const rng = mulberry32(seed * 971 + 3), planes = Array.from({ length: 17 }, () => { const u = rng() * 2 - 1, a = rng() * TAU, r = Math.sqrt(1 - u * u); return [V(Math.cos(a) * r, u, Math.sin(a) * r), 0.70 + rng() * 0.28]; }), g = new THREE.IcosahedronGeometry(1, fine), p = g.attributes.position, v = V();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); let k = 1.08, k2 = 1.3; for (const [n, o] of planes) { const c = v.dot(n); if (c > 0.05) { const q = o / c; if (q < k) { k2 = k; k = q; } else if (q < k2) k2 = q; } } k -= 0.05 * Math.max(0, 1 - (k2 - k) / 0.12); k *= 1 + 0.07 * noise2((v.x + seed) * 3.1, (v.y * 1.3 + v.z) * 3.1) + 0.035 * noise2((v.z - seed) * 9, (v.x + v.y) * 9); const q = V(x + v.x * w * k * 1.12, y + v.y * h * k * 1.12, z + v.z * d * k * 1.12); if (cut) cut(q); p.setXYZ(i, q.x, q.y, q.z); } g.computeVertexNormals(); return g;
 }
 function blades(world, list, L, col) { const g = leafGeometry(col, L, 0.016); g.rotateX(-Math.PI / 2); g.translate(0, L / 2, 0); const m = new THREE.InstancedMesh(g, surface({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6, wind: 0.04, detail: 0.3 }), list.length); list.forEach(([x, y, z, s, r, t], i) => m.setMatrixAt(i, at(x, y, z, r, t, 0, s))); m.receiveShadow = true; m.computeBoundingSphere(); world.scene.add(m); }
 
 const MAKE = {
+  // not one place but the whole next stretch of the river: see upper.js
+  upper(world, s, game) { game.upper.start(); },
+  // granite blocks right across the river, with ways between them for a bird that can turn
+  boulders(world, { z }) {
+    const rng = mulberry32(1330), lists = [[], [], [], [], [], []]; let i = 0;
+    for (let q = z - 34; q <= z + 34; q += 8.5) { const h = channelHalf(q), shift = (i++ % 2) * 3.8; for (let o = -h + 4 + shift; o < h - 2; o += 7.6) {
+      const n = Math.floor(rng() * 6), g = M[`rock${n}`], zz = q + (rng() - 0.5) * 3, x = channelCenter(zz) + o + (rng() - 0.5) * 1.6, floor = terrainH(x, zz), wide = 3.0 + rng() * 2.0, s = wide / g.size; if (!g.boundingBox) g.computeBoundingBox();
+      const sy = s * (1.15 + rng() * 0.6), up = g.boundingBox.max.y * sy, top = 0.8 + rng() * rng() * 2.6, y = Math.min(top - up, 0.1), m = Math.floor(rng() * 6); lists[n].push({ x, z: zz, y, s, sy, rot: rng() * TAU, tilt: (rng() - 0.5) * 0.12 });
+      for (let e = y; e > floor + 0.1; e -= 0.9) lists[m].push({ x: x + (rng() - 0.5) * 0.7, z: zz + (rng() - 0.5) * 0.7, y: e - 1.0, s: wide * 1.12 / M[`rock${m}`].size, sy: wide * 1.5 / M[`rock${m}`].size, rot: rng() * TAU }); } } // one stone lies on another, down to the bed
+    lists.forEach((l, n) => { const g = M[`rock${n}`], p = g.attributes.position; let top = 0; for (let e = 1; e < p.count; e++) if (p.getY(e) > p.getY(top)) top = e; new Field(world, l, [{ to: 230, parts: [{ geo: g, mat: world.stoneSkins.rocks, shadow: true }] }]); world.solid.stand(l, { geo: g, name: 'rock' }); grove(world, l, [[V(p.getX(top), p.getY(top), p.getZ(top))]]); });
+  },
+  // teak in rows, as foresters plant it: straight pale trunks, big leaves high up
+  teak(world, { z, side }) {
+    const rng = mulberry32(1840), T = [0, 1].map(() => growTree(rng, { H: 17, r: 0.23, start: 0.56, limbs: 13, reach: 2.5, rise: 0.5, arch: 0.01, twigs: 4, leaf: 1.75, cell: 'broad', bend: 0.03, flare: 0.5 })), lists = [[], []];
+    for (let r = 0; r < 7; r++) for (let q = -4; q <= 4; q++) { const d = 3.2 + r * 4.3, zz = z + q * 4.4 + (rng() - 0.5) * 0.4, x = edge(zz, side, d + (rng() - 0.5) * 0.4); lists[(r * 3 + q + 4) % 2].push({ x, z: zz, y: terrainH(x, zz) - 0.15, s: 0.86 + rng() * 0.26, rot: rng() * TAU, tilt: (rng() - 0.5) * 0.02, lean: (rng() - 0.5) * 0.03 }); }
+    const G = world.greens, bark = surface({ mode: 'bark', color: 0xd2c4ae, vertexColors: true, detail: 0.3, bump: 0.015, scale: 0.9 });
+    T.forEach((t, i) => { new Field(world, lists[i], [{ to: 26, parts: [{ geo: t.leaf, mat: G.plainM, shadow: true }, { geo: t.wood, mat: bark, shadow: true }] }, { to: 250, parts: [{ geo: t.leafMid, mat: G.plainM, shadow: true }, { geo: t.woodMid, mat: bark, shadow: true }] }]); world.solid.stand(lists[i], { limbs: t.limbs, name: 'tree' }); grove(world, lists[i], t.seats); });
+  },
+  // a camp on the sandbank where river sand is washed for gold: pans, a wooden trough, a palm-leaf roof. Nobody is at home
+  gold(world, { z }) {
+    const k = new Build(world), rng = mulberry32(79), bar = SANDBARS.find((b) => Math.abs(b.z - z) < 1), X = (o) => channelCenter(z) + bar.off + o, Y = (x, q) => terrainH(x, q), wood = 0x7b5a38, pale = 0xa78a5c;
+    // the shade: four bamboo poles and layers of palm leaf
+    const hx = X(-3.6), hz = z - 6; for (const [a, b, h] of [[-1.5, -1.8, 2.1], [-1.5, 1.8, 2.15], [1.5, -1.8, 2.75], [1.5, 1.8, 2.8]]) { const x = hx + a, q = hz + b; k.rod(V(x, Y(x, q) - 0.5, q), V(x, Y(hx, hz) + h, q), 0.05, 0.042, pale); } const base = Y(hx, hz);
+    for (const b of [-1.8, 1.8]) { const l = [V(hx - 1.9, base + 2.04, hz + b), V(hx + 1.9, base + 2.88, hz + b)]; k.rod(l[0], l[1], 0.04, 0.04, pale); rail(world, l, 0.05); }
+    for (let r = 0; r < 9; r++) for (let q = 0; q < 26; q++) { const u = r / 8, x = lerp(hx - 1.95, hx + 1.75, u) + (rng() - 0.5) * 0.12, zz = hz - 2.35 + q * 0.188; k.box(0.78, 0.018, 0.17 + rng() * 0.05, x, base + 2.12 + u * 0.8 + rng() * 0.035, zz, [0x8f7a4c, 0x7a6740, 0xa18c5a, 0x6b5a38][Math.floor(rng() * 4)], (rng() - 0.5) * 0.16, (rng() - 0.5) * 0.1, 0.22 + (rng() - 0.5) * 0.06); }
+    // the trough, sloping to the water, with bars across its floor to hold the heavy grains
+    const tx = X(1.4), tz = z + 1.5, ty = Y(tx, tz); k.box(0.66, 0.05, 3.1, tx, ty + 0.52, tz, wood, 0, 0.13); for (const s of [-1, 1]) k.box(0.05, 0.26, 3.1, tx + s * 0.33, ty + 0.62, tz, 0x8b6a45, 0, 0.13); for (let i = 0; i < 9; i++) k.box(0.6, 0.035, 0.045, tx, ty + 0.56 - (i - 4) * 0.041, tz + (i - 4) * 0.31, pale, 0, 0.13); for (const [s, h] of [[-1, 0.8], [1, 0.42]]) for (const e of [-0.3, 0.3]) k.rod(V(tx + e, ty - 0.3, tz + s * 1.2), V(tx + e, ty + h - 0.08, tz + s * 1.2), 0.04, 0.035, wood); rail(world, [V(tx + 0.33, ty + 0.96, tz - 1.5), V(tx + 0.33, ty + 0.56, tz + 1.5)]);
+    // wide wooden pans, a basket and heaps of washed sand
+    const pan = () => new THREE.LatheGeometry([[0.001, 0], [0.12, 0.012], [0.27, 0.06], [0.36, 0.12], [0.375, 0.115], [0.28, 0.035], [0.12, -0.018], [0.001, -0.03]].map(([a, b]) => new THREE.Vector2(a, b)), 30); for (const [o, q, tilt, c] of [[0.2, 3.6, 0.05, 0x5d4128], [2.6, 0.2, 0.1, 0x6b4a2e], [-2.7, -4.7, 0.95, 0x553a24]]) { const x = X(o), zz = z + q; k.add(pan(), c, at(x, Y(x, zz) + 0.05 + tilt * 0.26, zz, q, tilt)); }
+    for (const [o, q, w] of [[3.0, 3.6, 1.15], [-0.6, -1.2, 0.8]]) { const g = new THREE.SphereGeometry(1, 30, 16), p = g.attributes.position, x = X(o), zz = z + q; for (let i = 0; i < p.count; i++) { const n = 1 + 0.05 * noise2(p.getX(i) * 40, p.getZ(i) * 40), y = Math.max(p.getY(i), -0.2); p.setXYZ(i, x + p.getX(i) * w * n, Y(x, zz) + (y > 0 ? Math.pow(y, 1.5) : y) * w * 0.55, zz + p.getZ(i) * w * n); } g.computeVertexNormals(); k.ground(g, [0, 0, -1]); }
+    k.done('boat', { roughness: 0.85 });
+    // grains that catch the light: each one flashes only from its own angle, so they sparkle as you move
+    const pos = [], dir = []; while (pos.length < 9000) { const a = rng() * TAU, r = Math.sqrt(rng()), x = X(Math.cos(a) * r * bar.rx * 1.05), q = z + Math.sin(a) * r * bar.rz * 0.9, y = Y(x, q); if (y < -0.5) continue; pos.push(x, y + 0.015, q); dir.push(rng() * TAU, 0.3 + rng() * 0.9, rng()); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aDir', new THREE.Float32BufferAttribute(dir, 3));
+    const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U }, vertexShader: `attribute vec3 aDir; uniform vec3 uSunDir; uniform float uDay, uRain; varying float vA; void main(){ vec3 n = normalize(vec3(cos(aDir.x) * aDir.y, 1.0, sin(aDir.x) * aDir.y)), h = normalize(normalize(cameraPosition - position) + uSunDir); vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; vec4 q = projectionMatrix * vec4(v.xyz * 0.95, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; vA = pow(max(dot(n, h), 0.0), 170.0) * uDay * (1.0 - uRain) * (0.5 + aDir.z) * (1.0 - smoothstep(24.0, 48.0, -v.z)); gl_PointSize = vA < 0.02 ? 0.0 : clamp(34.0 / max(-v.z, 0.5), 3.0, 8.0); }`, fragmentShader: 'varying float vA; void main(){ float r = length(gl_PointCoord * 2.0 - 1.0); if (r > 1.0 || vA < 0.02) discard; gl_FragColor = vec4(vec3(3.2, 2.1, 0.62) * vA * (1.0 - r), 1.0); }' })); m.layers.set(1); m.renderOrder = 7; world.scene.add(m);
+  },
   // a great tree has come down along the bank, and its roots make a dark passage over the water
   roots(world, { z, side }) {
     const k = new Build(world), rng = mulberry32(501), j = (a) => (rng() - 0.5) * a, x = edge(z, side, -5.2), s = side;
@@ -140,7 +177,7 @@ export class Spots {
   rise(level) { this.level = Math.max(this.level, level | 0); }
   opened(level) { const s = SPOTS.find((q) => q.level === level); if (s) this.new = { s, t: 240 }; return s; }
   update(dt) {
-    const g = this.game, b = g.bird; if ((this.wait -= dt) <= 0) { const s = SPOTS.find((q) => q.level <= this.level && !this.live.has(q)); if (s) { this.wait = 0.4; const kids = g.world.scene.children, n = kids.length, L = MAKE[s.make](g.world, s) || {}; L.all = kids.slice(n); L.seen = true; this.live.set(s, L); g.perches.from.set(1e9, 0, 0); g.world.solid.atWide.set(1e9, 0, 0); } else this.wait = 1; }
+    const g = this.game, b = g.bird; if ((this.wait -= dt) <= 0) { const s = SPOTS.find((q) => q.level <= this.level && !this.live.has(q)); if (s) { this.wait = 0.4; const kids = g.world.scene.children, n = kids.length, L = MAKE[s.make](g.world, s, g) || {}; L.all = kids.slice(n); L.seen = true; this.live.set(s, L); g.perches.from.set(1e9, 0, 0); g.world.solid.atWide.set(1e9, 0, 0); } else this.wait = 1; }
     this.roar = 0; for (const [s, L] of this.live) { const d = Math.abs(s.z - b.pos.z); const far = Math.abs(s.z - g.camera.position.z), seen = far < (L.seen ? 260 : 245); if (seen !== L.seen) { L.seen = seen; for (const m of L.all) m.visible = seen; } if (L.update) { const on = seen && Math.abs(s.z - g.camera.position.z) < (L.near || 120); if (on) L.update(dt, g); else if (L.on && L.hide) L.hide(); L.on = on; } if (L.roar) this.roar = Math.max(this.roar, clamp(1 - L.at.distanceTo(b.pos) / L.roar, 0, 1)); if (d < 11 && g.state === 'play' && this.here !== s) { this.here = s; g.journal.visit(s.name); g.hud.arrive(s); if (this.new && this.new.s === s) this.new = null; } if (this.here === s && d > 30) this.here = null; }
     if (this.new) this.new.t -= dt, this.new.t < 0 && (this.new = null);
   }

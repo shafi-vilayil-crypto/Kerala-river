@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { TAU, clamp, lerp, smoothstep, mulberry32, noise2 } from './util.js';
+import { SANDBARS, UPPER } from './places.js';
 import { RIVER, channelCenter, channelHalf, gorge, forest } from './river.js';
 import { U, NOISE, HAZE, surface } from './materials.js';
 import { waveH } from './water.js';
@@ -31,7 +32,9 @@ export function terrainH(x, z) {
   const h = channelHalf(z), off = x - channelCenter(z), ax = Math.abs(off);
   if (ax < h) {
     const t = ax / h, depth = clamp(h * 0.24, 4, W.depth);
-    const bed = -depth * (1 - t * t) * (1 - t * t * 0.3) + noise2(x * 6, z * 6) * 0.35 * (1 - t), q = Math.hypot(off - ISLET.off, (z - ISLET.z) * 0.8) / ISLET.r; if (q > 1.9) return dig(bed, ax - h, off < 0 ? -1 : 1, x, z); // the little island rises out of it
+    const bed = -depth * (1 - t * t) * (1 - t * t * 0.3) + noise2(x * 6, z * 6) * 0.35 * (1 - t); if (z > 850) for (const b of SANDBARS) { const q = Math.hypot((off - b.off) / b.rx, (z - b.z) / b.rz); if (q < 1.9) return Math.max(bed, 0.55 - Math.pow(q, 2.6) * 1.5 + noise2(x * 9, z * 4) * 0.14); } // sand, dry in the middle
+    if (z > 1270 && z < 1390) return lerp(bed, Math.max(bed, -1.5 + noise2(x * 8, z * 7) * 0.5), smoothstep(60, 40, Math.abs(z - 1330))); // the shoal under the boulder run
+    const q = Math.hypot(off - ISLET.off, (z - ISLET.z) * 0.8) / ISLET.r; if (q > 1.9) return dig(bed, ax - h, off < 0 ? -1 : 1, x, z); // the little island rises out of it
     return Math.max(bed, 1.2 - Math.pow(q, 3.2) * 2.6 + noise2(x * 5, z * 5) * 0.12);
   }
   const d = ax - h, n = noise2(x, z), g = gorge(z);
@@ -88,7 +91,7 @@ export function merge(list) {
 
 // A big fixed mesh is cut into 100 m lengths along the river, so whatever is out of sight, out of the
 // reflection or outside the shadows is skipped. The lengths share one set of points.
-function splitUp(mesh, step = 100) {
+export function splitUp(mesh, step = 100) {
   const g = mesh.geometry; if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.frustumCulled || !g.index && !g.attributes.position || Array.isArray(mesh.material) || mesh.children.length) return;
   const p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count; if (n < 9000 || mesh.position.lengthSq() > 0) return;
   const bins = new Map(), at = (i) => (ix ? ix.getX(i) : i), v = new THREE.Vector3();
@@ -153,12 +156,12 @@ export class World {
   }
 
   // ---------------------------------------------------------------- terrain: a grid that bends with the river
-  buildTerrain() {
+  buildTerrain(up = false) { // up: the upper river goes on from the last row of the lower one
     const cols = [], bed = 34, land = 46;
     for (let i = land; i > 0; i--) cols.push([-1, 420 * Math.pow(i / land, 2.5)]);
     for (let i = 0; i <= bed; i++) cols.push([0, i / bed * 2 - 1]);
     for (let i = 1; i <= land; i++) cols.push([1, 420 * Math.pow(i / land, 2.5)]);
-    const z0 = -RIVER.length / 2 - 260, z1 = RIVER.length / 2 + 260, rows = Math.round((z1 - z0) / 3), n = cols.length;
+    const z0 = up ? RIVER.length / 2 + 260 : -RIVER.length / 2 - 260, z1 = up ? UPPER.to + 260 : RIVER.length / 2 + 260, rows = Math.round((z1 - z0) / 3), n = cols.length;
     const pos = new Float32Array((rows + 1) * n * 3), col = new Float32Array((rows + 1) * n * 3), idx = [];
     for (let j = 0, k = 0; j <= rows; j++) {
       const z = lerp(z0, z1, j / rows), c = channelCenter(z), h = channelHalf(z), g = gorge(z), f = forest(z);
@@ -166,14 +169,15 @@ export class World {
         const [s, v] = cols[i], x = s === 0 ? c + v * h * 0.9995 : c + s * (h + v);
         pos[k] = x; pos[k + 1] = terrainH(x, z) - (covered(x < c ? -1 : 1, Math.abs(x - c) - h, z) ? 3 : 0); pos[k + 2] = z;
         col[k] = g * (s === 0 ? smoothstep(0.7, 1, Math.abs(v)) : 1); col[k + 1] = Math.max(f, s === 0 ? 0 : smoothstep(4, 12, v) * 0.6);
-        col[k + 2] = s > 0 ? muddy(v, z) : 0;
+        col[k + 2] = s > 0 ? muddy(v, z) : s === 0 && z > 850 && SANDBARS.some((b) => Math.hypot((x - c - b.off) / b.rx, (z - b.z) / b.rz) < 1.9) ? -1 : 0;
         if (i < n - 1 && j < rows && !(i >= land - 2 && i <= land && Math.abs(z) < W.wallZ - 3)) { // (the nest bank covers this face)
           const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
       }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const mat = surface({ mode: 'terrain', vertexColors: true, bump: 0.09 }); mat.shadowSide = THREE.DoubleSide;
+    const mat = this.groundM = this.groundM || surface({ mode: 'terrain', vertexColors: true, bump: 0.09 }); mat.shadowSide = THREE.DoubleSide;
+    if (up) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.renderOrder = 2; this.scene.add(m); return; }
     this.terrain = new THREE.Mesh(geo, mat); this.terrain.castShadow = this.terrain.receiveShadow = true; this.terrain.renderOrder = 2; // after the plants, so hidden ground is never shaded
     this.scene.add(this.terrain);
     for (const p of PATCHES) { // finer ground where people have dug, with its edge turned down out of sight
@@ -255,11 +259,11 @@ export class World {
   }
 
   // ---------------------------------------------------------------- the Western Ghats
-  buildHills() { // long forested ridges, one behind the other: low toward the sea, high upstream
-    const A = 520, R = 46, pos = new Float32Array((A + 1) * (R + 1) * 3), idx = [], h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return lerp(lerp(h2(i, j), h2(i + 1, j), f), lerp(h2(i, j + 1), h2(i + 1, j + 1), f), g); };
+  buildHills(up = false) { // long forested ridges, one behind the other: low toward the sea, high upstream
+    const A = up ? 900 : 520, R = 46, long = up ? UPPER.to - RIVER.length / 2 : 0, pos = new Float32Array((A + 1) * (R + 1) * 3), idx = [], h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return lerp(lerp(h2(i, j), h2(i + 1, j), f), lerp(h2(i, j + 1), h2(i + 1, j + 1), f), g); };
     const ridge = (x, z) => { let s = 0, a = 0.55, w = 1, k = 1 / 330; for (let o = 0; o < 5; o++) { let r = 1 - Math.abs(vn(x * k + o * 17.3, z * k * 0.8 + o * 9.1) * 2 - 1); r = Math.pow(r, 1.35) * w; w = clamp(r * 1.4, 0, 1); s += r * a; a *= 0.42; k *= 2.07; } return s; };
-    for (let j = 0, k = 0; j <= R; j++) for (let i = 0; i <= A; i++, k += 3) { const an = i / A * TAU, u = j / R, x = Math.cos(an) * lerp(410, 1150, u), z = Math.sin(an) * lerp(900, 1500, u), up = smoothstep(-0.75, 0.85, Math.sin(an) + Math.abs(Math.cos(an)) * 0.25), tall = lerp(24, 165, up) * (0.35 + 0.65 * smoothstep(0.1, 0.8, u)); pos[k] = x; pos[k + 1] = -14 + smoothstep(0, 0.22, u) * tall * ridge(x + 900, z) * 1.25 + smoothstep(0, 0.3, u) * 16; pos[k + 2] = z; if (i < A && j < R) { const o = j * (A + 1) + i; idx.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1); } }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, surface({ mode: 'far', bump: 0.6, side: THREE.DoubleSide })); m.frustumCulled = false; this.scene.add(m);
+    for (let j = 0, k = 0; j <= R; j++) for (let i = 0; i <= A; i++, k += 3) { const an = i / A * TAU, u = j / R, x = Math.cos(an) * lerp(410, 1150, u), z0 = Math.sin(an) * lerp(900, 1500, u), z = z0 + long * smoothstep(-0.3, 0.3, Math.sin(an)), high = smoothstep(-0.75, 0.85, Math.sin(an) + Math.abs(Math.cos(an)) * 0.25), tall = lerp(24, 165, high) * (0.35 + 0.65 * smoothstep(0.1, 0.8, u)); pos[k] = x; pos[k + 1] = -14 + smoothstep(0, 0.22, u) * tall * ridge(x + 900, z) * 1.25 + smoothstep(0, 0.3, u) * 16; pos[k + 2] = z; if (i < A && j < R) { const o = j * (A + 1) + i; idx.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, surface({ mode: 'far', bump: 0.6, side: THREE.DoubleSide })); m.frustumCulled = false; if (this.hills) { this.scene.remove(this.hills); this.hills.geometry.dispose(); m.material = this.hills.material; } this.hills = m; this.scene.add(m);
   }
 
   buildLotus() {

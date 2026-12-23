@@ -5,7 +5,7 @@
 // Also here: the fish tray on the road bridge, where a team leaves food for a hurt friend.
 import * as THREE from 'three';
 import { TAU, clamp, mulberry32 } from './util.js';
-import { channelCenter } from './river.js';
+import { reach, channelCenter } from './river.js';
 import { surface, U } from './materials.js';
 import { T, M } from './assets.js';
 import { terrainH, merge } from './world.js';
@@ -63,7 +63,7 @@ export class Deep {
   }
   // word of a find, our own or a friend's
   open(d, by) {
-    if (![d.k, d.x, d.z, d.stay].every(Number.isFinite) || Math.abs(d.z) > 700 || Math.abs(d.x - channelCenter(d.z)) > 60 || this.spots.size > 3) return false; const rng = mulberry32(d.k), prawns = [];
+    if (![d.k, d.x, d.z, d.stay].every(Number.isFinite) || d.z < -700 || d.z > reach.top || Math.abs(d.x - channelCenter(d.z)) > 60 || this.spots.size > 3) return false; const rng = mulberry32(d.k), prawns = [];
     for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + rng(), x = d.x + Math.cos(a) * 0.6, z = d.z + Math.sin(a) * 0.6, p = V(x, terrainH(x, z) + 0.07, z); prawns.push({ home: p, p: p.clone(), yaw: rng() * TAU, gone: false, hide: 0, ph: rng() * TAU }); }
     this.spots.set(d.k, { k: d.k, x: d.x, z: d.z, by, prawns, until: this.time + clamp(d.stay, 10, D.stay[1]) }); return true;
   }

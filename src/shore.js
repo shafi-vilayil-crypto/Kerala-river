@@ -7,7 +7,7 @@ import { surface, U } from './materials.js';
 import { CONFIG } from './config.js';
 import { terrainH, merge } from './world.js';
 import { rail, Rail } from './perches.js';
-import { PLACES } from './places.js';
+import { PLACES, UPPER_PLACES } from './places.js';
 import { factory, drain } from './factory.js';
 import { home, buildIslet } from './kerala.js';
 import { farm, stream } from './pond.js';
@@ -83,8 +83,8 @@ function football(world, z, { side }) { // sevens on the river ground, with the 
 }
 
 // places to sit and wait: bamboo posts driven into the shallows, some with a cross-bar
-function posts(world) {
-  const k = new Kit(world), rng = mulberry32(77); for (let z = -660, i = 0; z < 670; z += 27 + rng() * 14, i++) {
+function posts(world, up = false) {
+  const k = new Kit(world), rng = mulberry32(up ? 78 : 77); for (let z = up ? 716 : -660, i = 0; z < (up ? 2060 : 670); z += 27 + rng() * 14, i++) {
     if (gorge(z) > 0.4) continue; const side = i % 2 ? 1 : -1, c = channelCenter(z), h = channelHalf(z), d = 3.5 + rng() * 5, x = c + side * (h - d), y = terrainH(x, z), t = 1.5 + rng() * 1.1, lx = (rng() - 0.5) * 0.35, lz = (rng() - 0.5) * 0.35, tone = [0x9a8450, 0x7d6c46, 0x8c7f58][i % 3];
     k.rod(V(x, y - 0.6, z), V(x + lx, t, z + lz), 0.055, 0.045, tone, 8); for (let q = 0; q < 5; q++) { const u = q / 5; k.add(new THREE.TorusGeometry(0.053, 0.008, 5, 10), 0x5e5030, at(x + lx * u, lerp(y - 0.6, t, u), z + lz * u, 0, Math.PI / 2, 0)); }
     if (i % 3 === 0) { k.rod(V(x + lx - 0.9, t - 0.12, z + lz), V(x + lx + 0.9, t - 0.06, z + lz), 0.035, 0.03, tone, 7); rail(world, [V(x + lx - 0.88, t - 0.09, z + lz), V(x + lx + 0.88, t - 0.03, z + lz)]); perch(world, x + lx + 0.55, t - 0.03, z + lz, 0.8, { post: true }); } else perch(world, x + lx, t, z + lz, 0.75, { post: true });
@@ -137,7 +137,10 @@ export class Bolt {
   update(t, light, camera) { if (t < this.last && light >= 0) this.draw(camera); this.last = t; this.mesh.visible = light > 0.02 && t > 0.4; this.mesh.material.opacity = Math.min(1, light * 1.3); }
 }
 
+const CALLED = { roadBridge: 'bridge', hangingBridge: 'hanging', football: 'goal', drain: 'factory', ghat: 'boat', stream: 'posts' }, MAKE = { roadBridge, hangingBridge, ghat, temple, mosque, football, factory, drain, home, farm, stream };
+// what stands on the banks, one thing at a time
+export function* buildPlaces(world, list) { const S = world.solid; for (const p of list) if (p.build) { S.name = CALLED[p.build] || p.build; MAKE[p.build](world, p.z, p); yield; } S.name = 'posts'; posts(world, list === UPPER_PLACES); S.name = 'house'; }
 export function buildShore(world) {
-  const called = { roadBridge: 'bridge', hangingBridge: 'hanging', football: 'goal', drain: 'factory', ghat: 'boat', stream: 'posts' }, S = world.solid, make = { roadBridge, hangingBridge, ghat, temple, mosque, football, factory, drain, home, farm, stream }; for (const p of PLACES) if (p.build) { S.name = called[p.build] || p.build; make[p.build](world, p.z, p); } S.name = 'posts'; posts(world); S.name = 'house'; buildIslet(world);
+  for (const _ of buildPlaces(world, PLACES)); buildIslet(world);
   world.mateAt = V(world.nest.x + 0.62, 2.336, 0.1); world.perches.push({ pos: V(world.nest.x + 0.61, 2.29, 0.64), r: 0.95, kind: 'branch', mate: true }); world.board = new TeamBoard(world); world.rain = new Rain(world.scene); world.bolt = new Bolt(world.scene);
 }

@@ -124,6 +124,11 @@ The river follows a real 13 km reach of the Chaliyar near Areekode. Its course a
 the mosque and the football ground stand near where the map has them, but their looks are made up. The
 gorges, the heights and the nest bank are invented.
 
+When a Realm reaches level 11 the river opens further, up past Edavanna to Mampad: another 15 km in life, 1.4 km in the
+game (about 10 times shorter). The water is clean there and nobody dumps anything. Levels 12, 13 and 14 each open a place on it: a run of
+boulders, a teak wood and a gold washer's sandbank. Those three, and the sandbanks, are invented. The bridges and the two
+villages stand near where the map has them.
+
 ## Project layout
 
 ```

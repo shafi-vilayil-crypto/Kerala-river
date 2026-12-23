@@ -37,7 +37,7 @@ export const GRAND = 3, KEEPER_POINTS = 2, BUILD_POINTS = 2, WARM_POINTS = 2, ST
 export const grand = (d) => !d.weak && !d.young && !d.sick && !d.ripe && (VALUE[d.k] || 0) >= GRAND;
 // A Realm's level comes from every point it ever earned. It never goes down, whatever the weekly board says.
 export const levelFrom = (n) => 25 * n * (n - 1), levelOf = (life) => Math.max(1, Math.floor((1 + Math.sqrt(1 + Math.max(0, life || 0) * 4 / 25)) / 2 + 1e-9));
-const LEVELS = ['First perch', 'Small burrow', 'Warm nest', 'Safe bank', 'Shady bend', 'Ferry landing', 'River island', 'Clear stream', 'Wide water', 'Living river'];
+const LEVELS = ['First perch', 'Small burrow', 'Warm nest', 'Safe bank', 'Shady bend', 'Ferry landing', 'River island', 'Clear stream', 'Wide water', 'Living river', 'Upper river', 'Rock gate', 'Teak shade', 'Golden sand'];
 export const levelName = (n) => LEVELS[Math.min(n, LEVELS.length) - 1];
 export const hatch = (r, now) => { r.fry = Math.min(Math.max(r.fry || 0, now) + 6 * 36e5, now + FRY_DAYS * 864e5); };
 export const points = (kind, planned, now, sick, weak) => (weak ? 0 : sick ? 1 : (VALUE[kind] || 0) * (planned ? 2 : 1) + (today(now).fish === kind ? 2 : 0));

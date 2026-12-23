@@ -164,24 +164,24 @@ export function buildLogs(world) {
 }
 
 // ---------------------------------------------------------------- scanned stone and dead wood: boulders on every shore, big stones in the gorges
-export function buildRocks(world, scatter, Field) {
-  const rng = world.rng, lists = [[], [], [], [], [], []], skin = (n, extra = {}) => surface({ mode: 'rock', map: T[n], normalMap: T[`${n}_n`], detail: 0.12, scale: 1.4, bump: 0.01, ...extra });
+export function buildRocks(world, scatter, Field, up = false) { // up: the upper river, see upper.js
+  const rng = up ? mulberry32(5519) : world.rng, mid = up ? RIVER.length : 0, S = world.stoneSkins = world.stoneSkins || {}, lists = [[], [], [], [], [], []], skin = (n, extra = {}) => S[n] = S[n] || surface({ mode: 'rock', map: T[n], normalMap: T[`${n}_n`], detail: 0.12, scale: 1.4, bump: 0.01, ...extra });
   const bank = (z, side) => side < 0 && Math.abs(z) < W.wallZ + 3;
   for (let i = 0; i < 4200; i++) {
-    const z = (rng() * 2 - 1) * RIVER.length / 2, g = gorge(z), side = rng() < 0.5 ? -1 : 1; if (rng() > 0.16 + g * 0.25 || bank(z, side)) continue;
+    const z = mid + (rng() * 2 - 1) * RIVER.length / 2, g = gorge(z), side = rng() < 0.5 ? -1 : 1; if (rng() > 0.16 + g * 0.25 || bank(z, side)) continue;
     const d = g > 0.3 ? -3.4 + rng() * 2.8 : -2.6 + rng() * 4, x = channelCenter(z) + side * (channelHalf(z) + d), s = (0.25 + Math.pow(rng(), 2.6) * 1.5) * (1 + g * 0.6);
     lists[i % 6].push({ x, z, y: terrainH(x, z) - s * 0.12, s: s / M[`rock${i % 6}`].size, rot: rng() * TAU, tilt: (rng() - 0.5) * 0.5 });
   }
   const m = skin('rocks', { color: 0xe6e0d4 }); lists.forEach((l, i) => scatter(world, M[`rock${i}`], m, l, { far: 130, shadow: true }));
   // Big stones at the foot of the gorge walls. The walls themselves are terrain.
   const ledge = [[], [], [], [], [], []];
-  for (let z = -470; z < 420; z += 4.5) { const g = gorge(z); if (g < 0.35) continue; for (const side of [-1, 1]) { if (rng() < 0.35) continue; const k = Math.floor(rng() * 6), s = 1.6 + rng() * 2.2, d = -2.6 + rng() * 2, x = channelCenter(z) + side * (channelHalf(z) + d); if (terrainH(x, z) > 0.5) continue; ledge[k].push({ x, z: z + rng() * 3, y: terrainH(x, z) - s * 0.3, s: s / M[`rock${k}`].size, rot: rng() * TAU, tilt: (rng() - 0.5) * 0.3 }); } }
+  for (let z = up ? 1400 : -470; z < (up ? 1556 : 420); z += 4.5) { const g = gorge(z); if (g < 0.35) continue; for (const side of [-1, 1]) { if (rng() < 0.35) continue; const k = Math.floor(rng() * 6), s = 1.6 + rng() * 2.2, d = -2.6 + rng() * 2, x = channelCenter(z) + side * (channelHalf(z) + d); if (terrainH(x, z) > 0.5) continue; ledge[k].push({ x, z: z + rng() * 3, y: terrainH(x, z) - s * 0.3, s: s / M[`rock${k}`].size, rot: rng() * TAU, tilt: (rng() - 0.5) * 0.3 }); } }
   ledge.forEach((l, k) => scatter(world, M[`rock${k}`], m, l, { far: 200, shadow: true }));
   for (const set of [lists, ledge]) set.forEach((l, k) => world.solid.stand(l, { geo: M[`rock${k}`], name: 'rock', keep: (it) => it.s * M[`rock${k}`].size > 0.5 }));
   for (const set of [lists, ledge]) set.forEach((l, k) => { const g = M[`rock${k}`], p = g.attributes.position; let top = 0; for (let i = 1; i < p.count; i++) if (p.getY(i) > p.getY(top)) top = i; grove(world, l, [[V(p.getX(top), p.getY(top), p.getZ(top))]], (it) => it.s * g.size > 0.7); }); // on top of the bigger stones
   const drift = [], roots = [];
-  for (let i = 0; i < 150; i++) { const z = (rng() * 2 - 1) * RIVER.length / 2, side = rng() < 0.5 ? -1 : 1; if (bank(z, side) || gorge(z) > 0.4) continue; const x = channelCenter(z) + side * (channelHalf(z) + rng() * 2.4 - 1.2); drift.push({ x, z, y: terrainH(x, z) + 0.05, s: 0.5 + rng() * 0.8, rot: rng() * TAU, tilt: (rng() - 0.5) * 0.2 }); }
-  for (let i = 0; i < 130; i++) { const z = (rng() * 2 - 1) * RIVER.length / 2, side = rng() < 0.5 ? -1 : 1; if (bank(z, side)) continue; const x = channelCenter(z) + side * (channelHalf(z) + 0.8 + rng() * 5); roots.push({ x, z, y: terrainH(x, z) - 0.15, s: (1.4 + rng() * 1.6) / M.roots.size, rot: rng() * TAU }); }
+  for (let i = 0; i < 150; i++) { const z = mid + (rng() * 2 - 1) * RIVER.length / 2, side = rng() < 0.5 ? -1 : 1; if (bank(z, side) || gorge(z) > 0.4) continue; const x = channelCenter(z) + side * (channelHalf(z) + rng() * 2.4 - 1.2); drift.push({ x, z, y: terrainH(x, z) + 0.05, s: 0.5 + rng() * 0.8, rot: rng() * TAU, tilt: (rng() - 0.5) * 0.2 }); }
+  for (let i = 0; i < 130; i++) { const z = mid + (rng() * 2 - 1) * RIVER.length / 2, side = rng() < 0.5 ? -1 : 1; if (bank(z, side)) continue; const x = channelCenter(z) + side * (channelHalf(z) + 0.8 + rng() * 5); roots.push({ x, z, y: terrainH(x, z) - 0.15, s: (1.4 + rng() * 1.6) / M.roots.size, rot: rng() * TAU }); }
   world.solid.stand(roots, { geo: M.roots, name: 'log' }); world.solid.stand(drift, { geo: M.driftwood, name: 'log' });
   scatter(world, M.driftwood, skin('driftwood'), drift, { far: 90, shadow: true }); scatter(world, M.roots, skin('roots'), roots, { far: 70, shadow: true });
 }

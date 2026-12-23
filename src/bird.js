@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { clamp, lerp, smoothstep, approach, rand, turnTo } from './util.js';
 import { terrainH } from './world.js';
-import { RIVER, channelCenter } from './river.js';
+import { RIVER, reach, channelCenter } from './river.js';
 import { Plumage } from './plumage.js';
 import { called } from './skill.js';
 
@@ -299,7 +299,7 @@ export class Bird {
     }
     // ---------------- bounds
     { const c = channelCenter(this.pos.z), r = 110; this.pos.x = clamp(this.pos.x, c - r, c + r); }
-    this.pos.z = clamp(this.pos.z, -RIVER.length / 2 + 10, RIVER.length / 2 - 10);
+    this.pos.z = clamp(this.pos.z, -RIVER.length / 2 + 10, reach.top - 10);
     if (this.pos.y > 90) { this.pos.y = 90; this.vel.y = Math.min(this.vel.y, 0); }
 
     this.animate(dt, L || R || F, turn);

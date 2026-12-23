@@ -48,6 +48,6 @@ export class Phone {
   update(game) {
     const st = game.story.stage, s = game.story.s, flood = st.id === 'flood', how = game.story.tell(), R = game.litter.river;
     this.icon('stage', st.id === 'gift' ? 'heart' : st.id === 'nest' ? 'nest' : st.id === 'eggs' ? 'sun' : flood ? 'wave' : 'fish'); this.set('stage', how.chip, `${st.name}: ${how.text}`); this.chips.stage.b.classList.toggle('warn', !!how.warn); this.word('stage', st.name); this.word('kids', st.id === 'eggs' ? 'Eggs' : 'Young'); this.set('kids', st.id === 'gift' || st.id === 'nest' || s.tale ? null : `${s.eggs}`, `${s.eggs} in the nest`); this.set('score', `${game.team.score}`, `${game.team.score} points this week`);
-    this.set('coins', R ? `${R.purse}` : '0', `${R ? R.purse : 0} coins`); const k = R ? Math.round(R.clean[zoneOf(game.bird.pos.z)] * 100) : 0; this.set('river', `${k}%`, `The river here is ${k} percent clean`); this.set('power', game.bird.wound > 0.03 ? `${Math.round(100 - game.bird.wound * 100)}%` : null, 'Your strength'); this.set('crew', `${game.flock.length}`);
+    this.set('coins', R ? `${R.purse}` : '0', `${R ? R.purse : 0} coins`); const k = R ? Math.round(game.litter.clean(game.bird.pos.z) * 100) : 0; this.set('river', `${k}%`, `The river here is ${k} percent clean`); this.set('power', game.bird.wound > 0.03 ? `${Math.round(100 - game.bird.wound * 100)}%` : null, 'Your strength'); this.set('crew', `${game.flock.length}`);
   }
 }

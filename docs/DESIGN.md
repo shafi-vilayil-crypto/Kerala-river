@@ -243,3 +243,9 @@ kingfishers really do: they teach their young by dropping fish on the water, and
 Levels 2 to 10 each open one place (`SPOTS` in `src/places.js`, built in `src/spots.js`). They are made when the level is
 reached, one thing at a time, so a phone that is still at level 1 pays nothing for them. They are solid, can be sat on, and
 the narrow ones pay for skilful flying like any other gap. All of them are invented; the river they stand on is real.
+
+Level 11 opens the upper river (z 700 to 2100, `UPPER` in `src/places.js`, built by `src/upper.js`), and levels 12 to 14 have
+their places on it. It is one river with the old one, not a second map: the same course table, water and animals, so friends
+can be on either part and still see each other. `reach.top` in `src/river.js` is where the river ends for now; it moves once,
+when the last piece is built. The building is a generator run one step at a time during play, slowest step about 40 ms on a
+laptop. With it open, memory grows by about 70 MB, so a Realm below level 11 never builds it.

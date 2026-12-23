@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { TAU, clamp, lerp, smoothstep, approach, rand, pick, sign } from './util.js';
 import { terrainH, merge } from './world.js';
-import { RIVER, channelCenter, channelHalf } from './river.js';
+import { RIVER, reach, channelCenter, channelHalf } from './river.js';
 import { surface } from './materials.js';
 import { fishGeometry } from './plumage.js';
 import { Wader } from './waders.js';
@@ -12,6 +12,8 @@ import { Snakes } from './snakes.js';
 import { U } from './materials.js';
 import { prawnGeometry } from './deep.js';
 import { KINDS, VALUE, today } from './rules.js';
+
+const LOW = 40 - RIVER.length / 2, HOMES = () => Math.round(96 * (reach.top - LOW) / (RIVER.length - 40)); // single fish, by how much water there is
 
 const W = CONFIG.world, tmp = new THREE.Vector3();
 export const FISH = { // look: back, flank, belly. shy: how far off it notices a bird. big: too heavy for one
@@ -66,7 +68,7 @@ export class Fish {
     // stay in the channel
     const cx = channelCenter(p.z);
     if (terrainH(p.x, p.z) > (this.kind === 'varaal' ? -0.55 : -1.2)) a.x += (cx - p.x) * 0.6; else if (this.kind === 'varaal' && terrainH(p.x, p.z) < -1.6) a.x -= (cx - p.x) * 0.25;
-    if (Math.abs(p.z) > RIVER.length / 2 - 30) a.z -= sign(p.z) * 4;
+    if (p.z > reach.top - 30 || p.z < 30 - RIVER.length / 2) a.z -= sign(p.z) * 4;
     v.addScaledVector(a, dt);
     const max = this.maxSpeed * (1 + this.panic * 2.5) * (this.weak ? 0.45 : 1);
     if (v.length() > max) v.setLength(max);
@@ -140,7 +142,7 @@ export class Creatures {
     this.scene = scene; this.world = world; this.water = water;
     this.fish = []; this.schools = [];
     this.geos = {}; this.held = {}; this.inst = {}; this.mat = surface({ vertexColors: true, roughness: 0.28, metalness: 0.35, detail: 0.15, scale: 40, bump: 0.001, envMapIntensity: 1.2 });
-    for (const [k, f] of Object.entries(FISH)) { if (f.prawn) { this.geos[k] = this.held[k] = prawnGeometry(); this.inst[k] = new THREE.InstancedMesh(this.geos[k], this.mat, 48); this.inst[k].count = 0; continue; } this.geos[k] = fishGeometry(f.len, f.tall, ...f.look); this.held[k] = fishGeometry(Math.max(f.len, 0.24), Math.max(f.tall, 0.028), ...f.look, 0.75); this.inst[k] = new THREE.InstancedMesh(this.geos[k], this.mat, k === 'paral' ? 620 : 70); }
+    for (const [k, f] of Object.entries(FISH)) { if (f.prawn) { this.geos[k] = this.held[k] = prawnGeometry(); this.inst[k] = new THREE.InstancedMesh(this.geos[k], this.mat, 48); this.inst[k].count = 0; continue; } this.geos[k] = fishGeometry(f.len, f.tall, ...f.look); this.held[k] = fishGeometry(Math.max(f.len, 0.24), Math.max(f.tall, 0.028), ...f.look, 0.75); this.inst[k] = new THREE.InstancedMesh(this.geos[k], this.mat, k === 'paral' ? 620 : 130); }
     for (const m of Object.values(this.inst)) { m.frustumCulled = false; m.setColorAt(0, WELL); scene.add(m); }
     this.dummy = new THREE.Object3D();
     this.waders = [['heron', 62, 1], ['egret', -34, 1], ['egret', 118, -1], ['heron', -190, -1], ['stork', 196, 1], ['egret', -300, 1], ['heron', 455, 1], ['stork', -540, -1]].map(([k, z, side]) => new Wader(scene, k, z, side));
@@ -154,13 +156,16 @@ export class Creatures {
   reset() {
     this.fish = []; this.schools = []; this.respawn = 0;
     for (let s = 0; s < 20; s++) {
-      const z = rand(-RIVER.length / 2 + 40, RIVER.length / 2 - 40), x = channelCenter(z) + rand(-0.5, 0.5) * channelHalf(z);
+      const z = rand(LOW, reach.top - 40), x = channelCenter(z) + rand(-0.5, 0.5) * channelHalf(z);
       const school = new THREE.Vector3(x, rand(-2.6, -1.1), z); school.t = rand(10); school.v = new THREE.Vector3();
       this.schools.push(school);
       for (let i = 0; i < 26; i++) this.fish.push(new Fish('paral', x + rand(-2, 2), school.y + rand(-0.6, 0.6), z + rand(-2, 2), school));
     }
-    for (let i = 0; i < 96; i++) this.add(i % 16 === 0 ? 'kuyil' : i % 5 === 0 ? 'varaal' : i % 3 ? 'karimeen' : 'manjakoori', rand(-RIVER.length / 2 + 40, RIVER.length / 2 - 40));
+    for (let i = 0; i < HOMES(); i++) this.add(i % 16 === 0 ? 'kuyil' : i % 5 === 0 ? 'varaal' : i % 3 ? 'karimeen' : 'manjakoori', rand(LOW, reach.top - 40));
   }
+  // the upper river has opened: more water, more fish
+  settle() { if (this.told) return; for (let n = this.fish.filter((f) => !f.school && f.pos.z > RIVER.length / 2).length; n < HOMES() - 96; n++) this.add(pick(['karimeen', 'karimeen', 'manjakoori', 'varaal', 'kuyil']), rand(RIVER.length / 2 + 20, reach.top - 40)); }
+  wade(kind, z, side) { this.waders.push(new Wader(this.scene, kind, z, side)); }
   add(kind, z) { const reedy = kind === 'varaal', x = channelCenter(z) + (reedy ? pick([-1, 1]) * rand(0.86, 0.95) : rand(-0.7, 0.7)) * channelHalf(z); this.fish.push(new Fish(kind, x, terrainH(x, z) + 0.8, z, null)); }
 
   update(dt, bird, game) {
@@ -169,7 +174,7 @@ export class Creatures {
       s.t += dt;
       // a school that drifted far away quietly relocates ahead of the player
       if (Math.abs(s.z - bird.pos.z) > 160) {
-        s.z = clamp(bird.pos.z + rand(40, 110) * sign(Math.sin(s.t * 7)), -RIVER.length / 2 + 40, RIVER.length / 2 - 40);
+        s.z = clamp(bird.pos.z + rand(40, 110) * sign(Math.sin(s.t * 7)), LOW, reach.top - 40);
         s.x = channelCenter(s.z) + rand(-0.5, 0.5) * channelHalf(s.z);
         for (const f of this.fish) if (f.school === s) f.pos.set(s.x + rand(-1, 1), s.y + rand(-0.5, 0.5), s.z + rand(-1, 1));
       }
@@ -183,9 +188,9 @@ export class Creatures {
     for (const f of this.fish) if (!f.tame) f.absent = (f.id * 0.61803) % 1 > game.fishShare(f.pos.z); // a dirty stretch holds fewer fish
     this.fish.forEach((f, i) => { const near = Math.abs(f.pos.z - bird.pos.z) < 45; if (near) f.update(dt, bird, water, game); else if ((i + this.tick) % 4 === 0) f.update(dt * 4, bird, water, game); });
     this.respawn += dt;
-    if (this.respawn > 10 && this.fish.reduce((n, f) => n + !f.tame, 0) < 650 && !game.net.guest) {
+    if (this.respawn > 10 && this.fish.reduce((n, f) => n + !f.tame, 0) < 554 + HOMES() && !game.net.guest) {
       this.respawn = 0;
-      this.add(pick(['karimeen', 'karimeen', 'manjakoori', 'manjakoori', 'varaal', Math.random() < 0.35 ? 'kuyil' : 'karimeen']), clamp(bird.pos.z + rand(30, 80) * pick([-1, 1]), -RIVER.length / 2 + 40, RIVER.length / 2 - 40));
+      this.add(pick(['karimeen', 'karimeen', 'manjakoori', 'manjakoori', 'varaal', Math.random() < 0.35 ? 'kuyil' : 'karimeen']), clamp(bird.pos.z + rand(30, 80) * pick([-1, 1]), LOW, reach.top - 40));
     }
     for (const w of this.waders) w.update(dt, game.flock, game);
     this.crabs.update(dt, game.flock, game); this.snakes.update(dt, game.flock, game);
@@ -239,7 +244,7 @@ export class Creatures {
     return { f, h: this.waders.map((w) => w.tell(r)), c: [...this.crabs.list.filter((c) => c.raider).map((c) => [c.i, r(c.p.x), r(c.p.y), r(c.p.z), c.state === 'fall' ? 2 : c.state === 'steal' ? 1 : c.state === 'swim' ? 3 : c.cling ? 4 : 0, r(c.yaw)]), ...this.snakes.tell(r)] }; // snakes are numbered from 100
   }
   becomeGuest() { this.gone.clear(); this.fish = this.fish.filter((f) => f.school); this.told = new Map(); for (const c of this.crabs.list) if (c.raider) { c.raider = false; c.state = 'gone'; } this.snakes.clear(); }
-  becomeHost() { this.snakes.alone(); this.told = null; for (const f of this.fish) { f.at = null; nextId = Math.max(nextId, f.id + 1); } let n = this.fish.filter((f) => !f.school).length; while (n++ < 96) this.add(pick(['karimeen', 'karimeen', 'manjakoori', 'varaal']), rand(-RIVER.length / 2 + 40, RIVER.length / 2 - 40)); for (const w of this.waders) w.to = null; }
+  becomeHost() { this.snakes.alone(); this.told = null; for (const f of this.fish) { f.at = null; nextId = Math.max(nextId, f.id + 1); } let n = this.fish.filter((f) => !f.school).length; while (n++ < HOMES()) this.add(pick(['karimeen', 'karimeen', 'manjakoori', 'varaal']), rand(LOW, reach.top - 40)); for (const w of this.waders) w.to = null; }
   hear(m, game) {
     if (!this.told) return; const now = game.time;
     for (const [id, k, x, y, z] of m.f || []) { let f = this.told.get(id); if (!f) { f = new Fish(KINDS[k] || 'karimeen', x, y, z, null); f.id = id; this.told.set(id, f); this.fish.push(f); } if (this.gone.has(id)) continue; f.at = [x, y, z]; f.heard = now; }

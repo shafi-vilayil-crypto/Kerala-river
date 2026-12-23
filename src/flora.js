@@ -11,7 +11,7 @@ import { T, M } from './assets.js';
 import { terrainH, merge } from './world.js';
 import { PADDY } from './paddy.js';
 import { bunds } from './rice.js';
-import { PLACES, ISLET, glade } from './places.js';
+import { PLACES, UPPER_PLACES, SANDBARS, ISLET, glade } from './places.js';
 import { grove } from './perches.js';
 import { photograph } from './impostor.js';
 
@@ -22,7 +22,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // items: [{ x, y, z, s, sy, rot, tilt, lean }]; levels: [{ to: metres, parts: [{ geo, mat, shadow }] }] nearest first
 export class Field {
   constructor(world, items, levels, { small = false, thin = false, wet = false } = {}) {
-    this.wet = wet; items.sort((a, b) => a.z - b.z); const n = this.n = items.length, d = new THREE.Object3D(); this.items = items;
+    this.wet = wet; items.sort((a, b) => a.z - b.z); const n = this.n = items.length, d = new THREE.Object3D(); // the list itself is not kept: a hundred thousand blades and pebbles would weigh on a phone
     this.mat = new Float32Array(n * 16); this.x = new Float32Array(n); this.z = new Float32Array(n); this.far = levels[levels.length - 1].to; this.thin = thin; this.at = V(1e9, 0, 0); this.fx = 0; this.fz = 0; this.lv = new Int8Array(n).fill(-1);
     items.forEach((it, i) => { d.position.set(it.x, it.y, it.z); d.rotation.set(it.tilt || 0, it.rot || 0, it.lean !== undefined ? it.lean : (it.tilt || 0) * 0.7, it.lean !== undefined ? 'ZXY' : 'XYZ'); d.scale.set(it.s, it.sy || it.s, it.s); d.updateMatrix(); this.mat.set(d.matrix.elements, i * 16); this.x[i] = it.x; this.z[i] = it.z; });
     this.levels = levels.map((l) => {
@@ -99,7 +99,7 @@ function foliage(sprigs, cell, centre, { fold = true, cross = true } = {}) {
 
 // ---------------------------------------------------------------- growing a tree
 // o: H height, r trunk radius, start where limbs begin, limbs, reach, rise (0 flat … 1 upright), arch, bend, twigs, leaf size, cell, whorl, stems
-function growTree(rng, o) {
+export function growTree(rng, o) {
   const near = new Wood(), far = new Wood(), line = new Wood(), sprigs = [], seats = [], limbs = []; const seat = (pts, a, b) => seats.push(pts.map((p, i) => V(p.x, p.y + lerp(a, b, Math.pow(i / (pts.length - 1), 0.85)), p.z))); const j = (k) => (rng() - 0.5) * k;
   const walk = (p, d, len, n, wander, lift) => { const pts = [p.clone()], dirs = [d.clone()], q = p.clone(), e = d.clone(); for (let i = 0; i < n; i++) { e.x += j(wander); e.y += j(wander) + lift; e.z += j(wander); e.normalize(); q.addScaledVector(e, len / n); pts.push(q.clone()); dirs.push(e.clone()); } return { pts, dirs }; };
   const along = (w, t) => { const f = t * (w.pts.length - 1), i = Math.min(Math.floor(f), w.pts.length - 2); return { p: w.pts[i].clone().lerp(w.pts[i + 1], f - i), d: w.dirs[Math.min(i + 1, w.dirs.length - 1)] }; };
@@ -158,55 +158,62 @@ function tuft(rng, count, h, w, spread, dark, light, rows = 4) {
 // is (x, z) somewhere trees should keep clear of?
 const open = (d, side, z) => (side > 0 && z > PADDY.z0 - 4 && z < PADDY.z1 + 4 && d < PADDY.far + 3) || (side > 0 && Math.abs(z - 90) < 16 && d > 14 && d < 52) || (side < 0 && Math.abs(z) < W.wallZ + 6 && d < 5) || cleared(d, side, z);
 
-export function buildFlora(world) {
-  const rng = world.rng, half = RIVER.length / 2 + 60;
+export function buildFlora(world) { for (const _ of plant(world)); }
+// up: the upper river. It grows from the same trees and plants, a step at a time while the game goes on (see upper.js).
+export function* plant(world, up = false) {
+  const rng = up ? mulberry32(2311) : world.rng, half = up ? 800 : RIVER.length / 2 + 60, mid = up ? 1560 : 0, K = world.kit = world.kit || {}, keep = (k, make) => K[k] || (K[k] = make());
   const leafy = (map, wind, extra = {}) => surface({ mode: 'leaf', map, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.5, wind, detail: 0.12, scale: 0.8, envMapIntensity: 0.45, ...extra });
   const at = (z, side, d) => { const x = channelCenter(z) + side * (channelHalf(z) + d); return { x, z, y: terrainH(x, z) }; };
-  const spots = (n, d0, d1, pow, keep) => { const out = []; for (let i = 0; i < n; i++) { const z = (rng() * 2 - 1) * half, side = rng() < 0.5 ? -1 : 1, d = d0 + Math.pow(rng(), pow) * (d1 - d0); if (keep(z, side, d)) out.push({ ...at(z, side, d), side, d, rot: rng() * TAU }); } return out; };
+  const spots = (n, d0, d1, pow, fits) => { const out = []; for (let i = 0; i < n; i++) { const z = mid + (rng() * 2 - 1) * half, side = rng() < 0.5 ? -1 : 1, d = d0 + Math.pow(rng(), pow) * (d1 - d0); if (fits(z, side, d)) out.push({ ...at(z, side, d), side, d, rot: rng() * TAU }); } return out; };
 
   // ---- six trees of a Kerala river bank, and bamboo
-  const kinds = [
+  const kinds = keep('kinds', () => [
     growTree(rng, { H: 14, r: 0.30, start: 0.42, limbs: 17, reach: 3.6, rise: 0.55, arch: 0.02, twigs: 5, leaf: 1.35, cell: 'broad' }),                                     // tall and slender
     growTree(rng, { H: 11, r: 0.36, start: 0.26, limbs: 21, reach: 4.4, rise: 0.40, arch: 0.01, twigs: 6, leaf: 1.35, cell: 'mango' }),                                    // a dense mango dome
     growTree(rng, { H: 11.5, r: 0.46, start: 0.30, limbs: 14, reach: 7.4, rise: 0.62, arch: -0.02, bend: 0.2, twigs: 8, leaf: 1.4, cell: 'broad', shape: (v) => 0.75 + 0.3 * Math.sin(v * 3) }), // a wide rain tree
     growTree(rng, { H: 15, r: 0.34, start: 0.34, limbs: 20, reach: 3.9, rise: 0.12, arch: 0.05, twigs: 6, leaf: 0.92, cell: 'palmate', whorl: 5, bend: 0.05 }),             // elavu, the silk cotton
     growTree(rng, { H: 5.2, r: 0.11, start: 0.22, limbs: 21, reach: 1.9, rise: 0.7, arch: 0.01, twigs: 3, leaf: 1.0, cell: 'broad', stems: 3, flare: 0.2, bend: 0.2 }),      // young growth
     growTree(rng, { H: 8.5, r: 0.17, start: 0.36, limbs: 13, reach: 2.6, rise: 0.8, arch: 0.02, twigs: 4, leaf: 1.15, cell: 'mango', flare: 0.4, bend: 0.14 }),
-  ];
-  const bamboo = growBamboo(rng), lists = kinds.map(() => []), clumps = [];
+  ]);
+  const bamboo = keep('bamboo', () => growBamboo(rng)), lists = kinds.map(() => []), clumps = [];
   const place = (list, odds) => { for (const t of list) { let r = rng(), k = 0; while (k < 5 && (r -= odds[k]) > 0) k++; t.s = 0.78 + rng() * 0.55; t.sy = t.s * (0.92 + rng() * 0.25); t.tilt = (rng() - 0.5) * 0.08; t.lean = (t.d < 7 ? t.side * (0.05 + rng() * 0.17) : 0) + (rng() - 0.5) * 0.08; t.y -= 0.1; lists[k].push(t); } }; // bank trees lean out for the light
   place(spots(1300, 1.6, 9, 1.0, (z, s, d) => !open(d, s, z) && rng() < 0.3 + 0.7 * forest(z)), [0.16, 0.14, 0.20, 0.08, 0.30, 0.12]);
   place(spots(3400, 7, 36, 1.0, (z, s, d) => !open(d, s, z) && rng() < 0.4 + 0.6 * forest(z)), [0.28, 0.22, 0.10, 0.12, 0.16, 0.12]);
   place(spots(6200, 32, 130, 1.0, (z, s, d) => !open(d, s, z) && rng() < 0.55 + 0.45 * forest(z)), [0.27, 0.27, 0.16, 0.12, 0.0, 0.18]);
-  for (let i = 0; i < 16; i++) { const z = -26 + i * 3.6, x = W.wallX - 4 - rng() * 9; if (Math.abs(z - 9) > 4) lists[i % 2 ? 5 : 4].push({ x, z, y: terrainH(x, z) - 0.1, s: 0.8 + rng() * 0.5, rot: rng() * TAU, tilt: 0, lean: 0 }); }
-  for (const [z, x] of [[27.5, -39.5], [-28, -39.2], [29, -43], [-29.5, -44]]) clumps.push({ x, z, y: terrainH(x, z), s: 0.75, rot: z });
+  yield;
+  if (!up) for (let i = 0; i < 16; i++) { const z = -26 + i * 3.6, x = W.wallX - 4 - rng() * 9; if (Math.abs(z - 9) > 4) lists[i % 2 ? 5 : 4].push({ x, z, y: terrainH(x, z) - 0.1, s: 0.8 + rng() * 0.5, rot: rng() * TAU, tilt: 0, lean: 0 }); }
+  if (!up) for (const [z, x] of [[27.5, -39.5], [-28, -39.2], [29, -43], [-29.5, -44]]) clumps.push({ x, z, y: terrainH(x, z), s: 0.75, rot: z });
   for (const t of spots(230, 0.8, 14, 1.3, (z, s, d) => !open(d, s, z) && noise2(z * 2.1 + s * 50, 3) > 0.05)) { t.s = 0.75 + rng() * 0.5; clumps.push(t); }
-  const leafM = leafy(T.sprigs, 0.0005, { vertexColors: true, blooms: true }), bark = surface({ mode: 'bark', color: 0xb3a797, vertexColors: true, detail: 0.35, bump: 0.02, scale: 0.7 }), culm = surface({ vertexColors: true, color: 0x7d8a35, roughness: 0.42, detail: 0.35, scale: 3, wind: 0.0005 });
-  for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + 0.3, d = 5.6 + (i % 3) * 0.9, x = channelCenter(ISLET.z) + ISLET.off + Math.cos(a) * d, z = ISLET.z + Math.sin(a) * d * 1.2; if (Math.abs(a - Math.PI) < 0.5) continue; lists[i % 4 === 1 ? 5 : 4].push({ x, z, y: terrainH(x, z) - 0.1, s: 0.5 + (i % 3) * 0.16, rot: a * 3, tilt: 0, lean: 0 }); }
+  const G = world.greens, leafM = up ? G.leafM : leafy(T.sprigs, 0.0005, { vertexColors: true, blooms: true }), bark = up ? G.bark : surface({ mode: 'bark', color: 0xb3a797, vertexColors: true, detail: 0.35, bump: 0.02, scale: 0.7 }), culm = up ? G.culm : surface({ vertexColors: true, color: 0x7d8a35, roughness: 0.42, detail: 0.35, scale: 3, wind: 0.0005 });
+  if (!up) for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + 0.3, d = 5.6 + (i % 3) * 0.9, x = channelCenter(ISLET.z) + ISLET.off + Math.cos(a) * d, z = ISLET.z + Math.sin(a) * d * 1.2; if (Math.abs(a - Math.PI) < 0.5) continue; lists[i % 4 === 1 ? 5 : 4].push({ x, z, y: terrainH(x, z) - 0.1, s: 0.5 + (i % 3) * 0.16, rot: a * 3, tilt: 0, lean: 0 }); }
   // a coconut palm for the far country, and the sheet of photographs
-  const palmG = palmParts(rng), stemF = limb([V(0, -0.5, 0), V(0.25, 3.4, 0), V(0.7, 7, 0), V(0.75, 10.2, 0)], 0.19, 0.12, 5, 5), top = V(0.75, 10.2, 0), shots = {}; kinds.forEach((k, i) => { shots[i] = [{ geo: k.leafMid, map: T.sprigs }, { geo: k.woodMid, map: T.bark, color: 0x6a5f58, cut: false }]; }); shots.bamboo = [{ geo: bamboo.leafMid, map: T.sprigs }, { geo: bamboo.woodMid, color: 0x7d8a35 }]; shots.palm = [{ geo: palmG, map: T.frond, color: 0xb4c096, shift: top }, { geo: stemF, map: T.palmbark, color: 0xb8a894, cut: false }];
-  kinds.forEach((k, i) => { k.id = i; }); bamboo.id = 'bamboo'; const cards = photograph(world.renderer, shots), farLists = kinds.map(() => []), farPalms = [];
-  for (let i = 0; i < 9500; i++) { const z = (rng() * 2 - 1) * (half + 160), s = rng() < 0.5 ? -1 : 1, d = 118 + Math.pow(rng(), 0.8) * 300, f = forest(z), p = at(z, s, d), wood = noise2(p.x * 0.9 + 40, z * 0.9); if (p.y < 0.7 || wood < -0.15 - f * 0.6) continue; if (rng() < 0.72 - f * 0.55) farPalms.push({ ...p, y: p.y - 0.1, s: 0.75 + rng() * 0.5, rot: rng() * TAU }); else farLists[[0, 1, 2, 0, 1, 3, 5][Math.floor(rng() * 7)]].push({ ...p, y: p.y - 0.2, s: 0.8 + rng() * 0.6, rot: rng() * TAU, tilt: 0, lean: 0 }); }
-  for (let i = 0; i < 2600; i++) { const z = (rng() * 2 - 1) * half, s = rng() < 0.5 ? -1 : 1, d = 44 + rng() * 80, p = at(z, s, d); if (p.y < 0.7 || open(d, s, z) || rng() < forest(z) * 0.8 || noise2(p.x + 90, z * 1.3) < -0.1) continue; farPalms.push({ ...p, y: p.y - 0.1, s: 0.8 + rng() * 0.45, rot: rng() * TAU }); }
+  const palmG = keep('palmG', () => palmParts(rng)), stemF = limb([V(0, -0.5, 0), V(0.25, 3.4, 0), V(0.7, 7, 0), V(0.75, 10.2, 0)], 0.19, 0.12, 5, 5), top = V(0.75, 10.2, 0), shots = {}; kinds.forEach((k, i) => { shots[i] = [{ geo: k.leafMid, map: T.sprigs }, { geo: k.woodMid, map: T.bark, color: 0x6a5f58, cut: false }]; }); shots.bamboo = [{ geo: bamboo.leafMid, map: T.sprigs }, { geo: bamboo.woodMid, color: 0x7d8a35 }]; shots.palm = [{ geo: palmG, map: T.frond, color: 0xb4c096, shift: top }, { geo: stemF, map: T.palmbark, color: 0xb8a894, cut: false }];
+  kinds.forEach((k, i) => { k.id = i; }); bamboo.id = 'bamboo'; const cards = keep('cards', () => photograph(world.renderer, shots)), farLists = kinds.map(() => []), farPalms = [];
+  for (let i = 0; i < 9500; i++) { const z = up ? 1660 + (rng() * 2 - 1) * 740 : (rng() * 2 - 1) * (half + 160), s = rng() < 0.5 ? -1 : 1, d = 118 + Math.pow(rng(), 0.8) * 300, f = forest(z), p = at(z, s, d), wood = noise2(p.x * 0.9 + 40, z * 0.9); if (p.y < 0.7 || wood < -0.15 - f * 0.6) continue; if (rng() < 0.72 - f * 0.55) farPalms.push({ ...p, y: p.y - 0.1, s: 0.75 + rng() * 0.5, rot: rng() * TAU }); else farLists[[0, 1, 2, 0, 1, 3, 5][Math.floor(rng() * 7)]].push({ ...p, y: p.y - 0.2, s: 0.8 + rng() * 0.6, rot: rng() * TAU, tilt: 0, lean: 0 }); }
+  for (let i = 0; i < 2600; i++) { const z = mid + (rng() * 2 - 1) * half, s = rng() < 0.5 ? -1 : 1, d = 44 + rng() * 80, p = at(z, s, d); if (p.y < 0.7 || open(d, s, z) || rng() < forest(z) * 0.8 || noise2(p.x + 90, z * 1.3) < -0.1) continue; farPalms.push({ ...p, y: p.y - 0.1, s: 0.8 + rng() * 0.45, rot: rng() * TAU }); }
   for (const l of [...lists, clumps]) for (let i = l.length - 1; i >= 0; i--) if (l[i].side && glade(l[i].d, l[i].side, l[i].z)) l.splice(i, 1); // room for what the Realm may open later
-  const stemM = surface({ map: T.palmbark, color: BARK, detail: 0.3, scale: 1.2, bump: 0.02 }), headG = palmG.clone().translate(top.x, top.y, top.z); new Field(world, farPalms, [{ to: 85, parts: [{ geo: headG, mat: leafy(T.frond, 0, { vertexColors: true, color: 0xb4c096 }), shadow: true }, { geo: stemF, mat: stemM, shadow: true }] }, { to: 430, parts: [cards.palm] }]);
+  yield;
+  const stemM = keep('stemM', () => surface({ map: T.palmbark, color: BARK, detail: 0.3, scale: 1.2, bump: 0.02 })), headG = keep('headG', () => palmG.clone().translate(top.x, top.y, top.z)), headM = keep('headM', () => leafy(T.frond, 0, { vertexColors: true, color: 0xb4c096 })); new Field(world, farPalms, [{ to: 85, parts: [{ geo: headG, mat: headM, shadow: true }, { geo: stemF, mat: stemM, shadow: true }] }, { to: 430, parts: [cards.palm] }]);
   world.solid.stand(farPalms, { limbs: [{ p: [V(0, -0.5, 0), V(0.25, 3.4, 0), V(0.7, 7, 0), V(0.75, 10.2, 0)], r0: 0.19, r1: 0.12 }], name: 'palm' });
   farLists.forEach((l, i) => { if (l.length) new Field(world, l, [{ to: 430, parts: [cards[i]] }]); });
-  const plainM = leafy(T.sprigs, 0.0005, { vertexColors: true }), tree = (k, wood, list, leafM) => new Field(world, list, [{ to: 22, parts: [{ geo: k.leaf, mat: leafM, shadow: true }, { geo: k.wood, mat: wood, shadow: true }] }, { to: 62, parts: [{ geo: k.leafMid, mat: leafM, shadow: true }, { geo: k.woodMid, mat: wood, shadow: true }] }, { to: 380, parts: [cards[k.id]] }]);
-  kinds.forEach((k, i) => tree(k, bark, lists[i], leafM)); tree(bamboo, culm, clumps, plainM); kinds.forEach((k, i) => grove(world, lists[i], k.seats)); grove(world, clumps, bamboo.seats); kinds.forEach((k, i) => world.solid.stand(lists[i], { limbs: k.limbs, name: 'tree' })); world.solid.stand(clumps, { limbs: bamboo.limbs, name: 'bamboo' }); world.greens = { leafM, plainM, bark, culm, bamboo }; world.treeKinds = kinds; world.treeSpots = lists;
+  yield;
+  const plainM = up ? G.plainM : leafy(T.sprigs, 0.0005, { vertexColors: true }), tree = (k, wood, list, leafM) => new Field(world, list, [{ to: 22, parts: [{ geo: k.leaf, mat: leafM, shadow: true }, { geo: k.wood, mat: wood, shadow: true }] }, { to: 62, parts: [{ geo: k.leafMid, mat: leafM, shadow: true }, { geo: k.woodMid, mat: wood, shadow: true }] }, { to: 380, parts: [cards[k.id]] }]);
+  kinds.forEach((k, i) => tree(k, bark, lists[i], leafM)); tree(bamboo, culm, clumps, plainM); kinds.forEach((k, i) => grove(world, lists[i], k.seats)); grove(world, clumps, bamboo.seats); kinds.forEach((k, i) => world.solid.stand(lists[i], { limbs: k.limbs, name: 'tree' })); world.solid.stand(clumps, { limbs: bamboo.limbs, name: 'bamboo' }); world.greens = { leafM, plainM, bark, culm, bamboo }; world.treeKinds = kinds; world.treeSpots = [...(world.treeSpots || []), ...lists]; yield;
 
   // ---- scanned shrubs, ferns and broad-leaved herbs along the bank and under the trees
-  const shrubM = leafy(T.shrub, 0.006), under = spots(5200, 0.5, 24, 1.7, (z, s, d) => !open(d, s, z) && gorge(z) < 0.5 + rng()).filter((b) => b.y > 0.25), sets = [[], [], []];
-  for (let i = 0; i < 70; i++) { const x = W.wallX - 1.2 - rng() * 9, z = (rng() - 0.5) * 56; if (Math.abs(z - 9) > 3) under.push({ x, z, y: terrainH(x, z), rot: rng() * TAU }); }
+  const shrubM = keep('shrubM', () => leafy(T.shrub, 0.006)), under = spots(5200, 0.5, 24, 1.7, (z, s, d) => !open(d, s, z) && gorge(z) < 0.5 + rng()).filter((b) => b.y > 0.25), sets = [[], [], []];
+  if (!up) for (let i = 0; i < 70; i++) { const x = W.wallX - 1.2 - rng() * 9, z = (rng() - 0.5) * 56; if (Math.abs(z - 9) > 3) under.push({ x, z, y: terrainH(x, z), rot: rng() * TAU }); }
   under.forEach((b, i) => { b.s = 0.65 + rng() * 0.7; b.y -= 0.05; if (!(b.side && b.d > 1.5 && glade(b.d, b.side, b.z))) sets[i % 3].push(b); });
   sets.forEach((l, i) => new Field(world, l, [{ to: 44, parts: [{ geo: M[`shrub${i}`], mat: shrubM, shadow: true }] }], { thin: true, small: true }));
-  const bush = growTree(rng, { H: 1.7, r: 0.035, start: 0.12, limbs: 14, reach: 1.0, rise: 0.8, arch: 0, twigs: 2, leaf: 0.8, cell: 'broad', stems: 2, flare: 0 }), bushes = spots(3000, 0.4, 30, 1.5, (z, s, d) => !open(d, s, z)).filter((b) => b.y > 0.2 && !glade(b.d, b.side, b.z)); for (const b of bushes) { b.s = 0.7 + rng() * 0.8; b.y -= 0.05; }
+  const bush = keep('bush', () => growTree(rng, { H: 1.7, r: 0.035, start: 0.12, limbs: 14, reach: 1.0, rise: 0.8, arch: 0, twigs: 2, leaf: 0.8, cell: 'broad', stems: 2, flare: 0 })), bushes = spots(3000, 0.4, 30, 1.5, (z, s, d) => !open(d, s, z)).filter((b) => b.y > 0.2 && !glade(b.d, b.side, b.z)); for (const b of bushes) { b.s = 0.7 + rng() * 0.8; b.y -= 0.05; }
   new Field(world, bushes, [{ to: 22, parts: [{ geo: bush.leaf, mat: leafM, shadow: true }] }, { to: 70, parts: [{ geo: bush.leafMid, mat: leafM }] }, { to: 210, parts: [{ geo: bush.leafFar, mat: leafM }] }]);
-  const herb = (names, map, n, s0, s1, to, keep) => names.forEach((g, i) => { const l = spots(n, 0.3, 16, 1.8, (z, s, d) => !open(d, s, z) && keep(z)).filter((b) => b.y > 0.2); if (names[0] === 'fern0') for (let k = 0; k < 46; k++) { const z = (rng() - 0.5) * 52; if (Math.abs(z) > 1.5) l.push({ x: W.wallX + 0.1 - rng() * 0.5, z, y: 5.95, rot: rng() * TAU }); } for (const b of l) { b.s = s0 + rng() * (s1 - s0); b.y -= 0.02; } new Field(world, l, [{ to, parts: [{ geo: M[g], mat: map, shadow: false }] }], { small: true, thin: true }); });
-  herb(['fern0', 'fern1'], leafy(T.fern, 0.03), 3600, 1.2, 2.4, 42, (z) => rng() < forest(z) + 0.2); herb(['broadleaf0', 'broadleaf1'], leafy(T.anthurium, 0.01, { color: 0xd8f0a8 }), 1300, 0.9, 1.7, 45, (z) => rng() < forest(z)); herb(['calathea0', 'calathea1'], leafy(T.calathea, 0.012), 900, 0.9, 1.5, 34, (z) => rng() < forest(z));
+  yield;
+  const herb = (names, map, n, s0, s1, to, fits) => names.forEach((g, i) => { const l = spots(n, 0.3, 16, 1.8, (z, s, d) => !open(d, s, z) && fits(z)).filter((b) => b.y > 0.2); if (names[0] === 'fern0' && !up) for (let k = 0; k < 46; k++) { const z = (rng() - 0.5) * 52; if (Math.abs(z) > 1.5) l.push({ x: W.wallX + 0.1 - rng() * 0.5, z, y: 5.95, rot: rng() * TAU }); } for (const b of l) { b.s = s0 + rng() * (s1 - s0); b.y -= 0.02; } new Field(world, l, [{ to, parts: [{ geo: M[g], mat: map, shadow: false }] }], { small: true, thin: true }); });
+  herb(['fern0', 'fern1'], keep('fernM', () => leafy(T.fern, 0.03)), 3600, 1.2, 2.4, 42, (z) => rng() < forest(z) + 0.2); herb(['broadleaf0', 'broadleaf1'], keep('broadM', () => leafy(T.anthurium, 0.01, { color: 0xd8f0a8 })), 1300, 0.9, 1.7, 45, (z) => rng() < forest(z)); herb(['calathea0', 'calathea1'], keep('calM', () => leafy(T.calathea, 0.012)), 900, 0.9, 1.5, 34, (z) => rng() < forest(z));
 
   // ---- coconut palms, leaning over the water the way they do
-  const ribs = [], frond = (seg, wide, seats) => { const parts = []; for (let i = 0; i < 21; i++) {
+  yield;
+  const ribs = K.ribs = K.ribs || [], frond = (seg, wide, seats) => { const parts = []; for (let i = 0; i < 21; i++) {
     const L = 3.7 + rng() * 0.9, up = i < 7 ? 1.0 : i < 14 ? 0.45 : -0.2, g = new THREE.PlaneGeometry(L, wide, seg, 2); g.translate(L / 2, 0, 0); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
     for (let j = 0; j < p.count; j++) { const u = p.getX(j) / L, w = p.getZ(j); p.setXYZ(j, L * (u - 0.14 * u * u), L * (up * u - (0.58 + up * 0.36) * u * u) - Math.abs(w) * (0.35 + 0.5 * u), w * (1 - 0.1 * u)); }
     g.computeVertexNormals(); const nn = g.attributes.normal; for (let j = 0; j < nn.count; j++) if (nn.getY(j) < 0) nn.setXYZ(j, -nn.getX(j), -nn.getY(j), -nn.getZ(j)); const t = i < 14 ? 1 : 0.72, ry = i * 2.4 + rng() * 0.3; if (seats) seats.push(Array.from({ length: 8 }, (_, k) => { const u = (k + 1.6) / 8.6 * 0.80, d = L * (u - 0.14 * u * u); return V(d * Math.cos(ry), L * (up * u - (0.58 + up * 0.36) * u * u) + 0.032 - 0.019 * u, -d * Math.sin(ry)); })); parts.push({ geo: g, color: new THREE.Color(t * (i > 18 ? 1.35 : 1), t, t * 0.9), matrix: new THREE.Matrix4().makeRotationY(ry) });
@@ -217,38 +224,40 @@ export function buildFlora(world) {
   const stem = limb([V(0, -0.5, 0), V(0.5, 3, 0), V(1.1, 6.6, 0), V(1.35, 10, 0)], 0.20, 0.12, 16, 9), palms = [];
   { const p = stem.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.6) { const k = 1 + 0.5 * (0.6 - p.getY(i)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } }
   for (const t of spots(520, 0.8, 46, 1.3, (z, s, d) => !(open(d, s, z) && Math.abs(z - 90) > 16) && rng() > forest(z) * 0.85)) { t.s = 0.85 + rng() * 0.45; if (t.d < 8) t.rot = (t.side > 0 ? Math.PI : 0) + (rng() - 0.5) * 1.2; palms.push(t); }
-  for (let i = 0; i < 9; i++) { const x = W.wallX - 5 - rng() * 12, z = -24 + i * 6; if (Math.abs(z - 9) > 3) palms.push({ x, z, y: terrainH(x, z), s: 0.85 + rng() * 0.4, rot: rng() * TAU }); }
-  const heads = palms.map((t) => ({ ...t, x: t.x + Math.cos(t.rot) * 1.35 * t.s, y: t.y + 10 * t.s, z: t.z - Math.sin(t.rot) * 1.35 * t.s })), fm = leafy(T.frond, 0.004, { vertexColors: true, color: 0xb4c096 });
-  scatter(world, stem, surface({ map: T.palmbark, color: BARK, detail: 0.3, scale: 1.2, bump: 0.02 }), palms, { far: 340, shadow: true });
-  new Field(world, heads, [{ to: 60, parts: [{ geo: frond(8, 1.5, ribs), mat: fm, shadow: true }] }, { to: 360, parts: [{ geo: frond(3, 1.7), mat: fm }] }]); scatter(world, merge(nuts), surface({ vertexColors: true, roughness: 0.55 }), heads, { far: 110 });
+  if (!up) for (let i = 0; i < 9; i++) { const x = W.wallX - 5 - rng() * 12, z = -24 + i * 6; if (Math.abs(z - 9) > 3) palms.push({ x, z, y: terrainH(x, z), s: 0.85 + rng() * 0.4, rot: rng() * TAU }); }
+  const heads = palms.map((t) => ({ ...t, x: t.x + Math.cos(t.rot) * 1.35 * t.s, y: t.y + 10 * t.s, z: t.z - Math.sin(t.rot) * 1.35 * t.s })), fm = keep('fm', () => leafy(T.frond, 0.004, { vertexColors: true, color: 0xb4c096 })), nutM = keep('nutM', () => surface({ vertexColors: true, roughness: 0.55 })), nutG = keep('nutG', () => merge(nuts));
+  scatter(world, stem, stemM, palms, { far: 340, shadow: true });
+  new Field(world, heads, [{ to: 60, parts: [{ geo: keep('frondA', () => frond(8, 1.5, ribs)), mat: fm, shadow: true }] }, { to: 360, parts: [{ geo: keep('frondB', () => frond(3, 1.7)), mat: fm }] }]); scatter(world, nutG, nutM, heads, { far: 110 });
 
-  grove(world, heads, ribs); world.solid.stand(palms, { limbs: [{ p: new THREE.CatmullRomCurve3([V(0, -0.5, 0), V(0.5, 3, 0), V(1.1, 6.6, 0), V(1.35, 10, 0)]).getPoints(6), r0: 0.20, r1: 0.12 }], name: 'palm' });
+  grove(world, heads, ribs); world.solid.stand(palms, { limbs: [{ p: new THREE.CatmullRomCurve3([V(0, -0.5, 0), V(0.5, 3, 0), V(1.1, 6.6, 0), V(1.35, 10, 0)]).getPoints(6), r0: 0.20, r1: 0.12 }], name: 'palm' }); yield;
   // rows of them along the water, bent far out over it, on the paddy bund, by the houses and on the island
-  { const r2 = mulberry32(6061), bent = limb([V(0, -0.5, 0), V(1.7, 2.8, 0), V(3.3, 6.2, 0), V(4.1, 10.4, 0)], 0.19, 0.11, 18, 9), row = [], near = (z) => PLACES.some((p) => p.build === 'home' && Math.abs(p.z - z) < 24);
-    for (const side of [-1, 1]) for (let z = -668; z < 640; z += 3.6 + r2() * 5) { const bund = side > 0 && z > PADDY.z0 - 4 && z < PADDY.z1 + 4, d = bund ? 1.6 + r2() * 2.6 : 0.5 + r2() * 2.4; if (gorge(z) > 0.3 || cleared(d, side, z) || (side < 0 && Math.abs(z) < W.wallZ + 7)) continue; if (!bund && !near(z) && (r2() < forest(z) * 1.15 - 0.2 || noise2(z * 1.9 + side * 40, 5) < -0.12)) continue; const p = at(z, side, d); row.push({ ...p, y: p.y - 0.1, s: 0.72 + r2() * 0.5, rot: (side > 0 ? Math.PI : 0) + (r2() - 0.5) * 1.5 }); }
-    for (const p of PLACES) if (p.build === 'home') for (let i = 0; i < 5; i++) { const zz = p.z + (i - 2) * 4 + r2() * 2, q = at(zz, p.side, 14 + r2() * 8), u = [r2() * 0.45, r2() * TAU]; if (!cleared(14, p.side, zz) || Math.abs(zz - p.z) < 8) row.push({ ...q, s: 0.8 + u[0], rot: u[1] }); }
-    for (const [a, d, s] of [[0.5, 6.6, 0.8], [1.25, 7.4, 0.95], [2.2, 6.9, 0.72], [3.5, 7.1, 0.88], [4.4, 7.8, 1.0], [5.3, 7.2, 0.76]]) { const x = channelCenter(ISLET.z) + ISLET.off + Math.cos(a) * d, z = ISLET.z + Math.sin(a) * d * 1.2; row.push({ x, z, y: terrainH(x, z) - 0.1, s, rot: -a + (r2() - 0.5) * 0.5 }); }
-    const tops = row.map((t) => ({ ...t, x: t.x + Math.cos(t.rot) * 4.1 * t.s, y: t.y + 10.4 * t.s, z: t.z - Math.sin(t.rot) * 4.1 * t.s })); scatter(world, bent, surface({ map: T.palmbark, color: BARK, detail: 0.3, scale: 1.2, bump: 0.02 }), row, { far: 360, shadow: true }); const lean2 = []; new Field(world, tops, [{ to: 60, parts: [{ geo: frond(8, 1.5, lean2), mat: fm, shadow: true }] }, { to: 380, parts: [{ geo: frond(3, 1.7), mat: fm }] }]); scatter(world, merge(nuts), surface({ vertexColors: true, roughness: 0.55 }), tops.map((t) => ({ ...t })), { far: 110 }); grove(world, tops, lean2); world.solid.stand(row, { limbs: [{ p: new THREE.CatmullRomCurve3([V(0, -0.5, 0), V(1.7, 2.8, 0), V(3.3, 6.2, 0), V(4.1, 10.4, 0)]).getPoints(7), r0: 0.19, r1: 0.11 }], name: 'palm' }); }
+  { const r2 = mulberry32(up ? 6062 : 6061), homes = up ? UPPER_PLACES : PLACES, bent = limb([V(0, -0.5, 0), V(1.7, 2.8, 0), V(3.3, 6.2, 0), V(4.1, 10.4, 0)], 0.19, 0.11, 18, 9), row = [], near = (z) => homes.some((p) => p.build === 'home' && Math.abs(p.z - z) < 24);
+    for (const side of [-1, 1]) for (let z = up ? 764 : -668; z < (up ? 2130 : 640); z += 3.6 + r2() * 5) { const bund = side > 0 && z > PADDY.z0 - 4 && z < PADDY.z1 + 4, d = bund ? 1.6 + r2() * 2.6 : 0.5 + r2() * 2.4; if (gorge(z) > 0.3 || cleared(d, side, z) || (side < 0 && Math.abs(z) < W.wallZ + 7)) continue; if (!bund && !near(z) && (r2() < forest(z) * 1.15 - 0.2 || noise2(z * 1.9 + side * 40, 5) < -0.12)) continue; const p = at(z, side, d); row.push({ ...p, y: p.y - 0.1, s: 0.72 + r2() * 0.5, rot: (side > 0 ? Math.PI : 0) + (r2() - 0.5) * 1.5 }); }
+    for (const p of homes) if (p.build === 'home') for (let i = 0; i < 5; i++) { const zz = p.z + (i - 2) * 4 + r2() * 2, q = at(zz, p.side, 14 + r2() * 8), u = [r2() * 0.45, r2() * TAU]; if (!cleared(14, p.side, zz) || Math.abs(zz - p.z) < 8) row.push({ ...q, s: 0.8 + u[0], rot: u[1] }); }
+    if (!up) for (const [a, d, s] of [[0.5, 6.6, 0.8], [1.25, 7.4, 0.95], [2.2, 6.9, 0.72], [3.5, 7.1, 0.88], [4.4, 7.8, 1.0], [5.3, 7.2, 0.76]]) { const x = channelCenter(ISLET.z) + ISLET.off + Math.cos(a) * d, z = ISLET.z + Math.sin(a) * d * 1.2; row.push({ x, z, y: terrainH(x, z) - 0.1, s, rot: -a + (r2() - 0.5) * 0.5 }); }
+    const tops = row.map((t) => ({ ...t, x: t.x + Math.cos(t.rot) * 4.1 * t.s, y: t.y + 10.4 * t.s, z: t.z - Math.sin(t.rot) * 4.1 * t.s })); scatter(world, bent, stemM, row, { far: 360, shadow: true }); const lean2 = K.lean2 = K.lean2 || []; new Field(world, tops, [{ to: 60, parts: [{ geo: keep('frondC', () => frond(8, 1.5, lean2)), mat: fm, shadow: true }] }, { to: 380, parts: [{ geo: keep('frondD', () => frond(3, 1.7)), mat: fm }] }]); scatter(world, nutG, nutM, tops.map((t) => ({ ...t })), { far: 110 }); grove(world, tops, lean2); world.solid.stand(row, { limbs: [{ p: new THREE.CatmullRomCurve3([V(0, -0.5, 0), V(1.7, 2.8, 0), V(3.3, 6.2, 0), V(4.1, 10.4, 0)]).getPoints(7), r0: 0.19, r1: 0.11 }], name: 'palm' }); }
 
   // ---- grass: scanned tufts at your feet, simpler blades beyond
-  const blade = surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, roughness: 0.5, wind: 0.10, detail: 0.2, scale: 0.5, envMapIntensity: 0.5 });
+  yield;
+  const blade = keep('blade', () => surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, roughness: 0.5, wind: 0.10, detail: 0.2, scale: 0.5, envMapIntensity: 0.5 }));
   const grass = spots(30000, 0.3, 22, 1.8, (z, s, d) => !(s > 0 && d > PADDY.near && open(d, s, z)) && gorge(z) < rng()).filter((g) => g.y > 0.12);
-  for (let i = 0; i < 2600; i++) { const x = W.wallX - 0.25 - Math.pow(rng(), 1.5) * 18, z = (rng() - 0.5) * 60; grass.push({ x, z, y: terrainH(x, z), rot: rng() * TAU }); }
-  for (let i = 0; i < 900; i++) { const z = (rng() - 0.5) * 53, x = W.wallX + 0.05 + rng() * 0.25; grass.push({ x, z, y: 5.95 + rng() * 0.2, rot: rng() * TAU, tilt: (rng() - 0.5) * 0.9, lean: -0.5 - rng() * 1.2 }); } // turf hanging over the nest bank
-  if (STREAM) for (let i = 0; i < 1500; i++) { const d = 3 + rng() * 42, e = rng() < 0.5 ? -1 : 1, q = spot(STREAM, d, bend(d) + e * (1.5 + Math.pow(rng(), 1.3) * 5)), y = terrainH(q.x, q.z); if (y > 0.2) grass.push({ x: q.x, z: q.z, y, rot: rng() * TAU }); } // along the paddy stream
-  if (FARM) for (let i = 0; i < 700; i++) { const a = rng() * TAU, r = 1.02 + rng() * 0.5, q = spot(FARM, POND.d + Math.cos(a) * POND.hd * r, Math.sin(a) * POND.hz * r), y = terrainH(q.x, q.z); if (y > 0.2) grass.push({ x: q.x, z: q.z, y, rot: rng() * TAU }); } // and round the farm pond
-  grass.push(...bunds(rng, 5200));
+  if (!up) for (let i = 0; i < 2600; i++) { const x = W.wallX - 0.25 - Math.pow(rng(), 1.5) * 18, z = (rng() - 0.5) * 60; grass.push({ x, z, y: terrainH(x, z), rot: rng() * TAU }); }
+  if (!up) for (let i = 0; i < 900; i++) { const z = (rng() - 0.5) * 53, x = W.wallX + 0.05 + rng() * 0.25; grass.push({ x, z, y: 5.95 + rng() * 0.2, rot: rng() * TAU, tilt: (rng() - 0.5) * 0.9, lean: -0.5 - rng() * 1.2 }); } // turf hanging over the nest bank
+  if (STREAM && !up) for (let i = 0; i < 1500; i++) { const d = 3 + rng() * 42, e = rng() < 0.5 ? -1 : 1, q = spot(STREAM, d, bend(d) + e * (1.5 + Math.pow(rng(), 1.3) * 5)), y = terrainH(q.x, q.z); if (y > 0.2) grass.push({ x: q.x, z: q.z, y, rot: rng() * TAU }); } // along the paddy stream
+  if (FARM && !up) for (let i = 0; i < 700; i++) { const a = rng() * TAU, r = 1.02 + rng() * 0.5, q = spot(FARM, POND.d + Math.cos(a) * POND.hd * r, Math.sin(a) * POND.hz * r), y = terrainH(q.x, q.z); if (y > 0.2) grass.push({ x: q.x, z: q.z, y, rot: rng() * TAU }); } // and round the farm pond
+  if (!up) grass.push(...bunds(rng, 5200)); else for (const b of SANDBARS) for (let i = 0; i < 900; i++) { const z = b.z + (rng() * 2 - 1) * b.rz, x = channelCenter(z) + b.off + (rng() * 2 - 1) * b.rx, y = terrainH(x, z); if (y > 0.3 && noise2(x * 5 + 7, z * 3) > 0.2 + rng() * 0.25) grass.push({ x, z, y, rot: rng() * TAU, k: 1.5 }); } // tufts hold the higher sand
   for (const g of grass) { g.s = (0.7 + rng() * 0.8) * (g.k || 1); g.y -= 0.03; }
-  scatter(world, tuft(rng, 15, 0.50, 0.009, 0.36, 0x26380c, 0x93ab3c, 3), blade, grass, { far: 70, small: true, thin: true });
-  for (let i = 0; i < 4; i++) { const l = grass.filter((_, k) => k % 6 === i).map((g) => ({ ...g, s: 2.2 + g.s * 1.2, rot: g.rot + 1 })); scatter(world, M[`grass${i}`], leafy(T.grass, 0.08, { color: 0xe8f6b8 }), l, { far: 24, small: true, thin: true }); }
+  yield; scatter(world, keep('tuftA', () => tuft(rng, 15, 0.50, 0.009, 0.36, 0x26380c, 0x93ab3c, 3)), blade, grass, { far: 70, small: true, thin: true });
+  for (let i = 0; i < 4; i++) { const l = grass.filter((_, k) => k % 6 === i).map((g) => ({ ...g, s: 2.2 + g.s * 1.2, rot: g.rot + 1 })); scatter(world, M[`grass${i}`], keep('grassM' + i, () => leafy(T.grass, 0.08, { color: 0xe8f6b8 })), l, { far: 24, small: true, thin: true }); }
 
   // ---- cattails standing in the shallows, in beds
+  yield;
   const reedG = (n, w) => { const parts = [{ geo: tuft(rng, n, 2.1, w, 0.5, 0x2f4c18, 0x86a544), color: null }]; for (let i = 0; i < 2; i++) { const x = (i - 0.5) * 0.3, z = (rng() - 0.5) * 0.3, H = 1.95 + i * 0.25, st = new THREE.CylinderGeometry(0.007, 0.011, H, 5); st.translate(x, H / 2, z); parts.push({ geo: st, color: new THREE.Color(0x7a8a3a) }); const hd = new THREE.CapsuleGeometry(0.016, 0.17, 3, 8); hd.translate(x, H + 0.08, z); parts.push({ geo: hd, color: new THREE.Color(0x4a2e1a) }); const tip = new THREE.CylinderGeometry(0.002, 0.006, 0.16, 4); tip.translate(x, H + 0.29, z); parts.push({ geo: tip, color: new THREE.Color(0x9a8a50) }); } return merge(parts); };
   const reeds = spots(17000, -3.4, 0.7, 0.8, (z, s, d) => noise2(z * 4.3 + s * 40, 7) > -0.10 && gorge(z) < 0.3 && !(s < 0 && Math.abs(z) < W.wallZ + 3) && !(s > 0 && z > 2 && z < 26) && !open(d, 0, z)).filter((r) => r.y > -0.9);
-  for (const r of reeds) { r.s = 0.8 + rng() * 0.5; r.y = Math.max(r.y - 0.05, -0.8); r.tilt = (rng() - 0.5) * 0.14; } world.reedSpots = reeds;
-  const rm = surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, roughness: 0.42, wind: 0.014, detail: 0.15, envMapIntensity: 0.6 }); new Field(world, reeds, [{ to: 26, parts: [{ geo: reedG(15, 0.014), mat: rm, shadow: true }] }, { to: 210, parts: [{ geo: tuft(rng, 9, 2.1, 0.026, 0.5, 0x2f4c18, 0x86a544, 2), mat: rm }] }]);
+  for (const r of reeds) { r.s = 0.8 + rng() * 0.5; r.y = Math.max(r.y - 0.05, -0.8); r.tilt = (rng() - 0.5) * 0.14; }
+  const rm = keep('rm', () => surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, roughness: 0.42, wind: 0.014, detail: 0.15, envMapIntensity: 0.6 })); new Field(world, reeds, [{ to: 26, parts: [{ geo: keep('reedA', () => reedG(15, 0.014)), mat: rm, shadow: true }] }, { to: 210, parts: [{ geo: keep('reedB', () => tuft(rng, 9, 2.1, 0.026, 0.5, 0x2f4c18, 0x86a544, 2)), mat: rm }] }]);
 
   // ---- eelgrass on the bed
-  const weeds = []; for (let i = 0; i < 17000; i++) { const z = (rng() * 2 - 1) * half, x = channelCenter(z) + (rng() * 2 - 1) * channelHalf(z) * 0.95, y = terrainH(x, z); if (y < -0.8 && noise2(x * 5, z * 5) > 0.0) weeds.push({ x, z, y: y - 0.05, s: 0.7 + rng() * 0.9, rot: rng() * TAU }); }
-  scatter(world, tuft(rng, 8, 1.7, 0.016, 0.6, 0x15300a, 0x7fae2e), surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, wind: 0.05, roughness: 0.6 }), weeds, { far: 60, small: true, thin: true, wet: true });
+  yield; const weeds = []; for (let i = 0; i < 17000; i++) { const z = mid + (rng() * 2 - 1) * half, x = channelCenter(z) + (rng() * 2 - 1) * channelHalf(z) * 0.95, y = terrainH(x, z); if (y < -0.8 && noise2(x * 5, z * 5) > 0.0) weeds.push({ x, z, y: y - 0.05, s: 0.7 + rng() * 0.9, rot: rng() * TAU }); }
+  scatter(world, keep('tuftB', () => tuft(rng, 8, 1.7, 0.016, 0.6, 0x15300a, 0x7fae2e)), keep('eelM', () => surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, wind: 0.05, roughness: 0.6 })), weeds, { far: 60, small: true, thin: true, wet: true });
 }

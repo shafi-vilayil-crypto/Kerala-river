@@ -150,25 +150,26 @@ export function surface(params = {}) {
         #endif
         float bumpH = 0.0, gloss = 0.0, thin = 0.0;
         #if MODE == 1
-          // vColor holds masks: r = rock, g = forest floor, b = paddy
+          // vColor holds masks: r = rock, g = forest floor, b = paddy, or below zero: a bank of clean sand
+          float dune = clamp(-vColor.b, 0.0, 1.0), wetland = max(vColor.b, 0.0);
           float n = tn(vW.xz * 0.021) * 0.65 + tn(vW.xz * 0.063 + 0.3) * 0.35, nf = tn(vW.xz * 0.16 + vW.y * 0.11), ng = tn(vW.zx * 0.9 + vW.y * 0.7), slope = 1.0 - normalize(vWN).y; // noise read from a picture: far cheaper than computing it
           vec2 g = vW.xz; float pk = smoothstep(0.4, 0.6, tn(g * 0.017 + 0.6)); vec3 aN = abs(normalize(vWN));
           vec3 grassC = patchy(tGrass, g / 2.4, pk) * vec3(0.50, 0.82, 0.33) * (0.65 + 0.7 * n); grassC = mix(grassC, dot(grassC, vec3(0.4, 0.5, 0.1)) * vec3(1.75, 1.32, 0.62), uDry * (0.35 + 0.45 * smoothstep(0.35, 0.65, n)));
           vec3 litter = patchy(tLitter, g / 2.1, pk) * vec3(0.62, 0.60, 0.46) * (0.7 + 0.6 * nf); litter = mix(litter, grassC * 0.85, smoothstep(0.34, 0.62, nf + n * 0.3) * 0.85);
-          vec3 land = mix(mix(grassC, litter, clamp(vColor.g * 1.15, 0.0, 1.0)), patchy(tMud, g / 1.6, pk) * vec3(0.60, 0.52, 0.36), vColor.b);
+          vec3 land = mix(mix(grassC, litter, clamp(vColor.g * 1.15, 0.0, 1.0)), patchy(tMud, g / 1.6, pk) * vec3(0.60, 0.52, 0.36), wetland);
           vec3 rk = (aN.x > aN.z ? patchy(tRock, vW.zy / 3.4, pk) : patchy(tRock, vW.xy / 3.4, pk)); rk = mix(rk, patchy(tRock, g / 3.4, pk), smoothstep(0.55, 0.8, aN.y));
           float strata = tn(vec2(vW.x + vW.z, vW.y * 2.4) * 0.045); vec3 rockC = rk * mix(0.45, 1.15, strata) * (0.7 + 0.5 * n);
           rockC = mix(rockC, vec3(0.045, 0.075, 0.014) * (0.6 + 1.2 * ng), smoothstep(0.55, 0.95, normalize(vWN).y + nf * 0.6 - 0.15) * 0.85);
           vec3 col = mix(land, rockC, max(vColor.r, smoothstep(0.42, 0.62, slope)));
           vec3 sand = mix(patchy(tSand, g / 2.0, pk) * vec3(1.0, 0.93, 0.80), patchy(tMud, g / 2.2, pk), smoothstep(0.45, 0.62, tn(g * 0.045 + 0.8)));
-          col = mix(col, sand, (1.0 - smoothstep(0.12, 0.55, vW.y - 0.25 + nf * 0.5 - smoothstep(0.52, 0.66, tn(g * 0.012 + 0.2)) * 0.9)) * (1.0 - vColor.r * 0.85));
+          col = mix(col, sand, (1.0 - smoothstep(0.12, 0.55, vW.y - 0.25 + nf * 0.5 - smoothstep(0.52, 0.66, tn(g * 0.012 + 0.2)) * 0.9)) * (1.0 - vColor.r * 0.85)); if (dune > 0.0) { vec3 river = mix(patchy(tSand, g / 2.0, pk), patchy(tSand, g / 0.7, pk), 0.35) * mix(vec3(1.34, 1.32, 1.22), vec3(1.10, 1.06, 0.96), smoothstep(0.35, 0.65, tn(g * 0.06))); col = mix(col, river * (0.94 + 0.12 * sin(g.y * 9.0 + 6.0 * tn(g * 0.11))), dune); }
           vec3 bed = mix(patchy(tPebble, g / 1.7, pk) * vec3(0.72, 0.70, 0.52), patchy(tMud, g / 2.6, pk) * vec3(0.8, 0.85, 0.55), smoothstep(0.38, 0.6, n + nf * 0.25));
           bed = mix(bed, patchy(tSand, g / 1.9, pk) * vec3(1.05, 0.96, 0.74), smoothstep(0.50, 0.62, tn(g * 0.031 + 0.15) + ng * 0.08) * (1.0 - uFoul * 0.8)); // clean sand shows between the stones
           bed = mix(bed, patchy(tMud, g / 2.6, pk) * vec3(0.42, 0.36, 0.20) * (0.7 + 0.5 * nf), max(uFoul * 0.75, uBloom) * smoothstep(0.15, 0.6, normalize(vWN).y)); // silt lies over it where nobody cleans
           col = mix(col, bed, smoothstep(-0.05, -1.1, vW.y));
           float wet = 1.0 - smoothstep(0.04, 0.42, vW.y - uLevel + nf * 0.2);
           col *= mix(1.0, 0.5, max(wet, uRain * 0.6)); gloss = max(wet * step(0.0, vW.y - uLevel), uRain * 0.55 * smoothstep(0.35, 0.6, nf + n * 0.2));
-          col = mix(col, mix(vec3(0.03, 0.065, 0.015), vec3(0.09, 0.15, 0.03), nf), smoothstep(40.0, 130.0, eyeD) * smoothstep(1.6, 3.4, vW.y) * (1.0 - vColor.b)); // canopy from afar
+          col = mix(col, mix(vec3(0.03, 0.065, 0.015), vec3(0.09, 0.15, 0.03), nf), smoothstep(40.0, 130.0, eyeD) * smoothstep(1.6, 3.4, vW.y) * (1.0 - wetland)); // canopy from afar
           diffuseColor.rgb = col; bumpH = nf * 0.5 + dot(col, vec3(0.8)) * (1.0 - smoothstep(12.0, 40.0, eyeD)) + (strata * 3.0 + nf * 2.0) * vColor.r;
         #else
           #include <color_fragment>

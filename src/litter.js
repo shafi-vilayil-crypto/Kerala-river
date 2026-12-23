@@ -2,12 +2,13 @@
 // ends up inside the fish. Pick a piece up, take it back to a house, a road or a landing, and that
 // stretch of the river heals a little.
 import * as THREE from 'three';
-import { TAU, lerp, mulberry32, clamp } from './util.js';
+import { TAU, lerp, mulberry32, clamp, smoothstep } from './util.js';
 import { channelCenter, channelHalf } from './river.js';
 import { surface, U } from './materials.js';
 import { CONFIG } from './config.js';
 import { terrainH, merge } from './world.js';
 import { ZONES, zoneOf, zoneMid } from './rules.js';
+import { UPPER } from './places.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = (h) => new THREE.Color(h), W = CONFIG.world, PER = 18;
 const lathe = (pts, n = 16) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
@@ -36,7 +37,7 @@ export class Litter {
     const parts = []; for (const b of this.bins) { const y = b.p.y > 9 ? b.p.y - 0.55 : terrainH(b.p.x, b.p.z); b.p.y = y + 1.0; parts.push({ geo: plain(new THREE.CylinderGeometry(0.42, 0.34, 0.95, 18, 1, true)), color: C(0x2f7a4a), matrix: new THREE.Matrix4().makeTranslation(b.p.x, y + 0.48, b.p.z) }, { geo: plain(new THREE.TorusGeometry(0.42, 0.03, 6, 20).rotateX(Math.PI / 2)), color: C(0x24603a), matrix: new THREE.Matrix4().makeTranslation(b.p.x, y + 0.95, b.p.z) }, { geo: plain(new THREE.CylinderGeometry(0.33, 0.33, 0.02, 18)), color: C(0x14301f), matrix: new THREE.Matrix4().makeTranslation(b.p.x, y + 0.3, b.p.z) }); }
     const bm = new THREE.Mesh(merge(parts), surface({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.5, detail: 0.2 })); bm.castShadow = bm.receiveShadow = true; world.scene.add(bm); this.o = new THREE.Object3D();
   }
-  clean(z) { return this.river ? this.river.clean[zoneOf(z)] : 0.4; }
+  clean(z) { return z > UPPER.from ? UPPER.clean : this.river ? this.river.clean[zoneOf(z)] : 0.4; } // nobody has fouled the upper river yet
   held(kind) { const m = new THREE.Mesh(this.geo[kind], this.mats[kind]); m.scale.setScalar(kind === 'bag' ? 1.1 : 1.3); return m; }
   pick(id) { this.picked.set(id, this.time + 600); }
   nearestBin(p) { return this.bins.reduce((a, b) => (b.p.distanceToSquared(p) < a.p.distanceToSquared(p) ? b : a)); }
@@ -51,7 +52,7 @@ export class Litter {
     }
     for (const k of KINDS) { this.mesh[k].count = n[k]; this.mesh[k].instanceMatrix.needsUpdate = true; }
     // the colour of the water follows the stretch the camera is over
-    const z = game.camera.position.z, f = clamp((700 - z) / 100 - 0.5, 0, ZONES - 1.001), i = Math.floor(f), foul = 1 - lerp(this.river.clean[i], this.river.clean[Math.min(i + 1, ZONES - 1)], f - i); U.uFoul.value += (clamp((foul - 0.25) / 0.65, 0, 1) - U.uFoul.value) * Math.min(1, dt * 1.5);
+    const z = game.camera.position.z, f = clamp((700 - z) / 100 - 0.5, 0, ZONES - 1.001), i = Math.floor(f), foul = 1 - lerp(lerp(this.river.clean[i], this.river.clean[Math.min(i + 1, ZONES - 1)], f - i), UPPER.clean, smoothstep(UPPER.from - 40, UPPER.from + 60, z)); U.uFoul.value += (clamp((foul - 0.25) / 0.65, 0, 1) - U.uFoul.value) * Math.min(1, dt * 1.5);
     this.touch(dt, me, game);
   }
   touch(dt, b, game) {

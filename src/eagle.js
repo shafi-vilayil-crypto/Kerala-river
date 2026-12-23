@@ -10,7 +10,7 @@ import { merge } from './world.js';
 import { flesh } from './fishers.js';
 import { sheet } from './hyacinth.js';
 import { CONFIG } from './config.js';
-import { channelCenter } from './river.js';
+import { reach, channelCenter } from './river.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (h) => new THREE.Color(h), E = CONFIG.eagle, WHITE = C(0xffffff);
 function plume() { // two feathers side by side: a barred flight feather and a short brown covert
@@ -52,7 +52,7 @@ export class Eagle {
     const at = day && game.chakara.feast; if (at && this.state === 'away') { this.state = 'feast'; this.a = Math.random() * TAU; this.pos.set(at.x + Math.sin(this.a) * 60, U.uLevel.value + 40, at.z + Math.cos(this.a) * 60); this.g.visible = true; this.t = 0; this.next = rand(5, 9); game.journal.see('eagle'); } if (at) this.at = at; else if (this.at) { this.at = null; if (this.state === 'feast' || this.state === 'snatch') this.leave(); }
     const fish = b.carrying && !b.carrying.litter && !b.swallow && b.fishMesh ? b.carrying : null;
     if (this.state === 'away' && play && day && !at && this.rest <= 0 && game.story.rain < 0.5) { // now and then it circles over a stretch of the river, looking down
-      this.idle = (this.idle ?? rand(...E.roam)) - dt; if (this.idle <= 0) { this.idle = rand(...E.roam); const z = clamp(b.pos.z + (Math.random() < 0.5 ? -1 : 1) * rand(55, 90), -640, 640); this.over = V(channelCenter(z), 0, z); this.a = Math.random() * TAU; this.pos.set(this.over.x + Math.sin(this.a) * 60, U.uLevel.value + 38, z + Math.cos(this.a) * 60); this.state = 'roam'; this.t = 0; this.call = 1; this.asked = null; this.g.visible = true; }
+      this.idle = (this.idle ?? rand(...E.roam)) - dt; if (this.idle <= 0) { this.idle = rand(...E.roam); const z = clamp(b.pos.z + (Math.random() < 0.5 ? -1 : 1) * rand(55, 90), -640, reach.top - 60); this.over = V(channelCenter(z), 0, z); this.a = Math.random() * TAU; this.pos.set(this.over.x + Math.sin(this.a) * 60, U.uLevel.value + 38, z + Math.cos(this.a) * 60); this.state = 'roam'; this.t = 0; this.call = 1; this.asked = null; this.g.visible = true; }
     }
     if (this.state === 'away' || this.state === 'roam') {
       const seen = play && day && !this.safe(b) && h > E.from && this.rest <= 0 && game.story.rain < 0.5; this.threat = clamp(this.threat + dt * (seen ? 1 + (h - E.from) / 25 : -0.8), 0, 20);

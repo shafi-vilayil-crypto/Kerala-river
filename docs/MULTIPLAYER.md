@@ -18,7 +18,11 @@ catch still counts for the Realm. Anyone who holds the link can see these names 
 
 ## Voice
 
-Off until a player turns it on, and silent unless T (or the Talk button) is held. `src/voice.js`.
+Off until a player turns it on. `src/voice.js`. Each player picks a way to talk, kept on their device:
+
+- **Hold to talk** (the default): silent unless T, or the Talk button, is held.
+- **Open call**: the microphone stays open like a telephone. T or the button mutes and unmutes it. It is also silent while
+  the page is hidden or on the title screen. Friends see who is speaking and who is muted.
 
 - Voices go straight between browsers (WebRTC, encrypted). The team server only passes the introductions, and never sound.
 - Two players are connected only when **both** have voice on, because a direct line shows each device the other's internet address.

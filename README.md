@@ -26,7 +26,7 @@ npm test           # checks the team server (needs npm run team in another windo
 | Afloat on the water: get out before the cold takes your strength | tap Space quickly |
 | Let go of what you carry | X |
 | Call to friends, in Malayalam | 1 fish here · 2 drive them to me · 3 guard the nest · 4 laugh · 5 come · 6 wait · 7 be careful · 8 brilliant |
-| Talk to your Realm | hold T (the first press explains it and turns it on). Tap the Realm's names to mute or turn off |
+| Talk to your Realm | hold T, or choose an open call and T mutes you (the first press explains it and turns it on). Tap the Realm's names to mute or turn off |
 | River · Realms · Journal · Invite | C · B · J · I |
 | View · picture quality · mute · rest · help | V · Q · M · P · H |
 | Settings: how loud the river, the birds and your friends are | O |
@@ -78,6 +78,11 @@ With the first rains, fish climb the paddy stream to lay their eggs (**ഊത്
 trap closes their way. Once in a shower, at a moment nobody can know, they all push against it for 11 to 21
 seconds. Only then can it be bitten open: eight bites, from one bird or several. Some showers have no such wave. That pays 8 points and coins, and for two
 days more fish live in your river.
+
+## The fish thief
+
+Now and then an eagle circles over the river. It leaves you alone, unless you pass near it with a fish. Then it may come
+after you, and it is faster than you. Hide close to a tree, dive under, get into the nest, or turn hard when it strikes.
 
 ## Chakara
 

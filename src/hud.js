@@ -13,21 +13,25 @@ const nameAt = (z) => nearestPlace(z).name;
 
 export class HUD {
   constructor() {
-    this.el = {}; for (const id of ['stageName', 'got', 'progressFill', 'eggs', 'kids', 'score', 'clock', 'where', 'depth', 'breath', 'breathFill', 'toasts', 'overlay', 'card', 'cardText', 'cardAction', 'controls', 'vignette', 'hint', 'marks', 'points', 'crew', 'banner', 'start', 'pages', 'callMenu', 'grip', 'gripFill', 'purse', 'here']) this.el[id] = $(id);
+    this.el = {}; for (const id of ['stageName', 'got', 'progressFill', 'eggs', 'kids', 'score', 'clock', 'where', 'depth', 'breath', 'breathFill', 'toasts', 'overlay', 'card', 'cardText', 'cardAction', 'controls', 'vignette', 'hurt', 'hint', 'marks', 'points', 'crew', 'banner', 'start', 'pages', 'callMenu', 'grip', 'gripFill', 'purse', 'here']) this.el[id] = $(id);
     this.el.h1 = this.el.card.querySelector('h1'); this.el.h2 = this.el.card.querySelector('h2'); this.lastToast = { text: '', t: 0 };
   }
   wire(game) {
     this.game = game; const E = this.el;
     for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); if (game.state === 'title') return; if (b.dataset.open === 'board') game.refreshBoard(); this.open(b.dataset.open); game.state = 'card'; });
     E.callMenu.replaceChildren(...Object.entries(CALLS).map(([k, c], i) => { const b = el('button'), w = el('span'); b.type = 'button'; b.dataset.say = k; w.append(el('b', '', c.ml), el('small', '', `${c.say} · ${c.en}`)); b.append(el('kbd', '', `${i + 1}`), w); return b; }));
-    this.wireVoice(game); $('callButton').addEventListener('click', () => { E.callMenu.classList.toggle('shown'); $('callButton').blur(); }); for (const b of document.querySelectorAll('[data-say]')) b.addEventListener('click', () => { E.callMenu.classList.remove('shown'); b.blur(); game.say(b.dataset.say); });
+    this.wireVoice(game); window.addEventListener('resize', () => setTimeout(() => this.under(), 60)); // after the phone layout has settled
+     $('callButton').addEventListener('click', () => { E.callMenu.classList.toggle('shown'); $('callButton').blur(); }); for (const b of document.querySelectorAll('[data-say]')) b.addEventListener('click', () => { E.callMenu.classList.remove('shown'); b.blur(); game.say(b.dataset.say); });
   }
 
   toast(text, color = '#fff') {
     const now = performance.now(); if (text === this.lastToast.text && now - this.lastToast.t < 1500) return; this.lastToast = { text, t: now };
     const d = el('div', '', text); d.style.color = color; this.el.toasts.appendChild(d); while (this.el.toasts.children.length > 3) this.el.toasts.firstChild.remove(); setTimeout(() => d.remove(), 1800 + text.length * 45);
   }
-  banner(big, small, seconds = 6) { const B = this.el.banner; B.replaceChildren(el('b', '', big), el('span', '', small)); B.classList.add('shown'); clearTimeout(this.bannerT); this.bannerT = setTimeout(() => B.classList.remove('shown'), seconds * 1000); }
+  hurt(k) { const e = this.el.hurt; e.style.setProperty('--k', Math.min(1, 0.45 + k * 1.7).toFixed(2)); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+  banner(big, small, seconds = 6) { const B = this.el.banner; B.replaceChildren(el('b', '', big), el('span', '', small)); B.classList.add('shown'); this.under(); clearTimeout(this.bannerT); this.bannerT = setTimeout(() => { B.classList.remove('shown'); this.under(); }, seconds * 1000); }
+  // short notes go below a long banner, not over it
+  under() { const B = this.el.banner, T = $('toasts'); T.style.top = ''; if (!B.classList.contains('shown')) return; const low = B.getBoundingClientRect().bottom + 8; if (T.getBoundingClientRect().top < low) T.style.top = `${Math.round(low)}px`; }
   stage(st) { this.banner(st.name, st.tell, 8); }
   arrive(p) { this.banner(p.name, p.local || '', 3); }
   found(name, count) { this.toast(`New in your journal: ${name} (${count})`, '#b6f09c'); }
@@ -54,21 +58,24 @@ export class HUD {
   }
 
   // ---------------------------------------------------------------- voice
-  // The button at the bottom: first it opens the page below, and once voice is on it is held to talk.
+  // The button at the bottom: first it opens the page below, and once voice is on it is held to talk, or in an open call tapped to mute.
   wireVoice(game) {
-    const b = $('voiceButton'), V = () => game.voice; const down = (e) => { if (!V().enabled) return; e.preventDefault(); b.setPointerCapture?.(e.pointerId); game.input.held.talk = true; }, up = () => { game.input.held.talk = false; };
+    const b = $('voiceButton'), V = () => game.voice; const down = (e) => { if (!V().enabled || V().free) return; e.preventDefault(); b.setPointerCapture?.(e.pointerId); game.input.held.talk = true; }, up = () => { game.input.held.talk = false; };
     this.el.crew.addEventListener('click', (e) => { e.stopPropagation(); if (game.state === 'title') return; this.open('voice'); game.state = 'card'; }); // the Realm box leads back to muting and turning off
     b.addEventListener('pointerdown', down); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, up); b.addEventListener('contextmenu', (e) => e.preventDefault());
-    b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); if (V().enabled || game.state === 'title') return; this.open('voice'); game.state = 'card'; });
+    b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); if (game.state === 'title') return; if (V().enabled) { if (V().free) game.muteMic(); return; } this.open('voice'); game.state = 'card'; });
   }
-  voice(game) { const b = $('voiceButton'), V = game.voice; b.textContent = V.live ? 'Talking…' : V.enabled ? 'Hold to talk' : 'Voice'; b.classList.toggle('live', V.live); this.team(game); if (!$('page-voice').hidden && game.state === 'card') this.page_voice(); }
+  voice(game, soft) { const b = $('voiceButton'), V = game.voice, open = V.enabled && V.free, t = open ? (V.shut ? 'Unmute' : 'Mute') : V.live ? 'Talking…' : V.enabled ? 'Hold to talk' : 'Voice'; b.textContent = t; b.setAttribute('aria-label', open ? `${t} your microphone` : t); b.title = open ? `${t} your microphone (T)` : ''; b.classList.toggle('live', V.live && !open); b.classList.toggle('open', open && !V.shut); b.classList.toggle('speaking', open && V.live); b.classList.toggle('shut', open && V.shut); document.body.classList.toggle('incall', open); this.team(game); if (!soft && !$('page-voice').hidden && game.state === 'card') this.page_voice(); }
+  talkWays(how) {
+    const g = this.game, box = el('div', 'ways'); for (const [free, name, tell] of [[true, 'Open call', 'Just talk, like a phone call. Mute whenever you like. Best with earphones.'], [false, 'Hold to talk', `Your microphone is silent until you hold ${how}.`]]) { const b = el('button'); b.type = 'button'; b.setAttribute('aria-pressed', g.voice.free === free); b.append(el('b', '', name), el('small', '', tell)); b.addEventListener('click', () => { g.setTalk(free); this.page_voice(); }); box.append(b); } return box;
+  }
   page_voice(note = '') {
     const g = this.game, V = g.voice, box = $('page-voice'), rows = [], touch = matchMedia('(pointer: coarse)').matches, how = touch ? 'the Talk button' : 'T';
     if (!V.can) rows.push(el('p', '', 'This browser cannot open a microphone here. The quick calls still work.'));
-    else if (!V.enabled) rows.push(el('p', '', `Talk with your Realm while you fly. Hold ${how} to speak; your microphone is silent the rest of the time.`), el('p', 'dim', 'Your voice goes straight to friends in this Realm who also have voice on. Nothing is recorded. A direct line means those friends’ devices can see your internet address, so use it only with people you know.'));
-    else { rows.push(el('p', '', `Voice is on. Hold ${how} to speak.`)); const friends = [...g.friends.values()]; if (!friends.length) rows.push(el('p', 'dim', 'Nobody else is in the air yet.')); for (const f of friends) { const s = V.of(f.id), q = V.quiet.has(f.id), r = el('div', 'who'), m = el('button', '', q ? 'Unmute' : 'Mute'); m.type = 'button'; m.addEventListener('click', () => V.mute(f.id, !q)); r.append(el('b', '', f.name), el('span', '', q ? 'muted by you' : s === 'wait' ? 'connecting…' : s ? 'can hear you' : 'voice is off')); if (s) r.append(m); rows.push(r); } }
+    else if (!V.enabled) rows.push(el('p', '', 'Talk with your Realm while you fly. How do you want to talk?'), this.talkWays(how), el('p', 'dim', 'Your voice goes straight to friends in this Realm who also have voice on. Nothing is recorded. A direct line means those friends’ devices can see your internet address, so use it only with people you know.'));
+    else { rows.push(el('p', '', V.free ? (V.shut ? 'Voice is on, but you are muted.' : 'The call is open. Friends can hear you all the time.') : `Voice is on. Hold ${how} to speak.`), this.talkWays(how)); if (V.free) { const m = el('button', `mic${V.shut ? ' shut' : ''}`, V.shut ? 'Unmute my microphone' : 'Mute my microphone'); m.type = 'button'; m.addEventListener('click', () => g.muteMic()); rows.push(m); } const friends = [...g.friends.values()]; if (!friends.length) rows.push(el('p', 'dim', 'Nobody else is in the air yet.')); for (const f of friends) { const s = V.of(f.id), q = V.quiet.has(f.id), r = el('div', 'who'), m = el('button', '', q ? 'Unmute' : 'Mute'); m.type = 'button'; m.addEventListener('click', () => V.mute(f.id, !q)); r.append(el('b', '', f.name), el('span', '', q ? 'muted by you' : s === 'wait' ? 'connecting…' : s ? (V.peers.get(f.id).shut ? 'connected, microphone off' : 'connected') : 'voice is off')); if (s) r.append(m); rows.push(r); } }
     if (note) rows.push(el('p', 'warn', note));
-    if (V.can) { const b = el('button', 'main', V.enabled ? 'Turn voice off' : V.state === 'asking' ? 'Waiting for your browser…' : 'Turn voice on'); b.type = 'button'; b.disabled = V.state === 'asking'; b.addEventListener('click', async () => { if (V.enabled) return V.turnOff(); const r = await V.turnOn(g.net.me); if (r === 'refused') this.page_voice('The browser did not allow the microphone. You can allow it in the address bar and try again.'); else if (r === 'none') this.page_voice('No microphone was found.'); else if (r === 'on') this.toast('Voice is on. Tap your Realm’s names to mute a friend or turn it off', '#b8ffd6'); }); rows.push(b); }
+    if (V.can) { const b = el('button', 'main', V.enabled ? 'Turn voice off' : V.state === 'asking' ? 'Waiting for your browser…' : 'Turn voice on'); b.type = 'button'; b.disabled = V.state === 'asking'; b.addEventListener('click', async () => { if (V.enabled) return V.turnOff(); const r = await V.turnOn(g.net.me); if (r === 'refused') this.page_voice('The browser did not allow the microphone. You can allow it in the address bar and try again.'); else if (r === 'none') this.page_voice('No microphone was found.'); else if (r === 'on') this.toast(V.free ? `The call is open. ${touch ? 'Tap the microphone' : 'Press T'} to mute yourself` : 'Voice is on. Tap your Realm’s names to mute a friend or turn it off', '#b8ffd6'); }); rows.push(b); }
     box.replaceChildren(...rows); this.show('voice', 'Realm voice', g.net.team || '', 'Tap outside to close');
   }
 

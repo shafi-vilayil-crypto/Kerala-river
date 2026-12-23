@@ -1,7 +1,7 @@
 // Fish, frogs and dragonflies, and the manager that also runs the wading birds (waders.js), crabs (crabs.js) and snakes (snakes.js).
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { TAU, clamp, lerp, approach, rand, pick, sign } from './util.js';
+import { TAU, clamp, lerp, smoothstep, approach, rand, pick, sign } from './util.js';
 import { terrainH, merge } from './world.js';
 import { RIVER, channelCenter, channelHalf } from './river.js';
 import { surface } from './materials.js';
@@ -21,12 +21,13 @@ export const FISH = { // look: back, flank, belly. shy: how far off it notices a
   varaal: { r: 0.12, len: 0.46, tall: 0.045, value: 5, speed: 2.0, shy: 4.6, name: 'Varaal', look: [0x23261a, 0x5c5a3a, 0xc9bf9a] }, // snakehead, rests under the reeds
   kuyil: { r: 0.18, len: 0.62, tall: 0.085, value: 10, speed: 2.4, shy: 6.0, big: true, name: 'Kuyil', look: [0x4a4a22, 0xc79a34, 0xf0e2b4] }, // mahseer, the prize of the river
   chemmeen: { r: 0.1, len: 0.3, tall: 0.05, value: 12, speed: 0, shy: 2, name: 'Chemmeen', look: [0x6d8088, 0x93a59a, 0xb8683c], prawn: true }, // the big river prawn, see deep.js
+  thilapia: { r: 0.12, len: 0.29, tall: 0.078, value: 3, speed: 1.2, shy: 0, name: 'Thilapia', look: [0x3f4644, 0x8f968c, 0xcfc9b4] }, // only in the pond of the fish farm, see farm.js
 };
 
 for (const k of KINDS) FISH[k].value = VALUE[k];
 let nextId = 1; const WELL = new THREE.Color(1, 1, 1), PALE = new THREE.Color(0.62, 0.55, 0.36);
 
-class Fish {
+export class Fish {
   constructor(kind, x, y, z, school) {
     const s = FISH[kind];
     this.deepest = this.big ? 2.6 : rand(1.2, 2.5); this.id = nextId++; this.kind = kind; this.big = !!s.big; this.shy = s.shy; this.r = s.r; this.value = s.value; this.name = s.name; this.maxSpeed = s.speed; this.school = school;
@@ -99,23 +100,32 @@ function frogGeometry() {
 }
 
 // ---------------------------------------------------------------- dragonflies (thumbi) patrolling the water
+// Dusty, quiet colours, as on the real ones, and only there when you pass close by. They rest at night and in rain.
+const THUMBI = [0x857a62, 0x8c8068, 0x7c6f58, 0x6b5148, 0x68705f, 0x68727a]; // wandering glider (most of them), ditch jewel, marsh hawk, ground skimmer
 class Dragonflies {
-  constructor(scene, n = 26) {
-    const parts = [], seg = new THREE.CylinderGeometry(0.005, 0.003, 0.1, 6); seg.rotateX(Math.PI / 2); seg.translate(0, 0, -0.06); parts.push({ geo: seg, color: new THREE.Color(1, 1, 1) });
-    const th = new THREE.SphereGeometry(0.012, 8, 6); th.scale(1, 1, 1.5); parts.push({ geo: th, color: new THREE.Color(0.6, 0.6, 0.6) }); const hd = new THREE.SphereGeometry(0.01, 8, 6); hd.translate(0, 0, 0.024); parts.push({ geo: hd, color: new THREE.Color(0.3, 0.25, 0.2) });
-    this.body = new THREE.InstancedMesh(merge(parts), surface({ vertexColors: true, roughness: 0.3, detail: 0, bump: 0 }), n);
-    const w = []; for (const z of [0.008, -0.012]) for (const s of [-1, 1]) { const g = new THREE.CircleGeometry(0.035, 10); g.scale(1, 0.24, 1); g.rotateX(-Math.PI / 2); g.translate(s * 0.036, 0.008, z); w.push({ geo: g, color: new THREE.Color(1, 1, 1) }); }
-    this.wing = new THREE.InstancedMesh(merge(w), new THREE.MeshBasicMaterial({ color: 0xdfeef0, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }), n); this.wing.layers.set(1);
+  constructor(scene, n = 16) {
+    const parts = [], C = (v) => new THREE.Color(v, v, v), add = (geo, v) => parts.push({ geo, color: C(v) });
+    for (let i = 0; i < 7; i++) { const g = new THREE.CylinderGeometry(0.0030 - i * 0.00016, 0.0028 - i * 0.00016, 0.0096, 7); g.rotateX(Math.PI / 2); g.translate(0, 0, -0.017 - i * 0.0098); add(g, i > 4 ? 0.42 : i % 2 ? 0.72 : 0.92); } // a ringed tail, dark at the end
+    const th = new THREE.SphereGeometry(0.0066, 10, 8); th.scale(0.9, 1.05, 1.55); th.translate(0, 0.0008, -0.003); add(th, 0.66); for (const s of [-1, 1]) { const e = new THREE.SphereGeometry(0.0044, 9, 7); e.translate(s * 0.0032, 0.0012, 0.0098); parts.push({ geo: e, color: new THREE.Color(0.30, 0.22, 0.17) }); }
+    this.body = new THREE.InstancedMesh(merge(parts), surface({ vertexColors: true, roughness: 0.72, detail: 0.2, scale: 120, bump: 0 }), n);
+    const w = []; for (const [z, wide, back] of [[0.001, 0.0052, 0.05], [-0.007, 0.0074, -0.10]]) for (const s of [-1, 1]) {
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.bezierCurveTo(0.012, wide * 0.35, 0.034, wide * 0.5, 0.047, wide * 0.1); sh.bezierCurveTo(0.050, -wide * 0.4, 0.040, -wide * 1.25, 0.022, -wide * 1.35); sh.bezierCurveTo(0.010, -wide * 1.3, 0.003, -wide * 0.8, 0, 0);
+      const g = new THREE.ShapeGeometry(sh, 7), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i); P.setXYZ(i, s * (x + 0.002), x * 0.42, z + y + x * back); } w.push({ geo: g, color: C(1) }); // raised towards the tip: turning it over in height is a wing beat
+    }
+    this.film = new THREE.MeshBasicMaterial({ color: 0xc9cfc4, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }); this.wing = new THREE.InstancedMesh(merge(w), this.film, n); this.wing.layers.set(1);
     this.body.frustumCulled = this.wing.frustumCulled = false; scene.add(this.body, this.wing);
-    this.list = Array.from({ length: n }, (_, i) => { this.body.setColorAt(i, new THREE.Color(pick([0xc4281c, 0x2468c0, 0x2a9a5a, 0xd08a18]))); return { p: new THREE.Vector3(0, 1, 9999), v: new THREE.Vector3(), to: new THREE.Vector3() }; }); this.d = new THREE.Object3D();
+    this.list = Array.from({ length: n }, (_, i) => { this.body.setColorAt(i, new THREE.Color(THUMBI[i % 9 < 5 ? i % 3 : 3 + i % 3])); return { p: new THREE.Vector3(0, 1, 9999), v: new THREE.Vector3(), to: new THREE.Vector3(), yaw: 0 }; }); this.d = new THREE.Object3D();
   }
-  update(dt, bird, t) {
+  update(dt, bird, t, eye = bird.pos) {
+    const awake = smoothstep(0.50, 0.68, U.uDay.value) * (1 - smoothstep(0.15, 0.4, U.uRain.value)); this.body.visible = this.wing.visible = awake > 0.02; if (!this.body.visible) return;
+    this.film.color.setRGB(0.62, 0.65, 0.60).multiplyScalar(0.35 + 0.65 * U.uDay.value);
     this.list.forEach((f, i) => {
-      const spot = (z) => { const s = pick([-1, 1]), x = channelCenter(z) + s * (channelHalf(z) - rand(0, 9)); return [x, Math.max(terrainH(x, z), 0) + rand(0.4, 1.8), z]; };
-      if (Math.abs(f.p.z - bird.pos.z) > 55) { f.p.set(...spot(bird.pos.z + rand(-45, 45))); f.to.copy(f.p); }
-      if (Math.random() < dt * 0.7) f.to.set(...spot(f.p.z + rand(-7, 7)));
-      f.v.x = approach(f.v.x, clamp((f.to.x - f.p.x) * 3, -5, 5), 5, dt); f.v.y = approach(f.v.y, (f.to.y - f.p.y) * 3, 5, dt); f.v.z = approach(f.v.z, clamp((f.to.z - f.p.z) * 3, -5, 5), 5, dt); f.p.addScaledVector(f.v, dt);
-      this.d.position.copy(f.p); this.d.rotation.set(0, Math.atan2(f.v.x, f.v.z), 0); this.d.scale.setScalar(1.25); this.d.updateMatrix(); this.body.setMatrixAt(i, this.d.matrix); this.d.scale.y = 1.25 + Math.sin(t * 90 + i) * 3; this.d.updateMatrix(); this.wing.setMatrixAt(i, this.d.matrix);
+      const spot = (z) => { const s = pick([-1, 1]), x = channelCenter(z) + s * (channelHalf(z) - rand(0, 9)); return [x, Math.max(terrainH(x, z), U.uLevel.value) + rand(0.4, 1.8), z]; };
+      if (Math.abs(f.p.z - bird.pos.z) > 40) { f.p.set(...spot(bird.pos.z + rand(-34, 34))); f.to.copy(f.p); }
+      if (Math.random() < dt * 0.5) f.to.set(...spot(f.p.z + rand(-6, 6))); // hang still, then dart
+      f.v.x = approach(f.v.x, clamp((f.to.x - f.p.x) * 3, -4, 4), 5, dt); f.v.y = approach(f.v.y, (f.to.y - f.p.y) * 3, 5, dt); f.v.z = approach(f.v.z, clamp((f.to.z - f.p.z) * 3, -4, 4), 5, dt); f.p.addScaledVector(f.v, dt); if (Math.hypot(f.v.x, f.v.z) > 0.25) f.yaw = Math.atan2(f.v.x, f.v.z);
+      const size = 1.45 * awake * (1 - smoothstep(5, 10, f.p.distanceTo(eye))) + 1e-5, D = this.d; // far away there is nothing to see
+      D.position.copy(f.p); D.position.y += Math.sin(t * 3 + i * 2.1) * 0.012; D.rotation.set(0, f.yaw, 0); D.scale.setScalar(size); D.updateMatrix(); this.body.setMatrixAt(i, D.matrix); D.scale.y = size * (0.12 + Math.sin(t * 90 + i)); D.updateMatrix(); this.wing.setMatrixAt(i, D.matrix);
     });
     this.body.instanceMatrix.needsUpdate = this.wing.instanceMatrix.needsUpdate = true;
   }
@@ -167,17 +177,17 @@ export class Creatures {
       if (Math.random() < dt * 0.1) s.y += rand(-1, 1);
     }
     this.tick = (this.tick || 0) + 1; // fish out of sight think every fourth frame
-    for (const f of this.fish) f.absent = (f.id * 0.61803) % 1 > game.fishShare(f.pos.z); // a dirty stretch holds fewer fish
+    for (const f of this.fish) if (!f.tame) f.absent = (f.id * 0.61803) % 1 > game.fishShare(f.pos.z); // a dirty stretch holds fewer fish
     this.fish.forEach((f, i) => { const near = Math.abs(f.pos.z - bird.pos.z) < 45; if (near) f.update(dt, bird, water, game); else if ((i + this.tick) % 4 === 0) f.update(dt * 4, bird, water, game); });
     this.respawn += dt;
-    if (this.respawn > 10 && this.fish.length < 650 && !game.net.guest) {
+    if (this.respawn > 10 && this.fish.reduce((n, f) => n + !f.tame, 0) < 650 && !game.net.guest) {
       this.respawn = 0;
       this.add(pick(['karimeen', 'karimeen', 'manjakoori', 'manjakoori', 'varaal', Math.random() < 0.35 ? 'kuyil' : 'karimeen']), clamp(bird.pos.z + rand(30, 80) * pick([-1, 1]), -RIVER.length / 2 + 40, RIVER.length / 2 - 40));
     }
     for (const w of this.waders) w.update(dt, game.flock, game);
     this.crabs.update(dt, game.flock, game); this.snakes.update(dt, game.flock, game);
     for (const f of this.frogs) f.update(dt, bird, water, game);
-    this.dragonflies.update(dt, bird, game.time);
+    this.dragonflies.update(dt, bird, game.time, game.camera.position);
     this.render();
   }
 
@@ -210,9 +220,9 @@ export class Creatures {
     const beak = bird.pos.clone().addScaledVector(bird.headDir(), 0.3);
     for (let i = 0; i < this.fish.length; i++) {
       const f = this.fish[i]; if (f.absent || Math.min(f.pos.distanceTo(beak), f.pos.distanceTo(bird.pos)) > CONFIG.bird.catchRadius + f.r || f.loose > game.time) continue;
-      const planned = game.net.together && f.driver && f.driver !== game.net.me && game.time - f.drivenAt < 6; // a friend drove it to you
+      const planned = game.net.together && (f.tame ? game.farm.planned(f) : f.driver && f.driver !== game.net.me && game.time - f.drivenAt < 6); // a friend drove it to you
       if (f.big && !planned && !(bird.entry >= 21)) { f.loose = game.time + 2; f.panic = 1; bird.vel.multiplyScalar(0.3); game.fx.thud(); game.toast(game.net.together ? 'Too strong alone! Let a friend drive it toward you' : 'Too strong! Dive faster, from higher up', '#ffd27a'); return; }
-      this.fish.splice(i, 1); this.give(bird, f.kind); if (f.value >= CONFIG.struggle.from) bird.carrying.alive = CONFIG.struggle.seconds; bird.carrying.planned = !!planned; const dirt = game.litter.clean(f.pos.z); bird.carrying.weak = !!f.weak; if (f.weak) bird.carrying.alive = 0; bird.carrying.sick = !f.weak && Math.random() < (0.5 - dirt) * 0.7;
+      this.fish.splice(i, 1); this.give(bird, f.kind); if (f.value >= CONFIG.struggle.from && !f.tame) bird.carrying.alive = CONFIG.struggle.seconds; bird.carrying.planned = !!planned; const dirt = game.litter.clean(f.pos.z); bird.carrying.weak = !!f.weak; if (f.weak) bird.carrying.alive = 0; bird.carrying.sick = !f.weak && !f.tame && Math.random() < (0.5 - dirt) * 0.7;
       for (let k = 0; k < 6; k++) game.particles.bubble(bird.pos.x, bird.pos.y, bird.pos.z);
       game.caught(f, planned); return;
     }
@@ -222,7 +232,7 @@ export class Creatures {
   // The host tells: the larger fish near its friends, the wading birds, and any crab on the climb.
   snapshot(flock) {
     const r = (v) => Math.round(v * 20) / 20, f = []; for (const q of this.fish) { if (q.school || f.length > 40) continue; if (flock.some((b, i) => i && Math.abs(b.pos.z - q.pos.z) < 40)) f.push([q.id, KINDS.indexOf(q.kind), r(q.pos.x), r(q.pos.y), r(q.pos.z)]); }
-    return { f, h: this.waders.map((w) => w.tell(r)), c: [...this.crabs.list.filter((c) => c.raider).map((c) => [c.i, r(c.p.x), r(c.p.y), r(c.p.z), c.state === 'fall' ? 2 : c.state === 'steal' ? 1 : 0, r(c.yaw)]), ...this.snakes.tell(r)] }; // snakes are numbered from 100
+    return { f, h: this.waders.map((w) => w.tell(r)), c: [...this.crabs.list.filter((c) => c.raider).map((c) => [c.i, r(c.p.x), r(c.p.y), r(c.p.z), c.state === 'fall' ? 2 : c.state === 'steal' ? 1 : c.state === 'swim' ? 3 : c.cling ? 4 : 0, r(c.yaw)]), ...this.snakes.tell(r)] }; // snakes are numbered from 100
   }
   becomeGuest() { this.gone.clear(); this.fish = this.fish.filter((f) => f.school); this.told = new Map(); for (const c of this.crabs.list) if (c.raider) { c.raider = false; c.state = 'gone'; } this.snakes.clear(); }
   becomeHost() { this.snakes.alone(); this.told = null; for (const f of this.fish) { f.at = null; nextId = Math.max(nextId, f.id + 1); } let n = this.fish.filter((f) => !f.school).length; while (n++ < 96) this.add(pick(['karimeen', 'karimeen', 'manjakoori', 'varaal']), rand(-RIVER.length / 2 + 40, RIVER.length / 2 - 40)); for (const w of this.waders) w.to = null; }

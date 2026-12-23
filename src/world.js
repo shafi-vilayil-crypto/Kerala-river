@@ -10,9 +10,12 @@ import { chickDown } from './plumage.js';
 import { T, M } from './assets.js';
 import { buildShore } from './shore.js';
 import { buildHouseboat } from './kerala.js';
+import { dig, covered, PATCHES } from './dug.js';
 import { ISLET, LAKES } from './places.js';
 import { railLimb } from './perches.js';
-import { PADDY, buildNets, updateNets, buildBananas, buildPaddy, buildMangroves, buildLogs, buildRocks, buildHouse } from './scenery.js';
+import { muddy, level } from './paddy.js';
+import { buildRice } from './rice.js';
+import { buildNets, updateNets, buildBananas, buildMangroves, buildLogs, buildRocks, buildHouse } from './scenery.js';
 
 export { channelCenter, channelHalf };
 // how far the face of the nest bank stands out at this height: slumped foot, overhanging turf
@@ -25,7 +28,7 @@ export function terrainH(x, z) {
   const h = channelHalf(z), off = x - channelCenter(z), ax = Math.abs(off);
   if (ax < h) {
     const t = ax / h, depth = clamp(h * 0.24, 4, W.depth);
-    const bed = -depth * (1 - t * t) * (1 - t * t * 0.3) + noise2(x * 6, z * 6) * 0.35 * (1 - t), q = Math.hypot(off - ISLET.off, (z - ISLET.z) * 0.8) / ISLET.r; if (q > 1.9) return bed; // the little island rises out of it
+    const bed = -depth * (1 - t * t) * (1 - t * t * 0.3) + noise2(x * 6, z * 6) * 0.35 * (1 - t), q = Math.hypot(off - ISLET.off, (z - ISLET.z) * 0.8) / ISLET.r; if (q > 1.9) return dig(bed, ax - h, off < 0 ? -1 : 1, x, z); // the little island rises out of it
     return Math.max(bed, 1.2 - Math.pow(q, 3.2) * 2.6 + noise2(x * 5, z * 5) * 0.12);
   }
   const d = ax - h, n = noise2(x, z), g = gorge(z);
@@ -34,7 +37,8 @@ export function terrainH(x, z) {
   const f = smoothstep(0.42, 0.95, forest(z)); y += smoothstep(lerp(150, 55, f), 400, d) * lerp(5, 70, f) * (0.8 + 0.6 * n); // flat palm country below the nest, foothills above it
   if (d > 60) for (const l of LAKES) if (l.side * off > 0) { const q = Math.hypot((z - l.z) / l.rz, (d - l.d) / l.rd) + noise2(x * 2.4, z * 2.4) * 0.22; if (q < 1.25) y = lerp(-1.6, y, smoothstep(0.86, 1.14, q)); } // flooded fields and backwaters
   if (off < 0 && Math.abs(z) < W.wallZ + 9) y = Math.max(y, lerp(y, W.wallTop + 0.2 + n * 0.2, 1 - smoothstep(W.wallZ - 1, W.wallZ + 9, Math.abs(z))));
-  return y;
+  if (off > 0) y = level(y, d, z); // the paddy
+  return dig(y, d, off < 0 ? -1 : 1, x, z);
 }
 
 // ---------------------------------------------------------------- day palette (linear, brighter than 1 is fine)
@@ -110,7 +114,7 @@ export class World {
 
     this.buildSky(); this.buildTerrain(); this.buildBank(); this.buildHills();
     buildFlora(this); this.buildLotus(); this.buildSnag(); this.buildFireflies(); this.buildPlankton();
-    buildNets(this); buildHouseboat(this); buildBananas(this); buildPaddy(this); buildMangroves(this); buildLogs(this); buildRocks(this, scatter, Field); buildHouse(this); buildShore(this);
+    buildNets(this); buildHouseboat(this); buildBananas(this); buildRice(this); buildMangroves(this); buildLogs(this); buildRocks(this, scatter, Field); buildHouse(this); buildShore(this);
     for (const m of [...scene.children]) splitUp(m); // see splitUp
   }
 
@@ -157,9 +161,9 @@ export class World {
       const z = lerp(z0, z1, j / rows), c = channelCenter(z), h = channelHalf(z), g = gorge(z), f = forest(z);
       for (let i = 0; i < n; i++, k += 3) {
         const [s, v] = cols[i], x = s === 0 ? c + v * h * 0.9995 : c + s * (h + v);
-        pos[k] = x; pos[k + 1] = terrainH(x, z); pos[k + 2] = z;
+        pos[k] = x; pos[k + 1] = terrainH(x, z) - (covered(x < c ? -1 : 1, Math.abs(x - c) - h, z) ? 3 : 0); pos[k + 2] = z;
         col[k] = g * (s === 0 ? smoothstep(0.7, 1, Math.abs(v)) : 1); col[k + 1] = Math.max(f, s === 0 ? 0 : smoothstep(4, 12, v) * 0.6);
-        col[k + 2] = s > 0 && v > PADDY.near - 1 && v < PADDY.far + 1 && z > PADDY.z0 && z < PADDY.z1 ? 1 : 0;
+        col[k + 2] = s > 0 ? muddy(v, z) : 0;
         if (i < n - 1 && j < rows && !(i >= land - 2 && i <= land && Math.abs(z) < W.wallZ - 3)) { // (the nest bank covers this face)
           const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
       }
@@ -169,6 +173,10 @@ export class World {
     const mat = surface({ mode: 'terrain', vertexColors: true, bump: 0.09 }); mat.shadowSide = THREE.DoubleSide;
     this.terrain = new THREE.Mesh(geo, mat); this.terrain.castShadow = this.terrain.receiveShadow = true; this.terrain.renderOrder = 2; // after the plants, so hidden ground is never shaded
     this.scene.add(this.terrain);
+    for (const p of PATCHES) { // finer ground where people have dug, with its edge turned down out of sight
+      const cell = p.step || 0.42, nd = Math.round((p.d1 - p.d0) / cell), nz = Math.round(p.hz * 2 / cell), P = [], K = [], I = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nd; i++) { const z = p.z - p.hz + j / nz * p.hz * 2, d = p.d0 + i / nd * (p.d1 - p.d0), x = channelCenter(z) + p.side * (channelHalf(z) + d), edge = !i || !j || i === nd || j === nz; P.push(x, terrainH(x, z) + (edge ? -0.5 : 0.015), z); K.push(gorge(z), Math.max(forest(z), d < 0 ? 0 : smoothstep(4, 12, d) * 0.6), p.side > 0 ? muddy(d, z) : 0); if (i < nd && j < nz) { const a = j * (nd + 1) + i, b = a + 1, e = a + nd + 1; if (p.side > 0) I.push(a, e, b, b, e, e + 1); else I.push(a, b, e, b, e + 1, e); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.renderOrder = 2; this.scene.add(m);
+    }
   }
 
   // ---------------------------------------------------------------- the sandy bank with the nest
@@ -274,11 +282,22 @@ export class World {
     this.perches.push({ pos: V(x + 2.7, 4.035, z), r: 1.6, kind: 'branch', snag: true });
   }
 
+  // Fireflies (minnaminni) keep to a few groves by the water. Each one drifts on its own, but a grove
+  // flashes together in slow waves, as real ones do on the same tree; every third keeps its own time. All of it moves on the graphics card.
   buildFireflies() {
-    const n = 220, pos = new Float32Array(n * 3); this.fireflyBase = [];
-    for (let i = 0; i < n; i++) { const z = (this.rng() - 0.5) * RIVER.length * 0.9, x = channelCenter(z) + (i % 2 ? 1 : -1) * (channelHalf(z) + 1 + this.rng() * 14); this.fireflyBase.push({ x, y: terrainH(x, z) + 0.4 + this.rng() * 3, z, ph: this.rng() * TAU }); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.fireflies = new THREE.Points(geo, new THREE.PointsMaterial({ color: new THREE.Color(3, 4.5, 1.2), size: 0.09, transparent: true, opacity: 0, depthWrite: false })); this.fireflies.frustumCulled = false; this.fireflies.layers.set(1); this.scene.add(this.fireflies);
+    const GROVES = [[-46, 1], [24, 1], [66, -1], [150, 1], [236, -1], [352, 1], [486, -1], [-150, -1], [-262, 1], [-392, -1], [-530, 1]], each = 60, pos = [], info = []; this.flyGroves = [];
+    for (const [z0, side] of GROVES) { const beat = this.rng() * TAU, gx = channelCenter(z0) + side * (channelHalf(z0) + 4); this.flyGroves.push([gx, z0]); for (let i = 0; i < each; i++) {
+      const z = z0 + (this.rng() + this.rng() - 1) * 13, x = channelCenter(z) + side * (channelHalf(z) - 1.5 + this.rng() * this.rng() * 13); pos.push(x, Math.max(terrainH(x, z), 0) + 0.35 + Math.pow(this.rng(), 1.7) * 5.2, z); info.push(i % 3 ? beat + (this.rng() - 0.5) * 1.1 : this.rng() * TAU, this.rng() * TAU, 0.6 + this.rng() * 0.8);
+    } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aFly', new THREE.Float32BufferAttribute(info, 3));
+    this.flyGlow = { value: 0 }; this.flyPx = { value: 800 };
+    this.fireflies = new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U, uGlow: this.flyGlow, uPx: this.flyPx, uEcho: { value: 1 } },
+      vertexShader: `attribute vec3 aFly; uniform float uTime, uPx, uGlow, uLevel, uEcho; varying float vA;
+        void main(){ float a = aFly.y, t = uTime; vec3 p = position + vec3(sin(t * 0.43 + a) + 0.5 * sin(t * 0.91 + a * 3.0), 0.45 * sin(t * 0.57 + a * 2.0), cos(t * 0.37 + a * 1.7) + 0.5 * cos(t * 0.83 + a * 2.3)) * 0.7; p.y = max(p.y, uLevel + 0.25);
+          float w = 0.5 + 0.5 * sin(t * 1.9 + aFly.x); vA = uEcho * uGlow * (0.05 + 0.95 * w * w * w * w); vec4 m = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m;
+          float s = 0.36 * aFly.z * uPx / max(-m.z, 0.3); gl_PointSize = clamp(s, 7.0, 64.0); vA *= min(1.0, 0.45 + s / 14.0) * (1.0 - smoothstep(110.0, 170.0, -m.z)); }`,
+      fragmentShader: `varying float vA; void main(){ float r = length(gl_PointCoord * 2.0 - 1.0); if (r > 1.0) discard; float halo = (1.0 - r) * (1.0 - r), core = smoothstep(0.34, 0.06, r); gl_FragColor = vec4((vec3(0.55, 0.95, 0.10) * halo * 0.9 + vec3(5.0, 6.2, 1.7) * core) * vA, 1.0); }` }));
+    this.fireflies.frustumCulled = false; this.fireflies.renderOrder = 12; this.fireflies.layers.set(1); this.fireflies.layers.enable(4); this.fireflies.visible = false; this.fireflies.onBeforeRender = (r, s, c) => { const m = this.fireflies.material; m.uniforms.uEcho.value = c.layers.mask & 2 ? 1 : 0.4; m.uniformsNeedUpdate = true; }; this.scene.add(this.fireflies); // layer 4: their lights shine in the water too
   }
   // drifting specks that follow the camera under water
   buildPlankton() {
@@ -309,8 +328,7 @@ export class World {
     this.shaft.intensity = 8 * inside; this.shaft.castShadow = inside > 0; this.fill.intensity = 0.42 * inside + 0.05; this.glow.intensity = 0.22 * inside;
     this.sky.position.copy(camera.position); this.bakeSky(dayT);
     this.houseLight.intensity = P.day < 0.6 ? 60 : 0;
-    this.fireflies.material.opacity = clamp((0.55 - P.day) / 0.3, 0, 1);
-    if (this.fireflies.material.opacity > 0) { const p = this.fireflies.geometry.attributes.position; this.fireflyBase.forEach((f, i) => p.setXYZ(i, f.x + Math.sin(this.time * 0.7 + f.ph) * 1.5, f.y + Math.cos(this.time * 0.5 + f.ph * 2) * 0.6 - (Math.sin(this.time * 2 + f.ph * 5) < 0 ? 900 : 0), f.z + Math.cos(this.time * 0.6 + f.ph) * 1.5)); p.needsUpdate = true; }
+    this.flyGlow.value = clamp((0.42 - P.day) / 0.2, 0, 1) * (1 - 0.8 * R); this.fireflies.visible = this.flyGlow.value > 0.01;
     updateFields(this, camera, share); this.updateLotus(this.time); updateNets(this);
 
     const hatched = this.hatched, grow = lerp(0.8, 1.3, this.grown); this.rain.update();

@@ -1,4 +1,4 @@
-// Kerala set dressing: cheena vala, bananas, paddy and mangroves.
+// Kerala set dressing: cheena vala, bananas and mangroves.
 // Each function adds itself to world.scene and, where it makes sense, to world.perches.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
@@ -14,9 +14,6 @@ const W = CONFIG.world;
 const UP = new THREE.Vector3(0, 1, 0);
 const wood = (extra = {}) => surface({ vertexColors: true, detail: 0.5, scale: 5, ...extra });
 const show = (world, mesh) => { mesh.castShadow = mesh.receiveShadow = true; world.scene.add(mesh); return mesh; };
-
-// The paddy field on the right bank. Palms keep out of it.
-export const PADDY = { z0: -62, z1: 58, near: 9, far: 46 };
 
 // A pole between two points, ready for merge().
 function pole(a, b, r0, r1, color) {
@@ -104,28 +101,6 @@ export function buildBananas(world) {
     d.position.set(x, terrainH(x, z) - 0.1, z); d.rotation.set(0, rng() * TAU, 0); d.scale.setScalar(0.8 + rng() * 0.6);
     d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
   });
-  world.scene.add(mesh);
-}
-
-// ---------------------------------------------------------------- paddy rows and the bunds between plots
-export function buildPaddy(world) {
-  const rng = world.rng, rows = 44, cols = 190;
-  const blade = [];
-  for (let i = 0; i < 3; i++) {
-    const g = new THREE.ConeGeometry(0.09, 0.75, 3); g.translate(0, 0.35, 0);
-    blade.push({ geo: g, color: new THREE.Color(i ? 0x8fae38 : 0x5f8a26), matrix: new THREE.Matrix4().makeRotationY(i * 2.1).multiply(new THREE.Matrix4().makeRotationZ(0.35)) });
-  }
-  const mesh = new THREE.InstancedMesh(merge(blade), surface({ mode: 'leaf', vertexColors: true, roughness: 0.55, wind: 0.05 }), rows * cols); mesh.receiveShadow = true; mesh.layers.set(2);
-  const d = new THREE.Object3D();
-  let n = 0;
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    if (r % 11 === 10 || c % 38 === 37) continue; // room for the bunds
-    const z = PADDY.z0 + (c + rng() * 0.3) / cols * (PADDY.z1 - PADDY.z0);
-    const x = channelCenter(z) + channelHalf(z) + PADDY.near + (r + rng() * 0.2) / rows * (PADDY.far - PADDY.near);
-    d.position.set(x, terrainH(x, z), z); d.rotation.set(0, rng() * TAU, 0); d.scale.setScalar(0.8 + rng() * 0.5);
-    d.updateMatrix(); mesh.setMatrixAt(n++, d.matrix);
-  }
-  mesh.count = n;
   world.scene.add(mesh);
 }
 

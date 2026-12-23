@@ -1,8 +1,11 @@
 // Checks the team server. Start it first (npm run team), then: npm test
 import { newCode, BLOOM } from '../src/rules.js';
-const base=process.env.PONMAN||'127.0.0.1:8787', wait=(ms)=>new Promise(r=>setTimeout(r,ms)), key=(n)=>String(n).repeat(32).slice(0,32);
+const base=process.env.PONMAN||'127.0.0.1:8787', nap=(ms)=>new Promise(r=>setTimeout(r,ms)), open=new Set(), key=(n)=>String(n).repeat(32).slice(0,32);
 const code=newCode(); let ok=0,bad=0; const t=(n,c,x='')=>{c?ok++:bad++; console.log(c?'ok  ':'FAIL',n,c?'':JSON.stringify(x))};
-function join(k,name,make,c=code){const w=new WebSocket(`ws://${base}/api/room/${c}`), b={w,log:[],last:{}}; w.onopen=()=>w.send(JSON.stringify({t:'hi',key:key(k),name,team:'Test Otters',make})); w.onmessage=e=>{const m=JSON.parse(e.data); b.log.push(m); b.last[m.t]=m}; w.onclose=e=>{b.closed=e.code}; b.send=m=>w.send(JSON.stringify(m)); return b;}
+// Waits, and then until the server has answered every bird, so that a busy computer does not fail the test.
+let turn=Promise.resolve(); const wait=async(ms)=>{ await nap(ms); await (turn=turn.then(settle)); await nap(60); };
+async function settle(){ for(const b of open){ const end=Date.now()+8000, till=async(f)=>{while(!f()&&b.closed===undefined&&Date.now()<end) await nap(10)}; await till(()=>b.last.ok||b.last.no); if(!b.last.ok||b.w.readyState!==1){ if(b.closed!==undefined) open.delete(b); continue; } const n=b.whos; b.w.send(JSON.stringify({t:'away',v:!!b.away})); await till(()=>b.whos>n); } }
+function join(k,name,make,c=code){const w=new WebSocket(`ws://${base}/api/room/${c}`), b={w,log:[],last:{},whos:0}; open.add(b); w.onopen=()=>w.send(JSON.stringify({t:'hi',key:key(k),name,team:'Test Otters',make})); w.onmessage=e=>{const m=JSON.parse(e.data); b.log.push(m); b.last[m.t]=m; if(m.t==='who') b.whos++}; w.onclose=e=>{b.closed=e.code}; b.send=m=>{ if(m.t==='away') b.away=m.v; w.send(JSON.stringify(m)); }; return b;}
 const r=await fetch(`http://${base}/api/board`); t('board answers',r.ok);
 const no=join('9','X',false); await wait(700); t('unknown team refused',no.last.no?.why==='none',no.log);
 const a=join('1','Anu',true); await wait(500); t('create',a.last.ok?.team==='Test Otters',a.log);
@@ -35,5 +38,9 @@ const risks=async()=>{ const c=newCode(), q=join('a','Raju',true,c); await wait(
   m.send({t:'a',a:'cut',d:{who:q.last.ok.me}}); await wait(200); const y=score(); t('no points for freeing a free bird',y===score()&&!(m.last.score.members.find(z=>z[0].includes('Sini'))||[])[1],m.last.score); q.send({t:'a',a:'trap',d:{}}); await wait(150); t('friends hear of the net',m.last.a?.a==='trap',m.last.a); m.send({t:'a',a:'cut',d:{who:q.last.ok.me}}); await wait(300); t('freeing a friend pays 10',score()-y===10,[y,score()]);
   const z0=score(); q.send({t:'a',a:'trap',d:{}}); q.send({t:'a',a:'lost',d:{n:9999}}); await wait(400); t('a lost flight takes your points, not your friend’s',score()===10&&q.last.lost?.n===z0-10,[z0,score(),q.last.lost]); q.send({t:'a',a:'lost',d:{}}); await wait(300); t('and only once',score()===10,score());
   q.send({t:'a',a:'mark',d:{b:2}}); await wait(200); t('a prawn mark reaches friends',m.last.a?.a==='mark'&&m.last.a.d.b===2,m.last.a); };
-await Promise.all([litter(),weeds(),risks()]);
+const run=async()=>{ const c=newCode(), q=join('a','Raju',true,c); await wait(500); const m=join('b','Sini',false,c); await wait(500); const score=()=>q.last.score.score;
+  q.send({t:'a',a:'feed',d:{k:'thilapia'}}); await wait(300); const v=score(); t('thilapia counts',v>=3&&v<=5,q.last.score); m.send({t:'a',a:'feed',d:{k:'thilapia',planned:true}}); await wait(300); t('with a lookout it counts double',score()-v===v*2,[v,score()]);
+  q.send({t:'a',a:'gnaw',d:{}}); await wait(200); t('a bite in the trap reaches friends',m.last.a?.a==='gnaw',m.last.a); const w=score(); m.send({t:'a',a:'open',d:{}}); await wait(300); t('opening the trap pays 8 and brings young fish',score()-w===8&&q.last.river.r.fry>Date.now(),[w,score(),q.last.river.r]);
+  q.send({t:'a',a:'open',d:{}}); await wait(300); t('but not twice',score()-w===8,score()); };
+await Promise.all([litter(),weeds(),risks(),run()]);
 console.log(ok,'ok',bad,'bad'); process.exit(bad ? 1 : 0);

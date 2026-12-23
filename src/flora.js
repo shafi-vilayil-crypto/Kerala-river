@@ -1,6 +1,7 @@
 // Everything that grows. Trees are grown branch by branch, and every twig ends in a sprig pictured
 // from real scanned leaves; shrubs, ferns and forest herbs are scanned plants (see assets.js).
 // A Field draws many copies of a plant: detailed near the bird, simpler far away, none out of view.
+import { FARM, STREAM, POND, bend, spot } from './dug.js';
 import * as THREE from 'three';
 import { RIVER, channelCenter, channelHalf, forest, gorge, cleared } from './river.js';
 import { CONFIG } from './config.js';
@@ -8,7 +9,8 @@ import { TAU, clamp, lerp, noise2, mulberry32 } from './util.js';
 import { surface } from './materials.js';
 import { T, M } from './assets.js';
 import { terrainH, merge } from './world.js';
-import { PADDY } from './scenery.js';
+import { PADDY } from './paddy.js';
+import { bunds } from './rice.js';
 import { PLACES, ISLET } from './places.js';
 import { grove } from './perches.js';
 import { photograph } from './impostor.js';
@@ -205,7 +207,9 @@ export function buildFlora(world) {
   const ribs = [], frond = (seg, wide, seats) => { const parts = []; for (let i = 0; i < 21; i++) {
     const L = 3.7 + rng() * 0.9, up = i < 7 ? 1.0 : i < 14 ? 0.45 : -0.2, g = new THREE.PlaneGeometry(L, wide, seg, 2); g.translate(L / 2, 0, 0); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
     for (let j = 0; j < p.count; j++) { const u = p.getX(j) / L, w = p.getZ(j); p.setXYZ(j, L * (u - 0.14 * u * u), L * (up * u - (0.58 + up * 0.36) * u * u) - Math.abs(w) * (0.35 + 0.5 * u), w * (1 - 0.1 * u)); }
-    g.computeVertexNormals(); const nn = g.attributes.normal; for (let j = 0; j < nn.count; j++) if (nn.getY(j) < 0) nn.setXYZ(j, -nn.getX(j), -nn.getY(j), -nn.getZ(j)); const t = i < 14 ? 1 : 0.72, ry = i * 2.4 + rng() * 0.3; if (seats) seats.push(Array.from({ length: 8 }, (_, k) => { const u = (k + 1.6) / 8.6, d = L * (u - 0.14 * u * u); return V(d * Math.cos(ry), L * (up * u - (0.58 + up * 0.36) * u * u) + 0.01, -d * Math.sin(ry)); })); parts.push({ geo: g, color: new THREE.Color(t * (i > 18 ? 1.35 : 1), t, t * 0.9), matrix: new THREE.Matrix4().makeRotationY(ry) });
+    g.computeVertexNormals(); const nn = g.attributes.normal; for (let j = 0; j < nn.count; j++) if (nn.getY(j) < 0) nn.setXYZ(j, -nn.getX(j), -nn.getY(j), -nn.getZ(j)); const t = i < 14 ? 1 : 0.72, ry = i * 2.4 + rng() * 0.3; if (seats) seats.push(Array.from({ length: 8 }, (_, k) => { const u = (k + 1.6) / 8.6 * 0.80, d = L * (u - 0.14 * u * u); return V(d * Math.cos(ry), L * (up * u - (0.58 + up * 0.36) * u * u) + 0.032 - 0.019 * u, -d * Math.sin(ry)); })); parts.push({ geo: g, color: new THREE.Color(t * (i > 18 ? 1.35 : 1), t, t * 0.9), matrix: new THREE.Matrix4().makeRotationY(ry) });
+    if (seats) { // the stalk, thick enough to hold on to
+      const q = new THREE.CylinderGeometry(1, 1, 1, 4, seg, true), a = q.attributes.position, uv = q.attributes.uv; for (let j = 0; j < a.count; j++) { const u = a.getY(j) + 0.5, r = 0.032 - 0.019 * u, y = a.getX(j) * r, z = a.getZ(j) * r; a.setXYZ(j, L * (u - 0.14 * u * u), L * (up * u - (0.58 + up * 0.36) * u * u) + y, z); uv.setXY(j, u * 0.9 + 0.03, 0.5); } q.computeVertexNormals(); parts.push({ geo: q, color: new THREE.Color(1.5, 1.5, 0.95), matrix: new THREE.Matrix4().makeRotationY(ry) }); }
   } return merge(parts); };
   const nuts = []; for (let i = 0; i < 9; i++) nuts.push({ geo: new THREE.SphereGeometry(0.14, 10, 8), color: new THREE.Color(i % 3 ? 0x6f7d2a : 0x9a7a2e), matrix: new THREE.Matrix4().makeTranslation(Math.cos(i * 0.9) * 0.27, -0.28 - (i % 3) * 0.1, Math.sin(i * 0.9) * 0.27) });
   const stem = limb([V(0, -0.5, 0), V(0.5, 3, 0), V(1.1, 6.6, 0), V(1.35, 10, 0)], 0.20, 0.12, 16, 9), palms = [];
@@ -220,7 +224,7 @@ export function buildFlora(world) {
   // rows of them along the water, bent far out over it, on the paddy bund, by the houses and on the island
   { const r2 = mulberry32(6061), bent = limb([V(0, -0.5, 0), V(1.7, 2.8, 0), V(3.3, 6.2, 0), V(4.1, 10.4, 0)], 0.19, 0.11, 18, 9), row = [], near = (z) => PLACES.some((p) => p.build === 'home' && Math.abs(p.z - z) < 24);
     for (const side of [-1, 1]) for (let z = -668; z < 640; z += 3.6 + r2() * 5) { const bund = side > 0 && z > PADDY.z0 - 4 && z < PADDY.z1 + 4, d = bund ? 1.6 + r2() * 2.6 : 0.5 + r2() * 2.4; if (gorge(z) > 0.3 || cleared(d, side, z) || (side < 0 && Math.abs(z) < W.wallZ + 7)) continue; if (!bund && !near(z) && (r2() < forest(z) * 1.15 - 0.2 || noise2(z * 1.9 + side * 40, 5) < -0.12)) continue; const p = at(z, side, d); row.push({ ...p, y: p.y - 0.1, s: 0.72 + r2() * 0.5, rot: (side > 0 ? Math.PI : 0) + (r2() - 0.5) * 1.5 }); }
-    for (const p of PLACES) if (p.build === 'home') for (let i = 0; i < 5; i++) { const zz = p.z + (i - 2) * 4 + r2() * 2, q = at(zz, p.side, 14 + r2() * 8); row.push({ ...q, s: 0.8 + r2() * 0.45, rot: r2() * TAU }); }
+    for (const p of PLACES) if (p.build === 'home') for (let i = 0; i < 5; i++) { const zz = p.z + (i - 2) * 4 + r2() * 2, q = at(zz, p.side, 14 + r2() * 8), u = [r2() * 0.45, r2() * TAU]; if (!cleared(14, p.side, zz) || Math.abs(zz - p.z) < 8) row.push({ ...q, s: 0.8 + u[0], rot: u[1] }); }
     for (const [a, d, s] of [[0.5, 6.6, 0.8], [1.25, 7.4, 0.95], [2.2, 6.9, 0.72], [3.5, 7.1, 0.88], [4.4, 7.8, 1.0], [5.3, 7.2, 0.76]]) { const x = channelCenter(ISLET.z) + ISLET.off + Math.cos(a) * d, z = ISLET.z + Math.sin(a) * d * 1.2; row.push({ x, z, y: terrainH(x, z) - 0.1, s, rot: -a + (r2() - 0.5) * 0.5 }); }
     const tops = row.map((t) => ({ ...t, x: t.x + Math.cos(t.rot) * 4.1 * t.s, y: t.y + 10.4 * t.s, z: t.z - Math.sin(t.rot) * 4.1 * t.s })); scatter(world, bent, surface({ map: T.palmbark, color: BARK, detail: 0.3, scale: 1.2, bump: 0.02 }), row, { far: 360, shadow: true }); const lean2 = []; new Field(world, tops, [{ to: 60, parts: [{ geo: frond(8, 1.5, lean2), mat: fm, shadow: true }] }, { to: 380, parts: [{ geo: frond(3, 1.7), mat: fm }] }]); scatter(world, merge(nuts), surface({ vertexColors: true, roughness: 0.55 }), tops.map((t) => ({ ...t })), { far: 110 }); grove(world, tops, lean2); }
 
@@ -229,7 +233,10 @@ export function buildFlora(world) {
   const grass = spots(30000, 0.3, 22, 1.8, (z, s, d) => !(s > 0 && d > PADDY.near && open(d, s, z)) && gorge(z) < rng()).filter((g) => g.y > 0.12);
   for (let i = 0; i < 2600; i++) { const x = W.wallX - 0.25 - Math.pow(rng(), 1.5) * 18, z = (rng() - 0.5) * 60; grass.push({ x, z, y: terrainH(x, z), rot: rng() * TAU }); }
   for (let i = 0; i < 900; i++) { const z = (rng() - 0.5) * 53, x = W.wallX + 0.05 + rng() * 0.25; grass.push({ x, z, y: 5.95 + rng() * 0.2, rot: rng() * TAU, tilt: (rng() - 0.5) * 0.9, lean: -0.5 - rng() * 1.2 }); } // turf hanging over the nest bank
-  for (const g of grass) { g.s = 0.7 + rng() * 0.8; g.y -= 0.03; }
+  if (STREAM) for (let i = 0; i < 1500; i++) { const d = 3 + rng() * 42, e = rng() < 0.5 ? -1 : 1, q = spot(STREAM, d, bend(d) + e * (1.5 + Math.pow(rng(), 1.3) * 5)), y = terrainH(q.x, q.z); if (y > 0.2) grass.push({ x: q.x, z: q.z, y, rot: rng() * TAU }); } // along the paddy stream
+  if (FARM) for (let i = 0; i < 700; i++) { const a = rng() * TAU, r = 1.02 + rng() * 0.5, q = spot(FARM, POND.d + Math.cos(a) * POND.hd * r, Math.sin(a) * POND.hz * r), y = terrainH(q.x, q.z); if (y > 0.2) grass.push({ x: q.x, z: q.z, y, rot: rng() * TAU }); } // and round the farm pond
+  grass.push(...bunds(rng, 5200));
+  for (const g of grass) { g.s = (0.7 + rng() * 0.8) * (g.k || 1); g.y -= 0.03; }
   scatter(world, tuft(rng, 15, 0.50, 0.009, 0.36, 0x26380c, 0x93ab3c, 3), blade, grass, { far: 70, small: true, thin: true });
   for (let i = 0; i < 4; i++) { const l = grass.filter((_, k) => k % 6 === i).map((g) => ({ ...g, s: 2.2 + g.s * 1.2, rot: g.rot + 1 })); scatter(world, M[`grass${i}`], leafy(T.grass, 0.08, { color: 0xe8f6b8 }), l, { far: 24, small: true, thin: true }); }
 

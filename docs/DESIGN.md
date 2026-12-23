@@ -53,9 +53,10 @@ branch, a boat's edge, a net pole or a bridge railing. Fly slowly onto one, or p
 spot. Sitting, you look around with the mouse or a finger, walk along the rail to its very tip, and
 take off the way you are looking. To make something new sittable, call `rail(world, points)`.
 
-**The nest under threat.** While there are eggs, rat snakes come down the bank: the first peck makes one
-draw back, the second drops it in the river, where it swims off unharmed. Once the chicks hatch, crabs
-climb up instead. One bird guarding while the others fish is the plan the game wants you to find.
+**The nest under threat.** While there are eggs, rat snakes cross the grass behind the bank and come down the
+wall; two pecks send one off, unharmed. Once the chicks hatch, crabs swim over and climb up instead. Where to meet them
+is the choice: out in the open they bite back hard (`CONFIG.fight`), and a badly hurt bird cannot fight there at all;
+at the wall they cost little strength, but a struck snake may dart for the eggs and a crab may cling on and hurry. One bird guarding while the others fish is the plan the game wants you to find.
 
 **Afloat.** A bird that comes to rest at the surface floats (`float()` in `src/bird.js`), and the lens sits right on
 the water line: the river above, its bed below. After a short grace the cold takes strength every second. Quick
@@ -68,6 +69,21 @@ or landing. Flying straight on does not.
 
 **Danger from people.** Fishermen (`src/fishers.js`) can be robbed when they look away, and have a slingshot. Net traps
 hold a bird until a friend bites it free. The points of that flight are at stake, never the coins.
+
+**The fish farm.** `plan(now)` in `src/farm.js` turns the clock into where the owner is: on his stool, walking, or
+indoors. No messages are needed, because every player's clock gives the same answer. He sees birds within 13 m of
+the pond: a flying one at once, a sitting one after a few seconds. The house door is behind his back, so a bird
+sitting there is safe, and it alone gets the warning seven seconds before he comes out. Pond fish are never sent over the network.
+In the flood the pond runs over and its fish are gone.
+
+**The paddy.** `src/paddy.js` cuts the field into 21 flooded plots with bunds between them, each with its own water
+level and one of three ages: seedlings, green, ripe. `src/rice.js` draws every pair of plants in four forms, from single
+grains at your feet to three broad blades far off. The plots' water is not a mirror: its shader works out how much
+rice a reflected ray must pass and mixes leaves into the sky.
+
+**The fish run.** In showers of the egg stage, and early in the chick stage, fish swim from the river up the stream.
+A trap stops them until the team has bitten it eight times (`gnaw`, then `open`). The server pays once in four
+minutes at most, and `fry` in the river's record adds fish for two days.
 
 ## The water
 

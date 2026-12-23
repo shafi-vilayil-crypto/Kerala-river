@@ -106,6 +106,7 @@ export class AudioFx {
   whack() { this.tone(210, 0.06, 'triangle', 0.22, 90); this.noise(0.05, 900, 1.5, 0.2); }
   slap() { this.noise(0.16, 1500, 0.6, 0.3, 500); this.tone(170, 0.12, 'sine', 0.22, 70); }
   shout(v = 1) { for (const [f, to, at] of [[250, 330, 0], [300, 210, 210]]) setTimeout(() => { this.tone(f, 0.24, 'sawtooth', 0.09 * v, to); this.tone(f * 2.6, 0.2, 'triangle', 0.05 * v, to * 2.4); }, at); }
+  cough(v = 1) { for (const [at, f] of [[0, 420], [190, 360]]) setTimeout(() => { this.noise(0.13, f * 2, 1.1, 0.26 * v, f); this.tone(f * 0.42, 0.1, 'sawtooth', 0.05 * v, f * 0.3); }, at); }
   twang(v = 1) { this.tone(190, 0.12, 'triangle', 0.16 * v, 90); this.noise(0.22, 2600, 3, 0.09 * v, 900); }
   eagle(v = 1) { [[1500, 2350, 0, 0.30], [1650, 2500, 380, 0.26], [2300, 1500, 700, 0.55]].forEach(([f, to, at, d]) => setTimeout(() => { this.tone(f, d, 'sine', 0.15 * v, to); this.tone(f * 2.01, d * 0.8, 'triangle', 0.025 * v, to * 2.01); }, at)); } // a thin, far-carrying whistle
   rush() { this.noise(1.1, 500, 1.2, 0.20, 2600); }

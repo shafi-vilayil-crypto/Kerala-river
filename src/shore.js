@@ -10,6 +10,7 @@ import { rail } from './perches.js';
 import { PLACES } from './places.js';
 import { factory, drain } from './factory.js';
 import { home, buildIslet } from './kerala.js';
+import { farm, stream } from './pond.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = (h) => new THREE.Color(h), W = CONFIG.world, UP = V(0, 1, 0);
 const at = (x, y, z, ry = 0, rx = 0, rz = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1));
@@ -117,6 +118,6 @@ export class Rain {
 }
 
 export function buildShore(world) {
-  world.solids = []; const make = { roadBridge, hangingBridge, ghat, temple, mosque, football, factory, drain, home }; for (const p of PLACES) if (p.build) make[p.build](world, p.z, p); posts(world); buildIslet(world);
+  world.solids = []; const make = { roadBridge, hangingBridge, ghat, temple, mosque, football, factory, drain, home, farm, stream }; for (const p of PLACES) if (p.build) make[p.build](world, p.z, p); posts(world); buildIslet(world);
   world.mateAt = V(world.nest.x + 0.62, 2.336, 0.1); world.perches.push({ pos: V(world.nest.x + 0.61, 2.29, 0.64), r: 0.95, kind: 'branch', mate: true }); world.board = new TeamBoard(world); world.rain = new Rain(world.scene);
 }

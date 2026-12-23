@@ -1,7 +1,7 @@
 // The rules both sides must agree on. The browser and the server import this same file, so the
 // score you see is the score that counts.
 export const TEAM_MAX = 4;
-export const VALUE = { paral: 1, manjakoori: 2, karimeen: 3, varaal: 5, kuyil: 10, chemmeen: 12 };
+export const VALUE = { paral: 1, manjakoori: 2, karimeen: 3, varaal: 5, kuyil: 10, chemmeen: 12, thilapia: 3 };
 export const KINDS = Object.keys(VALUE);
 export const CHICK_POINTS = 15; // for every young bird led safely out of the flood
 const DAY = 864e5, IST = 5.5 * 36e5; // days and weeks turn at midnight in Kerala
@@ -16,6 +16,8 @@ export function today(now) { const d = dayNo(now), v = VISITS[mix(d * 7 + 3) % V
 // One starved of air under the water weeds is worth nothing at all; let go in open water, it recovers.
 // A fish from a fisherman's basket: this much on top, for the risk.
 export const STEAL_POINTS = 15, CUT_POINTS = 10; // and for biting a friend out of a net
+// Opening the trap across the stream, so that the breeding fish get through: points now, and more young fish in the river for two days.
+export const RUN_POINTS = 8, FRY_DAYS = 2;
 export const points = (kind, planned, now, sick, weak) => (weak ? 0 : sick ? 1 : (VALUE[kind] || 0) * (planned ? 2 : 1) + (today(now).fish === kind ? 2 : 0));
 
 // Rude words anywhere, or only as a whole word when they also sit inside ordinary names (Ishita, Kunnathur).
@@ -49,4 +51,4 @@ export function age(r, now) { const d = Math.max(0, Math.min((now - r.at) / DAY,
 export function putBack(r, zone, now) { age(r, now); r.clean[zone] = Math.min(1, r.clean[zone] + 0.035); r.picked++; r.purse += LITTER_POINTS; }
 export function build(r, what, zone, now) { const w = Object.hasOwn(WORKS, what) && Number.isInteger(zone) ? WORKS[what] : null; age(r, now); if (!w || !(zone >= 0 && zone < ZONES) || r.purse < w.cost || (what === 'weed' && r.weed[zone] < 0.1) || ((what === 'net' || what === 'reeds') && r[what][zone] > now + 5 * DAY) || (what === 'day' && r.clean[zone] > 0.95)) return false; r.purse -= w.cost; if (what === 'day') r.clean[zone] = Math.min(1, r.clean[zone] + 0.4); else if (what === 'weed') r.weed[zone] = Math.max(0.04, r.weed[zone] - 0.45); else r[what][zone] = now + 30 * DAY; return true; }
 export const health = (r) => r.clean.reduce((a, b, i) => a + b * (1 - 0.6 * ((r.weed && r.weed[i]) || 0)), 0) / ZONES;
-export const fishShare = (r, zone, now) => Math.min(1, 0.28 + 0.72 * r.clean[zone] + (r.reeds[zone] > now ? 0.2 : 0)); // of all the fish that could live here
+export const fishShare = (r, zone, now) => Math.min(1, 0.28 + 0.72 * r.clean[zone] + (r.reeds[zone] > now ? 0.2 : 0) + (r.fry > now ? 0.12 : 0)); // of all the fish that could live here

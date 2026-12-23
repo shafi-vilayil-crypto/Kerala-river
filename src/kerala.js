@@ -14,7 +14,7 @@ const at = (x, y, z, ry = 0, rx = 0, rz = 0) => new THREE.Matrix4().compose(V(x,
 const PAINT = [0xe3b9b0, 0xe8dcb4, 0xa9c8cf, 0xb7d1ae, 0xe9e4d8, 0xdcb98a], ROOF = [[0x9c4a3a, 0x7a3a2a, 0x5a2c20], [0x4a4640, 0x3b3833, 0x2b2926], [0x8b9290, 0x7a3f22, 0x4a2a1a], [0xa8553e, 0x84442f, 0x64352a]];
 
 // One small house. It faces the river: `s` is the side of the water it stands on, (x, y, z) the middle of its floor.
-function cottage(world, k, x, y, z, s, seed) {
+export function cottage(world, k, x, y, z, s, seed) {
   const rng = mulberry32(seed), w = 5.2, L = 6.6 + rng() * 1.4, h = 2.75, paint = PAINT[Math.floor(rng() * PAINT.length)], roof = ROOF[Math.floor(rng() * ROOF.length)], trim = [0x3f6a78, 0x6a3a2a, 0x4a6a4a, 0x4b4a56][Math.floor(rng() * 4)], F = x - s * w / 2;
   k.brick.push({ geo: wall(w + 2.6, 2.6, L + 1.2), color: C(0xffffff), matrix: at(x - s * 0.7, y - 1.3, z) }); k.box(w + 2.7, 0.08, L + 1.3, x - s * 0.7, y + 0.03, z, 0x8a4a3a); // laterite footing, red-oxide floor
   k.box(w, h, L, x, y + h / 2, z, paint); k.box(w + 0.03, 0.5, L + 0.03, x, y + 0.28, z, 0x8d8a78); for (let i = 0; i < 9; i++) k.box(0.012, 0.3 + rng() * 0.7, 0.15 + rng() * 0.5, F - s * 0.006, y + 0.6 + rng() * 0.3, z + (rng() - 0.5) * L * 0.9, i % 2 ? 0x9a9680 : 0x7f8570); // damp rising from the ground

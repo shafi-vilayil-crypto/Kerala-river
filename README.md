@@ -36,7 +36,8 @@ npm test           # checks the team server (needs npm run team in another windo
 - **Go in clean.** Wings tucked and steep keeps your speed. A flat entry is a belly flop.
 - **Big fish fight.** Land on a perch and beat the fish until it is still, or it slips away.
 - **Plan it together.** A fish a friend drives toward you counts double.
-- **Watch the neighbours.** Herons, egrets and storks steal. Rat snakes come down the bank for the eggs and need two pecks. Crabs climb up for the young; fly into them.
+- **Watch the neighbours.** Herons, egrets and storks steal. Rat snakes cross the grass for the eggs and need two pecks. Crabs swim over for the young; fly into them.
+- **Choose where to fight.** Far from the nest a raider bites back hard, but the brood is safe. At the wall it hardly hurts you, but it may rush for the nest.
 
 | Fish | Points |
 | --- | --- |
@@ -61,7 +62,18 @@ there are dark and short of breath, and many of the fish are starved of air. Bri
 throws it back and counts it against you; let it go in open water (X, or *Let go* on a phone) and it recovers.
 35 coins send boats to pull half of the weeds out. A net across the drain keeps them from growing back fast.
 
-The amounts of litter and weeds are invented for the game. They are not a survey of the real Chaliyar.
+## The fish farm and the fish run
+
+A pond by the river has a board: **ഇവിടെ മീൻ പിടിക്കാൻ പാടില്ല**, no fishing here. A kingfisher cannot read, but the
+owner has a slingshot and shoots when he sees you. Every five minutes or so he feeds his fish and goes in to eat,
+and for about a minute the fish crowd at the top: *chakara*. Only a bird that sits by the house door hears him
+getting up, so let a friend keep watch. A catch with a lookout counts double.
+
+With the first rains, fish climb the paddy stream to lay their eggs (**ഊത്തകയറ്റം**, *ooththakayattam*), and a bamboo
+trap closes their way. Eight bites open it, from one bird or several. That pays 8 points and coins, and for two
+days more fish live in your river.
+
+The amounts of litter and weeds, the farm and the stream are invented for the game. They are not a survey of the real Chaliyar.
 
 ## The map
 
@@ -83,6 +95,9 @@ src/story.js      the season: mate, eggs, chicks, flood
 src/friends.js    other players, the mate, the young
 src/litter.js     litter, bins, carrying and tangling
 src/hyacinth.js   the water weeds, and what they do to a dive
+src/farm.js       the fish farm, its owner, and the fish run   (src/dug.js digs them, src/pond.js builds them)
+src/person.js     the people: body, arms, slingshot
+src/rice.js       what grows in the paddy   (src/paddy.js lays out its plots and bunds)
 src/places.js     the villages, bridges and landings   <- add yours here
 src/phone.js      small screens and full screen
 src/river.js      the Chaliyar's course and widths

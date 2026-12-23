@@ -22,8 +22,10 @@ export const PLACES = [
   { z: 220, name: 'Aathadi' },
   { z: 128, build: 'home', side: -1 },
   { z: 98, build: 'ghat', side: 1 },
+  { z: 94, name: 'The fish farm', local: 'മീൻകുളം', build: 'farm', side: -1 },
   { z: 62, name: 'Karipathichal' },
   { z: 0, name: 'The nest bank' },
+  { z: -52, name: 'The paddy stream', local: 'തോട്', build: 'stream', side: 1 },
   { z: -78, build: 'home', side: -1 },
   { z: -112, build: 'home', side: 1 },
   { z: -146, build: 'temple', side: -1 },
@@ -54,6 +56,8 @@ export const BUILDINGS = {
   football: { d0: 1, d1: 46, half: 17, one: true }, // one on the river: there is only one ball
   factory: { d0: -6, d1: 38, half: 18 },       // its drain feeds the water hyacinth. Invented: never name a real one
   home: { d0: -4, d1: 13.5, half: 8 },         // a small riverside house, with steps, washing and a power line
+  farm: { d0: -4, d1: 42, half: 16, one: true },    // a pond with fish in it, its owner and his house
+  stream: { d0: -8, d1: 47, half: 6, one: true },   // thodu: it joins the river to the paddy; fish climb it in the first rains
   drain: { d0: -5, d1: 13, half: 4 },          // a village drain, the same trouble in small
   hangingBridge: { d0: -5, d1: 30, half: 3.5, crosses: true },
   roadBridge: { d0: -5, d1: 400, half: 7.5, crosses: true }, // deck: height in metres, paint: colour of the railing

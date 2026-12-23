@@ -117,9 +117,9 @@ export function surface(params = {}) {
       .replace('#include <color_fragment>', `
         float eyeD = distance(vW, cameraPosition);
         #if MODE == 2 || MODE == 6
-          if (uPeek.w > 0.02) { // see-through leaves (and a trunk) between the camera and a bird on its branch
+          if (uPeek.w > 0.02) { // see-through leaves (and a trunk) between the camera and a bird on its branch; what is under its feet stays
             vec3 pa = uPeek.xyz - cameraPosition, pr = vW - cameraPosition; float pL = length(pa), pt = dot(pr, pa) / max(pL, 0.01), off = length(pr - pa / max(pL, 0.01) * pt);
-            float gap = (MODE == 2 ? 1.0 - smoothstep(0.34, 0.62, off) : 1.0 - smoothstep(0.12, 0.20, off)) * step(0.0, pt) * step(pt, pL + (MODE == 2 ? 0.35 : -0.45));
+            float gap = (MODE == 2 ? (1.0 - smoothstep(0.34, 0.62, off)) * smoothstep(-0.155, -0.085, dot(pr - pa / max(pL, 0.01) * pt, vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y))) : 1.0 - smoothstep(0.12, 0.20, off)) * step(0.0, pt) * step(pt, pL + (MODE == 2 ? -0.10 : -0.45));
             #if MODE == 2
               if (pL < 4.0) gap = max(gap, 1.0 - smoothstep(0.30, 0.85, eyeD));
             #endif
@@ -141,7 +141,7 @@ export function surface(params = {}) {
           vec2 g = vW.xz; float pk = smoothstep(0.4, 0.6, tn(g * 0.017 + 0.6)); vec3 aN = abs(normalize(vWN));
           vec3 grassC = patchy(tGrass, g / 2.4, pk) * vec3(0.50, 0.82, 0.33) * (0.65 + 0.7 * n);
           vec3 litter = patchy(tLitter, g / 2.1, pk) * vec3(0.62, 0.60, 0.46) * (0.7 + 0.6 * nf); litter = mix(litter, grassC * 0.85, smoothstep(0.34, 0.62, nf + n * 0.3) * 0.85);
-          vec3 land = mix(mix(grassC, litter, clamp(vColor.g * 1.15, 0.0, 1.0)), vec3(0.17, 0.27, 0.04) * (0.75 + 0.5 * ng), vColor.b * 0.7);
+          vec3 land = mix(mix(grassC, litter, clamp(vColor.g * 1.15, 0.0, 1.0)), patchy(tMud, g / 1.6, pk) * vec3(0.60, 0.52, 0.36), vColor.b);
           vec3 rk = (aN.x > aN.z ? patchy(tRock, vW.zy / 3.4, pk) : patchy(tRock, vW.xy / 3.4, pk)); rk = mix(rk, patchy(tRock, g / 3.4, pk), smoothstep(0.55, 0.8, aN.y));
           float strata = tn(vec2(vW.x + vW.z, vW.y * 2.4) * 0.045); vec3 rockC = rk * mix(0.45, 1.15, strata) * (0.7 + 0.5 * n);
           rockC = mix(rockC, vec3(0.045, 0.075, 0.014) * (0.6 + 1.2 * ng), smoothstep(0.55, 0.95, normalize(vWN).y + nf * 0.6 - 0.15) * 0.85);

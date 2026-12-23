@@ -3,7 +3,7 @@
 //   Board  one for everybody: this week's teams
 // The game itself runs in the browsers. One of them (the host) looks after the nest and the animals.
 import { DurableObject } from 'cloudflare:workers';
-import { TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS } from '../src/rules.js';
+import { TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS } from '../src/rules.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const board = (env) => env.BOARD.get(env.BOARD.idFromName('world'));
@@ -86,6 +86,7 @@ export class Room extends DurableObject {
     if (act === 'litter' && Number.isInteger(d.z) && d.z >= 0 && d.z < ZONES && now - (me.litterAt || 0) > 2500) { me.litterAt = now; this.river(); putBack(T.river, d.z, now); got = LITTER_POINTS; if (T.river.picked % 10 === 0) this.note(`${T.river.picked} pieces of litter are out of the river`); }
     if (act === 'free' && now - (me.freeAt || 0) > 6000) { me.freeAt = now; this.river(); T.river.purse += got = FREE_POINTS; }
     if (act === 'steal' && now - (me.stoleAt || 0) > 45e3) me.stoleAt = me.hot = now; // the extra points come when the fish is brought home
+    if (act === 'open' && now - (T.openAt || 0) > 24e4) { T.openAt = now; this.river(); T.river.fry = now + FRY_DAYS * 864e5; T.river.purse += got = RUN_POINTS; this.note(`${me.name} opened the trap, and the fish ran up to breed`); }
     if (act === 'trap') me.trapAt = now;
     if (act === 'cut') { const f = Object.values(T.members).find((q) => q.pid === d.who); if (f && f !== me && now - (f.trapAt || 0) < 12e4) { f.trapAt = 0; this.note(`${me.name} bit ${f.name} out of a net`); if (now - (me.cutAt || 0) > 18e4) { me.cutAt = now; got = CUT_POINTS; this.river(); T.river.purse += got; } } }
     if (act === 'lost') { d.n = Math.max(0, Math.min(me.run || 0, me.score, T.score)); me.run = 0; me.trapAt = 0; me.score -= d.n; T.score -= d.n; await this.save(); this.tell(this.score()); return this.post(); } // the points of this flight, no more; the coins stay with the river

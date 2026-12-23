@@ -1,5 +1,6 @@
 // The rat snake, chera: long, quick, a fine climber, no danger to people and a friend to every paddy
-// farmer. It also likes eggs. It comes down from the grass on top of the bank and must be pecked twice.
+// farmer. It also likes eggs. It crosses the grass on top of the bank, comes down the wall, and must be pecked twice:
+// out in the grass it bites back; at the wall it hardly can, but it may dart for the nest.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, approach, rand, smoothstep } from './util.js';
 import { surface, U } from './materials.js';
@@ -37,9 +38,9 @@ class Snake {
     this.head.copy(p); const T = this.trail; if (!T.length || T[0].p.distanceTo(p) > GAP) { T.unshift({ p: p.clone(), up: up.clone() }); if (T.length > L / GAP + 30) T.length = Math.ceil(L / GAP + 30); }
   }
   walk(dt) { // true at the end of the route
-    const to = this.route[this.leg]; if (!to) return true; const seg = V().subVectors(to.p, this.from), len = seg.length() || 1e-3; this.d += this.speed * dt * (0.75 + 0.25 * Math.sin(this.t * 1.7)); this.dist = (this.dist || 0) + this.speed * dt;
+    const to = this.route[this.leg]; if (!to) return true; const seg = V().subVectors(to.p, this.from), len = seg.length() || 1e-3; const v = this.speed * (to.v || 1); this.d += v * dt * (0.75 + 0.25 * Math.sin(this.t * 1.7)); this.dist = (this.dist || 0) + v * dt;
     const u = Math.min(this.d / len, 1), b = this.base = V().lerpVectors(this.from, to.p, u); seg.normalize(); const up = to.on === 'wall' ? V(1, 0, 0) : V(0, 1, 0), side = V().crossVectors(up, seg).normalize(), calm = to.calm ? 1 - u : 1; this.sway = approach(this.sway || 0, calm, 4, dt);
-    const p = b.clone().addScaledVector(side, Math.sin(this.dist * 7.5) * 0.115 * this.sway); if (to.on === 'wall') p.x = bankX(p.y, p.z) + FAT; else if (to.on === 'top') p.y = Math.max(p.y, terrainH(p.x, p.z) + FAT); this.put(p, up);
+    const p = b.clone().addScaledVector(side, Math.sin(this.dist * 7.5) * 0.115 * this.sway); if (to.on === 'wall') p.x = bankX(p.y, p.z) + FAT; else if (to.on === 'top') { const g = terrainH(p.x, p.z) + FAT; p.y = lerp(Math.max(p.y, g), g, smoothstep(0.4, 1.4, W.wallX - p.x)); } this.put(p, up);
     if (u >= 1) { this.leg++; this.d = 0; this.from = to.p.clone(); } return this.leg >= this.route.length;
   }
   shape(dt) {
@@ -60,23 +61,33 @@ export class Snakes {
   constructor(scene, world) { this.world = world; const m = surface({ map: skin(), roughness: 0.34, detail: 0.06, scale: 30, bump: 0.0004, envMapIntensity: 0.9 }); this.list = [0, 1].map((i) => new Snake(scene, m, i)); }
   get climbers() { return this.list.filter((s) => s.busy); }
   down(s) { const n = this.world.nest; return [{ p: V(W.wallX + 0.2, n.y + 0.55, n.z), on: 'wall' }, { p: V(W.wallX + 0.12, n.y, n.z), on: 'wall', calm: true }]; }
+  open(p) { return p.x < W.wallX - CONFIG.fight.near; } // still out in the grass
+  path(s) { // from wherever it is to the nest
+    const b = s.base; if (b.x > W.wallX - 0.3) return this.down(s); const z = clamp(b.z * 0.7, -6, 6);
+    return [{ p: V(W.wallX + 0.02, terrainH(W.wallX - 0.5, z) + 0.12, z), on: 'top', v: s.dart ? 1 : 2.4 }, { p: V(W.wallX + 0.3, 5.7, z * 0.95), on: 'wall' }, ...this.down(s)];
+  }
   raid() {
-    const s = this.list.find((q) => q.state === 'gone'); if (!s) return 0; const z0 = (Math.random() < 0.5 ? -1 : 1) * rand(3, 8), x0 = W.wallX - 2.6, z1 = z0 * 0.7; s.hp = 2; s.bulge = 0; s.dist = 0; s.sway = 1; s.cool = 0; s.base = V(x0, terrainH(x0, z0) + FAT, z0); s.head.copy(s.base); s.lay(s.base, V(-0.8, -0.35, 0.2)); // out of the grass
-    s.go('come', [{ p: V(W.wallX + 0.02, terrainH(W.wallX - 0.5, z1) + 0.12, z1), on: 'top' }, { p: V(W.wallX + 0.3, 5.7, z1 * 0.95), on: 'wall' }, ...this.down(s)], 0.30); return 1;
+    const s = this.list.find((q) => q.state === 'gone'); if (!s) return 0; const z0 = (Math.random() < 0.5 ? -1 : 1) * rand(4, 11), x0 = W.wallX - rand(14, 17); s.hp = 2; s.dart = false; s.bulge = 0; s.dist = 0; s.sway = 1; s.cool = 0; s.base = V(x0, terrainH(x0, z0) + FAT, z0); s.head.copy(s.base); s.lay(s.base, V(-0.8, -0.35, 0.2)); // out of the grass
+    s.go('come', this.path(s), 0.30); return 1;
   }
-  leave(s) { const b = s.base || s.head, z = b.z + (b.z >= 0 ? 1 : -1) * 2.2; s.go('leave', [{ p: V(W.wallX + 0.25, Math.min(b.y + 0.5, 5.6), b.z + (z - b.z) * 0.35), on: 'wall' }, { p: V(W.wallX + 0.3, 5.75, z), on: 'wall' }, { p: V(W.wallX - 0.2, 6.55, z), on: 'top' }, { p: V(W.wallX - 2.4, 6.5, z * 1.15), on: 'top' }, { p: V(W.wallX - 5.4, 3.4, z * 1.2), on: 'under' }], 0.75); }
-  // a peck: the first makes it draw back, the second sends it into the river
+  leave(s, speed = 0.75) {
+    const b = s.base || s.head; if (b.x < W.wallX - 0.3) { const z = b.z * 1.2; return s.go('leave', [{ p: V(b.x - 7, terrainH(b.x - 7, z), z), on: 'top' }, { p: V(b.x - 10, 3.2, z), on: 'under' }], speed * 1.6); } const z = b.z + (b.z >= 0 ? 1 : -1) * 2.2; s.go('leave', [{ p: V(W.wallX + 0.25, Math.min(b.y + 0.5, 5.6), b.z + (z - b.z) * 0.35), on: 'wall' }, { p: V(W.wallX + 0.3, 5.75, z), on: 'wall' }, { p: V(W.wallX - 0.2, 6.55, z), on: 'top' }, { p: V(W.wallX - 2.4, 6.5, z * 1.15), on: 'top' }, { p: V(W.wallX - 5.4, 3.4, z * 1.2), on: 'under' }], 0.75); }
+  // A peck: the first makes it draw back, or, close to the nest, sometimes dart for the eggs. The second is enough.
   hit(s, game) {
-    if (!s.busy) return; s.hp--; game.fx.hiss(); if (s.hp > 0) { const b = s.base; s.rest = 2.4; s.go('shy', [{ p: V(b.x, Math.min(b.y + 1.0, 5.6), b.z + (b.z >= 0 ? 0.5 : -0.5)), on: 'wall' }], 1.3); return; }
-    s.state = 'fall'; s.v = V(rand(1.8, 2.6), 1.6, rand(-0.8, 0.8)); game.particles.mud(s.head.x, s.head.y, s.head.z, 4);
+    if (!s.busy) return ''; s.hp--; game.fx.hiss(); const b = s.base, out = this.open(b);
+    if (s.hp > 0 && out) { s.rest = 2.4; const x = b.x - 1.5, z = b.z + (b.z >= 0 ? 0.6 : -0.6); s.go('shy', [{ p: V(x, terrainH(x, z), z), on: 'top' }], 1.3); return 'back'; }
+    if (s.hp > 0 && Math.random() < CONFIG.fight.dart) { s.dart = true; if (s.state === 'steal') s.timer = Math.min(s.timer, 2.2); else s.go('come', this.path(s), 0.85); game.darted('snake'); return 'dart'; }
+    if (s.hp <= 0 && b.x < W.wallX - 0.1) { this.leave(s, 1); return 'off'; } // on top of the bank it turns and runs
+    if (s.hp > 0) { s.rest = 2.4; s.go('shy', [{ p: V(b.x, Math.min(b.y + 1.0, 5.6), b.z + (b.z >= 0 ? 0.5 : -0.5)), on: 'wall' }], 1.3); return 'back'; }
+    s.state = 'fall'; s.v = V(rand(1.8, 2.6), 1.6, rand(-0.8, 0.8)); game.particles.mud(s.head.x, s.head.y, s.head.z, 4); return 'off';
   }
-  // friends' screens: the host tells where the head is, the body follows by itself. 0 coming, 1 at the eggs, 2 falling, 3 going, 4 swimming
-  tell(r) { return this.list.filter((s) => s.state !== 'gone').map((s) => [100 + s.i, r(s.head.x), r(s.head.y), r(s.head.z), { steal: 1, fall: 2, leave: 3, swim: 4 }[s.state] || 0, s.bulge > 0.5 ? 1 : 0]); }
+  // friends' screens: the host tells where the head is, the body follows by itself. 0 coming, 1 at the eggs, 2 falling, 3 going, 4 swimming, 5 darting for the nest
+  tell(r) { return this.list.filter((s) => s.state !== 'gone').map((s) => [100 + s.i, r(s.head.x), r(s.head.y), r(s.head.z), { steal: 1, fall: 2, leave: 3, swim: 4 }[s.state] || (s.dart ? 5 : 0), s.bulge > 0.5 ? 1 : 0]); }
   hear(list, game) {
-    const on = new Set(); for (const [k, x, y, z, st, full] of list) { const s = this.list[k - 100]; if (!s) continue; on.add(s.i); const p = V(x, y, z), was = s.state; s.told = p; s.bulge = full ? 1 : 0; s.state = ['come', 'steal', 'fall', 'leave', 'swim'][st] || 'come'; if (was === 'gone') { s.cool = 0; s.head.copy(p); s.lay(p, st === 4 ? V(0, -1, 0) : y > 5.8 ? V(-0.8, -0.35, 0.2) : V(0, 1, 0)); if (st === 0) game.raidNews('snake'); } if (st === 2 && was !== 'fall') game.fx.hiss(); }
+    const on = new Set(); for (const [k, x, y, z, st, full] of list) { const s = this.list[k - 100]; if (!s) continue; on.add(s.i); const p = V(x, y, z), was = s.state; s.told = p; s.bulge = full ? 1 : 0; if (st === 5 && !s.dart) game.darted('snake'); s.dart = st === 5 || (s.dart && st === 1); s.state = ['come', 'steal', 'fall', 'leave', 'swim'][st] || 'come'; if (was === 'gone') { s.cool = 0; s.head.copy(p); s.lay(p, st === 4 ? V(0, -1, 0) : y > 5.8 ? V(-0.8, -0.35, 0.2) : V(0, 1, 0)); if (st === 0) game.raidNews('snake'); } if (st === 2 && was !== 'fall') game.fx.hiss(); }
     for (const s of this.list) if (!on.has(s.i)) { s.state = 'gone'; s.told = null; }
   }
-  alone() { for (const s of this.list) { s.told = null; if (s.state === 'gone') continue; s.base = s.head.clone(); s.hp = 2; s.dist = s.dist || 0; if (s.busy) s.go('come', this.down(s), 0.3); else s.state = 'gone'; } } // this browser became the host
+  alone() { for (const s of this.list) { s.told = null; if (s.state === 'gone') continue; s.base = s.head.clone(); s.hp = 2; s.dist = s.dist || 0; if (s.busy) s.go('come', this.path(s), 0.3); else s.state = 'gone'; } } // this browser became the host
   clear() { for (const s of this.list) s.state = 'gone'; }
 
   update(dt, birds, game) {
@@ -84,8 +95,8 @@ export class Snakes {
     for (const s of this.list) {
       if (s.state === 'gone') { s.mesh.visible = false; continue; } s.t += dt; s.cool -= dt;
       if (guest) { if (s.told) { const p = s.head.clone(); p.lerp(s.told, 1 - Math.exp(-5 * dt)); s.put(p, s.state === 'swim' || p.y > 5.9 ? V(0, 1, 0) : V(1, 0, 0)); } }
-      else if (s.state === 'come') { if (!eggs) this.leave(s); else if (s.walk(dt)) { s.state = 'steal'; s.timer = 4; } }
-      else if (s.state === 'shy') { if (s.walk(dt) && (s.rest -= dt) <= 0) s.go('come', this.down(s), 0.34); }
+      else if (s.state === 'come') { if (!eggs) this.leave(s); else if (s.walk(dt)) { s.state = 'steal'; s.timer = s.dart ? 2 : 4; } }
+      else if (s.state === 'shy') { if (s.walk(dt) && (s.rest -= dt) <= 0) s.go('come', this.path(s), 0.34); }
       else if (s.state === 'steal') { s.timer -= dt; const k = clamp(1 - s.timer / 4, 0, 1); s.put(V(n.x + 0.10 - k * 0.95, n.y - 0.16 * k + Math.sin(s.t * 2) * 0.02, n.z + Math.sin(s.t * 1.6) * 0.05), V(0, 1, 0)); if (s.timer <= 0) { s.bulge = 1; s.base = V(W.wallX + 0.1, n.y, n.z); s.put(s.base, V(1, 0, 0)); this.leave(s); game.story.loseEgg(s); } }
       else if (s.state === 'leave') { if (s.walk(dt)) s.state = 'gone'; }
       else if (s.state === 'swim') { if (s.base) s.base.y = U.uLevel.value + 0.005; if (s.walk(dt)) s.state = 'gone'; }
@@ -95,7 +106,7 @@ export class Snakes {
       } else s.v = guest ? null : s.v;
       if (s.busy && s.cool <= 0) { // peck it in passing, or from the doorway
         const home = me.perched && me.perched.kind === 'nest'; let d = me.pos.distanceTo(s.head); for (let i = 0; i < s.trail.length * 0.7; i += 5) d = Math.min(d, me.pos.distanceTo(s.trail[i].p));
-        if ((d < 0.6 && me.speed > 1.5) || (home && s.head.distanceTo(V(n.x, n.y, n.z)) < 0.75)) { s.cool = 1.3; game.snakeHit(s, guest); if (!guest) this.hit(s, game); if (!home) { me.vel.multiplyScalar(0.5); me.vel.x = Math.abs(me.vel.x) * 0.4 + 1.5; } }
+        if ((d < 0.6 && me.speed > 1.5) || (home && s.head.distanceTo(V(n.x, n.y, n.z)) < 0.75)) { const out = this.open(s.head); s.cool = 1.3; if (out && me.wound >= CONFIG.fight.weak) { game.tooWeak('snake'); s.shape(dt); continue; } game.fought('snake', out, guest ? '' : this.hit(s, game), s.i); if (!home) { me.vel.multiplyScalar(0.5); if (out) me.vel.y = Math.abs(me.vel.y) + 1.5; else me.vel.x = Math.abs(me.vel.x) * 0.4 + 1.5; } }
       }
       s.shape(dt);
     }

@@ -249,7 +249,7 @@ export class Bird {
     if (this.pos.y < h && !inTunnel) {
       this.pos.y = h;
       if (this.inWater) {
-        const hit = -this.vel.y; if (hit > 4) particles.mud(this.pos.x, this.pos.y - 0.1, this.pos.z, hit > 9 ? 30 : 12); if (hit > CONFIG.deep.mudFrom) game.struck('mud', clamp(0.05 + (hit - CONFIG.deep.mudFrom) * 0.015, 0, 0.16));
+        const hit = -this.vel.y; if (hit > 4) particles.mud(this.pos.x, this.pos.y - 0.1, this.pos.z, hit > 9 ? 30 : 12); if (hit > CONFIG.deep.mudFrom && !game.farm.soft(this.pos)) game.struck('mud', clamp(0.05 + (hit - CONFIG.deep.mudFrom) * 0.015, 0, 0.16));
         this.vel.y = -this.vel.y * 0.2; this.vel.x *= 0.9; this.vel.z *= 0.9;
       } else {
         const sp = this.speed;

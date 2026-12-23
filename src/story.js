@@ -3,13 +3,13 @@
 // are told. Losing is never the end: kingfishers simply lay again.
 import { clamp, approach, lerp, rand } from './util.js';
 import { U } from './materials.js';
-import { VALUE } from './rules.js';
+import { VALUE, RUN_POINTS } from './rules.js';
 
 const SAFE = 16; // metres from the nest
 export const STAGES = [
   { id: 'gift', name: 'Win a mate', need: 3, unit: 'gifts', tell: 'Bring three fish to your mate. She waits on the stick below the nest hole.' },
-  { id: 'eggs', name: 'Guard the eggs', need: 4, unit: 'meals', tell: 'Three eggs! Rat snakes come down the bank for them. Peck a snake twice. One guards, the others fish.' },
-  { id: 'chicks', name: 'Feed the young', need: 24, unit: 'points', tell: 'They have hatched, and they are hungry. Big fish fill them faster. Watch for crabs climbing up!' },
+  { id: 'eggs', name: 'Guard the eggs', need: 4, unit: 'meals', tell: 'Three eggs! Rat snakes cross the grass for them. Peck a snake twice: far out it bites back, at the wall it may dart for the eggs.' },
+  { id: 'chicks', name: 'Feed the young', need: 24, unit: 'points', tell: 'They have hatched, and they are hungry. Big fish fill them faster. Crabs swim over and climb up: meet them on the water, or at the wall.' },
   { id: 'flood', name: 'The river is rising', need: 3, unit: 'led out', tell: 'Go into the nest, then fly out slowly. A young one will follow you to a safe perch.' },
 ];
 const FLOOD = { time: 260, high: 2.25 };
@@ -34,7 +34,7 @@ export class Story {
     else if (what === 'out') { this.lead = { who, t: 0 }; g.young.begin(g.world.nest); g.toast(mine ? 'A young one is following. Fly gently!' : `${name} is leading a young one out`, '#ffe08a'); g.fx.chirps(); }
     else if (what === 'back') { this.lead = null; g.young.end(); g.toast(mine ? 'Too fast! It turned back to the nest' : 'The young one turned back', '#ffd27a'); }
     else if (what === 'safe') { this.lead = null; g.young.end(); g.toast(mine ? 'First flight! It is safe with you  +15' : `${name} brought a young one to safety  +15`, '#9be7ff'); g.fx.win(); g.cheer(); }
-    else if (what === 'crab' && !mine) g.toast(`${name} knocked a crab off the bank`, '#ffe08a');
+    else if (what === 'crab' && !mine) g.toast(`${name} struck a crab!`, '#ffe08a');
     else if (what === 'snake' && !mine) g.toast(`${name} pecked the snake!`, '#ffe08a');
     else if (what === 'mark') g.toast(mine ? 'Chemmeen! The place is marked for your team' : `${name} found chemmeen, and marked the place`, '#9be7ff');
     else if (what === 'prawn') { g.deep.take(d.b, d.i); if (!mine) g.toast(`${name} brought up a chemmeen!`, '#ffe08a'); }
@@ -44,8 +44,11 @@ export class Story {
     else if (what === 'steal') { g.fishers.taken(d.m); if (!mine) g.toast(`${name} stole from the fisherman!`, '#ffe08a'); }
     else if (what === 'trap' && !mine) { g.fx.alarm(); g.toast(`${name} is caught in a net! Sit on the pole beside them and bite`, '#ff9a8a'); }
     else if (what === 'cut') { if (d.who === g.net.me) g.freed(name); else g.toast(mine ? `You bit ${g.nameOf(d.who)} free!` : `${name} bit ${g.nameOf(d.who)} free`, '#9be7ff'); if (mine) g.fx.win(); }
+    else if (what === 'gnaw') g.farm.gnawed(d, mine);
+    else if (what === 'open') { if (s.ran === s.n || g.farm.free === s.n) return; g.farm.opened(); if (mine) g.fx.win(); if (!(mine && g.lesson('spawn'))) g.toast(`${mine ? 'You' : name} opened the trap. They are through! +${RUN_POINTS}`, '#9be7ff'); }
     else if (what === 'lost' && !mine) g.toast(`Nobody reached ${name} in time`, '#ff9a8a');
     if (g.net.guest) return; // the host does the sums
+    if (what === 'open') { s.ran = s.n; return this.share(true); }
     if (what === 'mark') { s.beds = { ...(s.beds || {}), [d.b]: who }; return this.share(true); }
     if (what === 'shelve') { s.shelf = [...(s.shelf || []), [d.k, d.w ? 1 : 0]].slice(0, 5); return this.share(true); }
     if (what === 'unshelve') { const L = [...(s.shelf || [])], i = L.findIndex((q) => q[0] === d.k); if (i >= 0) L.splice(i, 1); s.shelf = L; return this.share(true); }
@@ -53,7 +56,7 @@ export class Story {
     if (what === 'feed') { s.by[who] = (s.by[who] || 0) + 1; const st = this.stage; if (st.id === 'flood') return; s.got += st.id === 'chicks' ? VALUE[d.k] || 1 : 1; if (s.got >= st.need) this.next(); this.share(true); }
     if (what === 'safe') { s.out++; if (s.out >= s.eggs) this.finish(); this.share(true); }
     if (what === 'snake' && !mine) { const q = g.creatures.snakes.list[d.i]; if (q) g.creatures.snakes.hit(q, g); }
-    if (what === 'crab' || what === 'peck') { const c = g.creatures.crabs.list[d.i]; if (c && (c.state === 'climb' || c.state === 'steal') && who !== g.net.me) g.creatures.crabs.knock(c, null, g); }
+    if (what === 'crab' || what === 'peck') { const c = g.creatures.crabs.list[d.i]; if (c && c.raider && who !== g.net.me) g.creatures.crabs.hit(c, g); }
   }
   next() { const s = this.s; s.stage++; s.got = 0; s.t = 0; this.crabT = 14; }
   loseEgg() {

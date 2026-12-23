@@ -1,5 +1,6 @@
 // Mud crabs: carapace with a saw-tooth rim, two claws and eight jointed legs. They pick over the
-// banks all day; once the eggs have hatched, a few climb the bank for the young.
+// banks all day; once the eggs have hatched, a few swim across for the young and climb the bank.
+// On the water they pinch hard but one blow turns them away; on the wall they may cling on and hurry.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, approach, rand, sign } from './util.js';
 import { surface, U } from './materials.js';
@@ -39,13 +40,18 @@ export class Crabs {
   }
   // a crab somewhere on the bank near this place along the river
   seat(c, z) { const side = Math.random() < 0.5 ? -1 : 1; if (side < 0 && Math.abs(z) < W.wallZ + 2) z += sign(z) * 34; const d = rand(-0.5, 2.2); c.p.set(channelCenter(z) + side * (channelHalf(z) + d), 0, z); c.p.y = terrainH(c.p.x, c.p.z); if (c.p.y < U.uLevel.value - 0.6) c.p.y = U.uLevel.value; c.state = 'roam'; c.raider = false; c.up.set(0, 1, 0); c.timer = rand(1, 4); c.v.set(0, 0, 0); }
-  raid(count = 1) { let n = 0; for (const c of this.list) { if (n >= count) break; if (c.raider || c.state === 'fall') continue; c.raider = true; c.hp = 1; c.state = 'climb'; c.p.set(W.wallX + 0.20, U.uLevel.value - 0.25, clamp(rand(-1, 1) * 9 + this.world.nest.z, -20, 20)); c.up.set(1, 0, 0); c.dir = 1; c.grip = rand(0.34, 0.5); n++; } return n; }
+  raid(count = 1) { let n = 0; for (const c of this.list) { if (n >= count) break; if (c.raider || c.state === 'fall') continue; c.raider = true; c.cling = false; c.cool = 0; c.state = 'swim'; c.p.set(W.wallX + rand(14, 18), U.uLevel.value - 0.02, clamp(rand(-1, 1) * 11 + this.world.nest.z, -20, 20)); c.up.set(0, 1, 0); c.dir = 1; c.grip = rand(0.34, 0.5); n++; } return n; }
   get climbers() { return this.list.filter((c) => c.raider && c.state !== 'gone'); }
   knock(c, from, game) { c.state = 'fall'; c.v.set(rand(1.6, 3), rand(1.5, 2.6), rand(-1.4, 1.4)); c.spin = rand(-9, 9); game.fx.clack(); game.particles.mud(c.p.x, c.p.y, c.p.z, 3); }
+  open(p) { return p.x > W.wallX + CONFIG.fight.near; } // still out on the water
+  hit(c, game) { // the host decides: off it goes, or, on the wall, it may cling on once and hurry
+    if (c.state !== 'swim' && c.state !== 'climb' && c.state !== 'steal') return ''; if (!this.open(c.p) && !c.cling && Math.random() < CONFIG.fight.dart) { c.cling = true; c.grip *= 2.1; if (c.state === 'steal') c.timer = Math.min(c.timer, 2.2); game.fx.clack(); game.darted('crab'); return 'dart'; }
+    this.knock(c, null, game); return 'off';
+  }
   steal(c) { // off it goes with the egg
     c.state = 'fall'; c.v.set(1.5, 1, 0); c.spin = 3; c.egg = true; }
   hear(list, game) { // a friend's screen: raiders come from the host
-    const on = new Set(list.map((c) => c[0])); for (const [i, x, y, z, st, yaw] of list) { const c = this.list[i]; if (!c) continue; if (!c.raider) { c.raider = true; c.hp = 1; c.p.set(x, y, z); c.up.set(1, 0, 0); c.state = 'climb'; game.raidNews('crab'); } c.to = [x, y, z]; c.yaw = yaw; if (st === 2 && c.state !== 'fall') this.knock(c, null, game); else if (c.state !== 'fall') c.state = st ? 'steal' : 'climb'; }
+    const on = new Set(list.map((c) => c[0])); for (const [i, x, y, z, st, yaw] of list) { const c = this.list[i]; if (!c) continue; if (!c.raider) { c.raider = true; c.hp = 1; c.cling = false; c.p.set(x, y, z); c.state = 'climb'; game.raidNews('crab'); } if (st === 4 && !c.cling) { c.cling = true; game.darted('crab'); } c.to = [x, y, z]; c.yaw = yaw; if (st === 2 && c.state !== 'fall') this.knock(c, null, game); else if (c.state !== 'fall') { c.state = ['climb', 'steal', 'climb', 'swim', 'climb'][st] || 'climb'; c.up.set(st === 3 ? 0 : 1, st === 3 ? 1 : 0, 0); } }
     for (const c of this.list) if (c.raider && !on.has(c.i) && c.state !== 'fall') { c.raider = false; c.state = 'gone'; }
   }
   update(dt, birds, game) {
@@ -59,15 +65,18 @@ export class Crabs {
         if (d < 1.6) game.seen('crab'); // crabs walk sideways
         const x = c.p.x + Math.cos(c.yaw) * c.dir * c.walk * dt, z = c.p.z - Math.sin(c.yaw) * c.dir * c.walk * dt, y = terrainH(x, z), off = Math.abs(x - channelCenter(z)) - channelHalf(z); if (off > -0.9 && off < 4.5) { c.p.set(x, y, z); } else { c.dir *= -1; c.yaw += 0.6; }
         c.up.set(terrainH(x - 0.12, z) - terrainH(x + 0.12, z), 0.24, terrainH(x, z - 0.12) - terrainH(x, z + 0.12)).normalize();
+      } else if (c.state === 'swim') { // mud crabs row with their flat hind legs, sideways like everything they do
+        const to = W.wallX + 0.45, dz = n.z - c.p.z; c.walk = 0.55 + 0.2 * Math.sin(c.t * 2.2); c.p.x -= c.walk * dt; c.p.z += clamp(dz, -1, 1) * 0.06 * dt; c.p.y = game.water.heightAt(c.p.x, c.p.z) - 0.02; c.up.set(Math.sin(c.t * 5) * 0.12, 1, Math.cos(c.t * 4) * 0.10).normalize(); c.yaw = Math.sin(c.t * 0.7) * 0.4;
+        if ((c.wake = (c.wake || 0) - dt) <= 0) { c.wake = 0.7; game.water.splash(c.p.x, c.p.z, 0.12); } if (c.p.x <= to) { c.state = 'climb'; c.up.set(1, 0, 0); }
       } else if (c.state === 'climb') { // sideways up the bank, resting often
         const dy = n.y - 0.1 - c.p.y, dz = n.z - c.p.z, l = Math.hypot(dy, dz), go = Math.sin(c.t * 1.3 + c.i) > -0.45; c.walk = go ? c.grip : 0; c.up.set(1, 0, 0); c.p.x = W.wallX + 0.17 + 0.42 * clamp((1.3 - c.p.y) / 1.9, 0, 1);
         if (c.p.y < n.y - 1.1) { c.p.y += c.walk * dt * 0.9; c.p.z += clamp(dz, -1, 1) * c.walk * dt * 0.45; } else if (l > 0.32) { c.p.y += dy / l * c.walk * dt; c.p.z += dz / l * c.walk * dt; } else { c.state = 'steal'; c.timer = 4; }
         c.yaw = Math.atan2(dz, dy) * 0.5;
       } else if (c.state === 'steal') { c.walk = 0.05; c.p.x = W.wallX + 0.05 - clamp(1 - c.timer / 4, 0, 1) * 0.25; if (c.timer <= 0) { this.steal(c); game.story.loseEgg(c); } }
       else if (c.state === 'fall') { c.v.y -= 11 * dt; c.p.addScaledVector(c.v, dt); c.up.applyAxisAngle(V(0, 0, 1), (c.spin || 0) * dt).normalize(); if (c.p.y < U.uLevel.value - 0.1) { game.water.splash(c.p.x, c.p.z, 0.4); game.particles.spray(c.p.x, U.uLevel.value, c.p.z, 2, 8); game.fx.plop(); c.state = 'gone'; c.raider = false; c.egg = false; c.p.y = -99; } }
-      if (c.raider && (c.state === 'climb' || c.state === 'steal') && c.cool <= 0) { // peck it off in passing, or jab from the doorway
+      if (c.raider && (c.state === 'swim' || c.state === 'climb' || c.state === 'steal') && c.cool <= 0) { // peck it off in passing, or jab from the doorway
         const home = me.perched && me.perched.kind === 'nest', d = me.pos.distanceTo(c.p);
-        if ((d < 0.75 && me.speed > 1.5) || (home && c.p.y > n.y - 0.55 && Math.abs(c.p.z - n.z) < 0.6)) { c.cool = 1; this.knock(c, me, game); game.crabOff(c); if (!home) { me.vel.multiplyScalar(0.5); me.vel.x = Math.abs(me.vel.x) * 0.4 + 1.5; } }
+        if ((d < 0.75 && me.speed > 1.5) || (home && c.p.y > n.y - 0.55 && Math.abs(c.p.z - n.z) < 0.6)) { const out = this.open(c.p); c.cool = 1; if (out && me.wound >= CONFIG.fight.weak) { game.tooWeak('crab'); continue; } game.fought('crab', out, guest ? '' : this.hit(c, game), c.i); if (!home) { me.vel.multiplyScalar(0.5); if (out) me.vel.y = Math.abs(me.vel.y) + 1.5; else me.vel.x = Math.abs(me.vel.x) * 0.4 + 1.5; } }
       }
     }
     this.draw();

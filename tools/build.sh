@@ -6,5 +6,20 @@ rm -rf dist && mkdir dist
 cp index.html style.css manifest.webmanifest dist/
 cp -R src assets dist/
 for f in dist/src/*.js; do node --check "$f"; done
-printf '/assets/*\n  Cache-Control: public, max-age=86400\n/src/*\n  Cache-Control: no-cache\n' > dist/_headers
+# The browser may load only what the game needs. The import map in index.html is allowed by its fingerprint.
+MAP=$(python3 -c "import re,hashlib,base64;s=open('index.html',encoding='utf-8').read();print(base64.b64encode(hashlib.sha256(re.search(r'<script type=\"importmap\">(.*?)</script>',s,re.S).group(1).encode()).digest()).decode())")
+cat > dist/_headers <<EOF
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/ 'sha256-$MAP'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: same-origin
+  Permissions-Policy: microphone=(self), fullscreen=(self), camera=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+/assets/*
+  Cache-Control: public, max-age=86400
+/src/*
+  Cache-Control: no-cache
+EOF
 du -sh dist

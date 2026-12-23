@@ -129,7 +129,7 @@ src/bird.js  src/plumage.js                     flying and feathers
 src/creatures.js  src/waders.js  src/crabs.js  src/snakes.js   other animals
 src/perches.js    every place to sit, and walking along it
 src/water.js  src/materials.js  src/render.js   how it is drawn
-src/audio.js  src/airsound.js  src/watersound.js   every sound, worked out in code: dives, birds and night animals, the river
+src/audio.js  src/airsound.js  src/watersound.js  src/rainsound.js   every sound, worked out in code: dives, birds and night animals, the river, rain and thunder
 src/hud.js  src/journal.js  src/input.js  src/particles.js
 server/worker.js  the team server and leaderboard
 classic/          the first, 2-D version

@@ -104,6 +104,12 @@ no message is needed and all friends agree; `cast(P, i)` does the same for the t
 landed), the eagle can be dodged with a hard turn, and the crows punish staying. A net costs 20% strength and the fish,
 the eagle 32%, a crow 7%. While it lasts, height gives no safety from the eagle, only water and a perch do.
 
+**Rain.** `src/rainsound.js` makes rain one drop at a time: dull taps on leaves, small round plops on the river, and a
+hush from the forest far away. Among the trees you hear leaves, over the river you hear water. In light rain single drops
+stand out; in heavy rain they melt together; afterwards the trees drip for about a minute. Quiet light rain comes and goes
+in the calm stages and never starts the fish run (that follows `story.shower`). Lightning is rare and far: two soft glows,
+one thin fork, and thunder that rolls in seconds later. It follows the season's clock, so a Realm sees the same one.
+
 **What you hear.** `src/airsound.js` follows the hour: small birds sing most from dawn to mid-morning, jackals and a dog
 answer each other far off at dusk, and crickets and cicadas (*cheeveedu*) carry the night. All stay well below the river.
 Within about 165 m of a factory they fade out, and a low hum takes their place: silence is the warning.

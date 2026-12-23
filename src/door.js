@@ -4,6 +4,8 @@
 import { TEAM_MAX } from './rules.js';
 import { keep, asked, teams, about } from './net.js';
 
+// Always the locked line: without it there is no microphone, and others could read along.
+if (location.protocol === 'http:' && !/^(localhost|127\.|10\.|192\.168\.|\[::1\])/.test(location.hostname)) location.replace(`https:${location.href.slice(5)}`);
 const $ = (id) => document.getElementById(id), NEW = 'new';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const list = (names) => (names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
@@ -14,7 +16,7 @@ class Door {
     this.teams = [...(asked ? [{ code: asked, name: known?.name || '', me: known?.me, invited: !known }] : []), ...mine.filter((t) => t.code !== asked)].slice(0, 3); this.pick = this.teams[0]?.code || NEW;
     $('myName').value = keep.read('name', ''); $('myName').addEventListener('input', () => $('myName').classList.remove('ask'));
     $('start').addEventListener('submit', (e) => { e.preventDefault(); this.press(); });
-    this.draw(); this.ask(); this.timer = setInterval(() => { if (!document.hidden) this.ask(); }, 6000);
+    this.draw(); this.ask(); this.timer = setInterval(() => { if (!document.hidden) this.ask(); }, 12000);
   }
   get team() { return this.teams.find((t) => t.code === this.pick) || null; }
   async ask() { await Promise.all(this.teams.map(async (t) => { t.now = await about(t.code, t.me); if (t.now?.name) t.name = t.now.name; })); if (this.timer) this.draw(); }

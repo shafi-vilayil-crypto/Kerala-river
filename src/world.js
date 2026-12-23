@@ -321,7 +321,9 @@ export class World {
   // inside: 0 … 1, how far we are into the nest scene
   update(dt, dayT, camera, focus, share = 1, inside = 0) {
     this.time += dt; const P = palette(dayT), a = dayT * TAU, R = U.uRain.value;
-    if (R > 0.01) { this.flash = Math.max(0, (this.flash || 0) - dt * 5); const g = 0.42 * P.day * (1 + this.flash * 3) + 0.03; for (const c of [P.top, P.bot]) c.lerp(grey.setRGB(g * 0.86, g * 0.95, g), R * 0.88); P.sunI *= 1 - 0.86 * R; P.sun.lerp(grey.setRGB(0.8, 0.88, 0.95), R); P.warm *= 1 - R; }
+    // far lightning: the clouds glow twice, softly, never a hard white flash
+    this.boltT = (this.boltT ?? 9) + dt; const bt = this.boltT, glow = (at, up, down) => bt < at ? 0 : Math.min(1, (bt - at) / up) * Math.exp(-(bt - at) / down), bolt = bt < 3 ? (0.55 * glow(0, 0.05, 0.14) + glow(0.42, 0.06, 0.35)) * (this.boltK ?? 0.6) : 0;
+    if (R > 0.01) { const g = 0.42 * P.day + 0.03; for (const c of [P.top, P.bot]) c.lerp(grey.setRGB(g * 0.86, g * 0.95, g), R * 0.88); P.sunI *= 1 - 0.86 * R; P.sun.lerp(grey.setRGB(0.8, 0.88, 0.95), R); P.warm *= 1 - R; if (bolt > 0.002) { const f = bolt * (0.24 + 0.20 * P.day); P.top.r += f * 0.8; P.top.g += f * 0.86; P.top.b += f; P.bot.r += f * 0.9; P.bot.g += f * 0.95; P.bot.b += f; } }
     this.sunDir.set(Math.cos(a) * 0.55, Math.sin(a) * 0.85 + 0.03, 0.72 * Math.cos(a) + 0.12).normalize();
     P.sunI *= smoothstep(0.0, 0.07, Math.abs(this.sunDir.y - 0.02)); // sun and moon change places in the dark between them
     const night = this.sunDir.y < 0.02, L = night ? V(-this.sunDir.x, Math.max(-this.sunDir.y, 0.25), -this.sunDir.z).normalize() : this.sunDir;
@@ -330,7 +332,7 @@ export class World {
     // the shadow picture moves in whole dots, seen from the sun, and the sun itself in tiny steps: edges stay where they are
     if (!this.lit || this.lit.dot(L) < 0.999990) this.lit = L.clone(); const S = this.lit, sx = V(S.z, 0, -S.x).normalize(), sy = V(0, 0, 0).crossVectors(S, sx), dot = 96 / this.sun.shadow.mapSize.x, snap = (a) => { const q = focus.x * a.x + focus.z * a.z; return Math.round(q / dot) * dot - q; }, ax = snap(sx), ay = snap(sy);
     this.sun.target.position.set(focus.x, 0, focus.z).addScaledVector(sx, ax).addScaledVector(sy, ay); this.sun.position.copy(S).multiplyScalar(150).add(this.sun.target.position);
-    this.hemi.color.copy(P.bot); this.hemi.intensity = (P.day < 0.5 ? 0.10 + (0.5 - P.day) * 2.2 : 0.10) * (1 - inside * 0.93); // moonlight you can fly by
+    this.hemi.color.copy(P.bot); this.hemi.intensity = ((P.day < 0.5 ? 0.10 + (0.5 - P.day) * 2.2 : 0.10) + bolt * R * 0.9) * (1 - inside * 0.93); this.bolt.update(this.boltT, R > 0.01 && inside < 0.5 ? bolt : 0, camera); // moonlight you can fly by
     this.shaft.intensity = 8 * inside; this.shaft.castShadow = inside > 0; this.fill.intensity = 0.42 * inside + 0.05; this.glow.intensity = 0.22 * inside;
     this.sky.position.copy(camera.position); this.bakeSky(dayT);
     this.houseLight.intensity = P.day < 0.6 ? 60 : 0;

@@ -1,12 +1,13 @@
 // Every sound is worked out here, with no audio files, so there is nothing to license or load.
 import { murmur, WATER } from './watersound.js';
 import { AirSound } from './airsound.js';
+import { RainSound } from './rainsound.js';
 import { clamp } from './util.js';
 export class AudioFx {
   constructor(levels) { this.ctx = null; this.muted = false; this.levels = levels; }
 
   // the sliders in Settings: 0 is silent, 50 as intended, 100 nearly three times that
-  volume(levels) { this.levels = levels; if (!this.ctx) return; const t = this.ctx.currentTime, k = (v) => (v / 50) ** 1.5; this.stream.gain.setTargetAtTime(k(levels.river), t, 0.05); this.rest.gain.setTargetAtTime(k(levels.rest), t, 0.05); this.wild.gain.setTargetAtTime(k(levels.wild ?? 50), t, 0.05); }
+  volume(levels) { this.levels = levels; if (!this.ctx) return; const t = this.ctx.currentTime, k = (v) => (v / 50) ** 1.5; this.stream.gain.setTargetAtTime(k(levels.river), t, 0.05); this.rest.gain.setTargetAtTime(k(levels.rest), t, 0.05); this.wild.gain.setTargetAtTime(k(levels.wild ?? 50), t, 0.05); this.sky.gain.setTargetAtTime(k(levels.rain ?? 50), t, 0.05); }
 
   init() {
     if (this.ctx) return;
@@ -16,14 +17,14 @@ export class AudioFx {
       this.master.gain.value = 0.45;
       this.muffle = this.ctx.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 18000;
       this.master.connect(this.muffle); this.muffle.connect(this.ctx.destination);
-      this.stream = this.ctx.createGain(); this.rest = this.ctx.createGain(); this.wild = this.ctx.createGain(); this.wild.connect(this.master); this.stream.connect(this.master); this.rest.connect(this.master); this.volume(this.levels); // the river, and everything else
+      this.stream = this.ctx.createGain(); this.rest = this.ctx.createGain(); this.wild = this.ctx.createGain(); this.wild.connect(this.master); this.sky = this.ctx.createGain(); this.sky.connect(this.master); this.stream.connect(this.master); this.rest.connect(this.master); this.volume(this.levels); // the river, and everything else
       const len = this.ctx.sampleRate * 2;
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       // a steady bed: river low down, wind that rises with speed
       const bed = (freq, q) => { const n = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); n.buffer = this.noiseBuf; n.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; n.connect(f); f.connect(g); g.connect(this.rest); n.start(); return { f, g }; };
-      this.air = bed(1100, 0.3); this.air.g.disconnect(); this.air.g.connect(this.stream); this.wind = bed(500, 0.5); this.shower = bed(3400, 0.3); this.water = {}; this.living = new AirSound(this, this.wild); this.fillRiver().then(() => this.living.fill());
+      this.air = bed(1100, 0.3); this.air.g.disconnect(); this.air.g.connect(this.stream); this.wind = bed(500, 0.5); this.water = {}; this.living = new AirSound(this, this.wild); this.showers = new RainSound(this, this.sky); this.fillRiver().then(() => this.showers.fill()).then(() => this.living.fill());
     } catch (e) { this.ctx = null; }
   }
 
@@ -32,7 +33,7 @@ export class AudioFx {
     const c = this.ctx, wait = () => new Promise((r) => setTimeout(r, 0)), play = (buffer, speed, to) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.loop = true; s.playbackRate.value = speed; g.gain.value = 0; s.connect(g); g.connect(to); s.start(0, Math.random() * buffer.duration); return { g, s }; };
     for (const k of ['brook', 'deep', 'drops']) {
       let out, t = performance.now(); for (const v of murmur(WATER[k])) { if (v) out = v; if (performance.now() - t > 4) { await wait(); t = performance.now(); } }
-      const b = c.createBuffer(2, out[0].length, WATER[k].rate); out.forEach((d, i) => b.copyToChannel(d, i)); this.water[k] = play(b, 1, this.stream); if (k === 'drops') this.water.rain = play(b, 1.7, this.rest); // rain on water: the same drops, smaller and faster
+      const b = c.createBuffer(2, out[0].length, WATER[k].rate); out.forEach((d, i) => b.copyToChannel(d, i)); this.water[k] = play(b, 1, this.stream);
     }
   }
   // the river steps back while a friend is talking
@@ -138,8 +139,8 @@ export class AudioFx {
   crack() { this.tone(70, 0.28, 'sine', 0.4, 32); this.noise(0.10, 900, 0.8, 0.22, 200); this.noise(0.3, 160, 1, 0.14); }
   plop() { this.tone(520, 0.12, 'sine', 0.12, 180); this.noise(0.12, 1400, 1, 0.08); }
   alarm() { [0, 180, 360].forEach((t) => setTimeout(() => this.tone(4100, 0.09, 'square', 0.022, 3500), t)); }
-  thunder() { this.noise(2.6, 130, 0.5, 0.55, 48); setTimeout(() => this.noise(2.2, 90, 0.5, 0.4, 40), 350); }
-  rain(k, inside) { if (!this.ctx) return; this.shower.g.gain.setTargetAtTime(this.muted ? 0 : k * (inside ? 0.03 : 0.06), this.ctx.currentTime, 0.4); if (this.water.rain) this.water.rain.g.gain.setTargetAtTime(this.muted ? 0 : k * (inside ? 0.2 : 0.5), this.ctx.currentTime, 0.4); this.shower.f.frequency.setTargetAtTime(inside ? 500 : 3400, this.ctx.currentTime, 0.3); }
+  thunder(far, wait) { if (this.showers && !this.muted) this.showers.thunder(far, wait); }
+  rain(dt, k, where) { if (this.showers) this.showers.update(dt, k, where); }
   thud() { this.tone(90, 0.15, 'sine', 0.3, 40); this.noise(0.08, 200, 1, 0.1); }
   croak() { this.tone(160, 0.12, 'sawtooth', 0.05, 110); }
   eggLost() { this.tone(300, 0.5, 'triangle', 0.15, 90); }

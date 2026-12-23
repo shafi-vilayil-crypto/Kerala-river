@@ -35,8 +35,9 @@ export const points = (kind, planned, now, sick, weak) => (weak ? 0 : sick ? 1 :
 
 // Rude words anywhere, or only as a whole word when they also sit inside ordinary names (Ishita, Kunnathur).
 const BAD = /f+u+c+k|cunt|n[i1]gg[ea]|b[i1]tch/i, BADWORD = /(^|[^a-z])(sh[i1]t|rape|porn|dick|pussy|slut|whore|myr[ei]?|poor[i1]|thend[i1]|kunna)([^a-z]|$)/i;
+// Names also appear on the public board, so links and addresses are taken apart.
 export function clean(text, max, fallback) {
-  const s = String(text ?? '').normalize('NFC').replace(/[\p{C}<>&"'`\\]/gu, '').replace(/\s+/g, ' ').trim(), t = [...s].slice(0, max).join('').trim();
+  const s = String(text ?? '').normalize('NFC').replace(/[\p{C}<>&"'`\\]/gu, '').replace(/https?:|www\.|[/@]|\.(?=[a-z]{2,})/gi, ' ').replace(/\s+/g, ' ').trim(), t = [...s].slice(0, max).join('').trim();
   return !t || BAD.test(t.replace(/[\s._-]/g, '')) || BADWORD.test(t) ? fallback : t;
 }
 export const CODE = /^[A-HJ-NP-Z2-9]{7}$/;

@@ -75,7 +75,7 @@ class Game {
     this.camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 2200);
 
     this.input = new Input();
-    this.levels = { river: 50, wild: 50, rest: 50, voice: 100 }; const kept = keep.read('sound', {}); for (const k in this.levels) if (Number.isFinite(kept[k])) this.levels[k] = clamp(kept[k], 0, 100);
+    this.levels = { river: 50, rain: 50, wild: 50, rest: 50, voice: 100 }; const kept = keep.read('sound', {}); for (const k in this.levels) if (Number.isFinite(kept[k])) this.levels[k] = clamp(kept[k], 0, 100);
     this.fx = new AudioFx(this.levels);
     this.hud = new HUD();
     this.world = new World(this.scene, this.renderer);
@@ -271,7 +271,7 @@ class Game {
   bellyFlop(sp) { const s = Math.min(10, Math.round(sp / 1.7)); this.fx.slap(); this.toast(`Belly flop! ${s}/10. Hold ↓ to go in clean`, '#ffd27a'); if (this.net.together) this.net.act('flop', { s }); }
   cheer() { for (let i = 0; i < 26; i++) this.particles.drop(this.bird.pos.x, this.bird.pos.y + 0.3, this.bird.pos.z, rand(-3, 3), rand(1, 4), rand(-3, 3)); }
   seen(kind) { this.journal.see(kind); }
-  stageBegan(st) { if (this.state !== 'play') return; this.hud.stage(st, this.story.s); if (st.id === 'eggs') this.fx.chirps(); if (st.id === 'chicks') this.fx.chirps(); if (st.id === 'flood') this.fx.thunder(); }
+  stageBegan(st) { if (this.state !== 'play') return; this.hud.stage(st, this.story.s); if (st.id === 'eggs') this.fx.chirps(); if (st.id === 'chicks') this.fx.chirps(); if (st.id === 'flood') this.fx.thunder(0.7); }
   seasonDone(d) { this.fx.win(); const by = Object.entries(d.by || {}).map(([id, n]) => `${this.nameOf(id)} ${n}`).join(' · '); this.hud.season(d, by, this); keep.write('season', this.story.s); }
 
   resize() {
@@ -353,7 +353,7 @@ class Game {
     this.fx.ambient(this.bird.speed, this.bird.pos.y, this.camUnder, this.inside > 0.5, raw, this.riverHere());
     this.updateMarkers();
     this.shake = approach(this.shake, 0, 6, raw); const moving = !this.bird.perched || input.any(); this.quiet = moving ? 0 : this.quiet + raw; this.whereAmI();
-    this.fx.rain(U.uRain.value, this.camUnder || this.inside > 0.5); if (this.story.rain > 0.7 && Math.random() < dt * 0.03) { this.world.flash = 1; setTimeout(() => this.fx.thunder(), rand(400, 2600)); }
+    const at = this.bird.pos; this.fx.rain(raw, this.story.rain, { land: smoothstep(-16, 2, Math.abs(at.x - channelCenter(at.z)) - channelHalf(at.z)), height: at.y - U.uLevel.value, shut: this.camUnder || this.inside > 0.5 }); const bolt = this.story.bolt(); if (bolt) { this.world.boltT = 0; this.world.boltK = 1 - bolt.far * 0.6; this.fx.thunder(bolt.far, 1.5 + bolt.far * 6); }
     this.hud.update(this, dayLabel(this.dayT)); this.phone.update(this);
   }
 

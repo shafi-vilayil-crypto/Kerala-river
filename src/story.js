@@ -1,7 +1,7 @@
 // One monsoon season, over and over, for one Realm: win a mate, build, warm the eggs, feed the brood, and
 // lead the young out before the river takes the nest. One browser (the host) keeps it; the others
 // are told. Losing is never the end: kingfishers simply lay again.
-import { clamp, approach, lerp, rand } from './util.js';
+import { clamp, approach, lerp, rand, smoothstep } from './util.js';
 import { U } from './materials.js';
 import { VALUE, RUN_POINTS, BUILD_POINTS, WARM_POINTS, KEEPER_POINTS, grand } from './rules.js';
 
@@ -15,10 +15,12 @@ export const STAGES = [
 ];
 const HEAT = { full: 7, cool: 95, live: 0.4, cold: 25, fish: 0.2 }; // seconds to warm them through, seconds to lose it all, how warm they must be to grow, seconds stone cold before one is lost
 const HUNGER = { lasts: 80, angry: 0.35, shrink: 8 }; // seconds a full meal lasts
+// the same number for everybody, from the season, the stage and a count
+const dice = (n, stage, i) => { let t = Math.imul((n + 1) * 7919 + stage * 104729 + i * 1299709, 0x6d2b79f5); t = Math.imul(t ^ (t >>> 15), 1 | t); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const FLOOD = { time: 260, high: 2.25 };
 
 export class Story {
-  constructor(game) { this.game = game; this.s = this.begin(); this.rain = 0; this.keepT = 0; this.shown = -1; this.lead = null; }
+  constructor(game) { this.game = game; this.s = this.begin(); this.rain = this.shower = 0; this.keepT = 0; this.shown = -1; this.lead = null; }
   begin(season = 1) { return { v: 2, seed: Math.floor(Math.random() * 1e6), n: season, stage: 0, got: 0, gifts: {}, keeper: null, heat: 0, cold: 0, food: 0, eggs: 3, out: 0, t: 0, by: {}, rest: 0 }; }
   get stage() { return STAGES[this.s.stage]; }
   marked(bed) { return !!(this.s.beds && this.s.beds[bed]); }
@@ -98,10 +100,17 @@ export class Story {
   }
   finish() { const s = this.s, g = this.game; g.net.act('season', { young: s.out }); g.seasonDone({ n: s.n, young: s.out, by: { ...s.by } }); g.net.send({ t: 'a', a: 'done', d: { n: s.n, young: s.out, by: s.by } }); const n = s.n + 1, shelf = s.shelf || []; Object.keys(s).forEach((k) => delete s[k]); Object.assign(s, this.begin(n), { rest: 45, shelf }); this.share(true); }
 
+  // Lightning: rare, and only in real rain. It follows from the season's clock, so the whole Realm sees the same one.
+  bolt() {
+    const s = this.s, w = Math.floor(s.t / 60), id = s.stage * 1000 + w; if (id === this.struck || this.rain < 0.3 || s.t < w * 60 + 8 + 44 * dice(s.n, s.stage, w + 900)) return null;
+    this.struck = id; return dice(s.n, s.stage, w + 1300) < (this.stage.id === 'flood' ? 0.4 : 0.16) ? { far: 0.35 + 0.65 * dice(s.n, s.stage, w + 1700) } : null;
+  }
   // the river's height and the rain follow from the stage, so nobody needs to send them
   weather(dt) {
     const s = this.s, k = clamp(s.t / FLOOD.time, 0, 1), st = this.stage.id, shower = st === 'nest' || st === 'eggs' ? clamp(Math.sin(s.t * 0.045 - 1) * 1.6 - 0.5, 0, 0.55) : st === 'chicks' ? clamp(Math.sin(s.t * 0.035 - 1.2) * 1.8 - 0.4, 0, 0.8) : 0;
-    this.rain = approach(this.rain, st === 'flood' ? lerp(0.75, 1, k) : shower, 0.35, dt); U.uRain.value = this.rain; const target = st === 'flood' ? 0.35 + (FLOOD.high - 0.35) * k : st === 'chicks' ? 0.3 * clamp(s.got / this.stage.need, 0, 1) : 0;
+    // Besides the big showers there is a light, quiet rain now and then. It never starts the fish run.
+    this.shower = approach(this.shower, st === 'flood' ? 1 : shower, 0.35, dt); const w = Math.floor(s.t / 140), u = s.t / 140 - w, light = dice(s.n, s.stage, w) < 0.45 ? smoothstep(0.08, 0.3, u) * (1 - smoothstep(0.68, 0.92, u)) * (0.14 + 0.18 * dice(s.n, s.stage, w + 500)) : 0;
+    this.rain = approach(this.rain, st === 'flood' ? lerp(0.75, 1, k) : Math.max(shower, light), 0.35, dt); U.uRain.value = this.rain; const target = st === 'flood' ? 0.35 + (FLOOD.high - 0.35) * k : st === 'chicks' ? 0.3 * clamp(s.got / this.stage.need, 0, 1) : 0;
     U.uLevel.value = approach(U.uLevel.value, target, st === 'flood' ? 0.5 : 0.12, dt);
   }
   update(dt) {

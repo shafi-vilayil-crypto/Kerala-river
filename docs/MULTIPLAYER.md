@@ -24,7 +24,8 @@ Off until a player turns it on. `src/voice.js`. Each player picks a way to talk,
 - **Open call**: the microphone stays open like a telephone. T or the button mutes and unmutes it. It is also silent while
   the page is hidden or on the title screen. Friends see who is speaking and who is muted.
 
-- Voices go straight between browsers (WebRTC, encrypted). The team server only passes the introductions, and never sound.
+- Voices go straight between browsers (WebRTC, encrypted). The team server passes the introductions.
+- Without a direct line after four seconds (many mobile networks do not allow one), the sound goes through the team server until there is one: `src/voiceline.js`, 60 ms pieces of 16 kHz ADPCM, sent only while somebody speaks. The server hands them only to the friends they are for and keeps nothing. It is encrypted on the way to and from the server, but unlike the direct line it is not closed to the server itself.
 - Two players are connected only when **both** have voice on, because a direct line shows each device the other's internet address.
 - To find its own public address, a browser with voice on asks Cloudflare's free STUN server.
 - Some strict networks, mostly mobile ones, block direct lines. The game says so and the calls still work. A paid relay (TURN) would fix that.

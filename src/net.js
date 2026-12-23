@@ -31,8 +31,8 @@ export class Net {
   }
   open() {
     if (this.stopped) return; this.state = 'opening'; let ws; try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room/${this.code}`); } catch { return this.lost(); }
-    this.ws = ws; ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', key: this.key, name: this.name, team: this.team, make: this.fresh || this.known }));
-    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } this.take(m); };
+    this.ws = ws; ws.binaryType = 'arraybuffer'; ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', key: this.key, name: this.name, team: this.team, make: this.fresh || this.known }));
+    ws.onmessage = (e) => { if (typeof e.data !== 'string') return this.sound(new Uint8Array(e.data)); let m; try { m = JSON.parse(e.data); } catch { return; } this.take(m); };
     ws.onclose = (e) => { if (this.ws !== ws) return; if (e.code === 4001) { this.stopped = true; this.on.elsewhere(); } this.lost(); };
   }
   lost() {
@@ -47,6 +47,9 @@ export class Net {
     else if (m.t === 'river') { if (m.r && Array.isArray(m.r.clean)) this.on.river(m.r); } else if (m.t === 'p') this.on.pose(m.i, m.p); else if (m.t === 'w') this.on.animals(m); else if (m.t === 's') this.on.season(m.s); else if (m.t === 'say') this.on.say(m.i, m.k, m.at); else if (m.t === 'v') this.on.voice(m.i, m.d); else if (m.t === 'lost') this.on.lost(m.n); else if (m.t === 'skill') this.on.skill(m.n | 0); else if (m.t === 'bonus') this.on.bonus(m.n, m.to); else if (m.t === 'level') this.on.level(m.n); else if (m.t === 'a') this.on.act(m.i, m.a, m.d || {});
   }
   send(m) { if (this.online && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
+  // voice that cannot go directly: who it is for (six letters each), then the sound. It comes back with the speaker in front.
+  sendSound(ids, b) { if (!this.online || this.ws.readyState !== 1 || this.ws.bufferedAmount > 6000) return; const to = ids.filter((i) => i.length === 6).slice(0, 3), m = new Uint8Array(1 + to.length * 6 + b.length); m[0] = to.length; to.forEach((id, i) => { for (let k = 0; k < 6; k++) m[1 + i * 6 + k] = id.charCodeAt(k); }); m.set(b, 1 + to.length * 6); this.ws.send(m); }
+  sound(m) { if (m.length > 6 && m.length < 800) this.on.sound(String.fromCharCode(...m.subarray(0, 6)), m.slice(6)); }
   act(a, d = {}) {
     if (this.online) return this.send({ t: 'a', a, d });
     const L = this.local, w = weekNo(Date.now()); if (L.week !== w) { L.week = w; L.score = 0; } const now = Date.now(), R = this.localRiver(); let got = 0; if (a === 'feed') { got = d.young && !d.weak ? 0 : points(d.k, false, now, d.sick || d.ripe, d.weak); if (d.stolen && this.hot) got += STEAL_POINTS; if (d.kp && got) got += KEEPER_POINTS; this.hot = false; } if (a === 'build') got = BUILD_POINTS + (d.kp ? KEEPER_POINTS : 0); if (a === 'warm') got = WARM_POINTS + (d.kp ? KEEPER_POINTS : 0); if (a === 'step') this.on.bonus(got = STEP_POINTS[d.to] || 0, d.to); if (a === 'season') this.on.bonus(got = SEASON_POINTS, 5); if (a === 'steal') this.hot = true; if (a === 'skill') this.on.skill(got = dare(L, d.n, now)); if (a === 'free') got = FREE_POINTS; if (a === 'spawn' && now - (this.spawnAt || 0) > SPAWN_REST) { this.spawnAt = now; got = SPAWN_POINTS; hatch(R, now); } if (a === 'safe') got = CHICK_POINTS; if (a === 'litter') { putBack(R, d.z, now); got = LITTER_POINTS; } else R.purse += got; if (a === 'work') build(R, d.w, d.z, now); L.score += got; const lv = levelOf(L.life = L.life ?? L.seasons * 80 + L.score - got); L.life += got; if (levelOf(L.life) > lv) this.on.level(levelOf(L.life)); this.run = (this.run || 0) + got; if (a === 'small' || (a === 'feed' && d.young && !d.weak)) { const n = Math.min(SMALL_COST, L.score); L.score -= n; this.run = Math.max(0, this.run - n); } if (a === 'crash') { const n = crashCost(d.n, L.score); L.score -= n; this.run = Math.max(0, this.run - n); if (n) this.on.skill(-n); } if (a === 'lost') { const n = Math.min(this.run, L.score); L.score -= n; this.run = 0; this.on.lost(n); } write('river', R); this.on.river(R); if (a === 'season') L.seasons++;

@@ -22,4 +22,9 @@ cat > dist/_headers <<EOF
 /src/*
   Cache-Control: no-cache
 EOF
+# One mark for this version, made from everything in it, so that a page still running an old one can tell (src/fresh.js).
+V=$(cd dist && find . -type f | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum | shasum | cut -c1-12)
+sed "s/<meta name=\"version\" content=\"\"/<meta name=\"version\" content=\"$V\"/" index.html > dist/index.html
+grep -q "content=\"$V\"" dist/index.html
+printf '{"v":"%s"}' "$V" > dist/version.json
 du -sh dist

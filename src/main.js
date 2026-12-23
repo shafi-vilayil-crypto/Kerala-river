@@ -25,6 +25,7 @@ import { nearestPlace } from './places.js';
 import { CALLS } from './calls.js';
 import { NestLife } from './nestlife.js';
 import { Voice } from './voice.js';
+import { fresh } from './fresh.js';
 import { Perches } from './perches.js';
 import { Skill } from './skill.js';
 import { Eyes, VIEWS, VIEW_TOLD } from './view.js';
@@ -95,7 +96,7 @@ class Game {
     this.home = new NestLife(this); this.camDir = new THREE.Vector3(0, 0, 1); this.camYaw = 0; this.camPitch = 0; this.camBack = 1.4; this.camUp = 0.5; this.inside = 0; this.frameMs = 16; this.slowFrames = 0;
     this.view = VIEWS.includes(keep.read('view', '')) ? keep.read('view', '') : 'bird'; this.eyes = new Eyes(this.scene, this.bird.look); this.friends = new Map(); this.flock = [this.bird]; this.pings = []; this.team = { score: 0, seasons: 0, members: [] };
     this.litter = new Litter(this.world); this.twigs = new Twigs(this.world); this.hyacinth = new Hyacinth(this.world); this.wind = new Wind(this.scene || this.world.scene); this.deep = new Deep(this.world, (k) => [this.creatures.held[k] || this.creatures.held.paral, this.creatures.mat]); this.fishers = new Fishers(this.world, (k) => [this.creatures.held[k], this.creatures.mat]); this.outfalls = new Outfalls(this.world); this.eagle = new Eagle(this.world); this.farm = new Farm(this.world, this.creatures); this.chakara = new Chakara(this.world, this.creatures); this.bird.gulpFx = this.fx; this.mate = new Mate(this.scene, this.world); this.young = new Fledgling(this.scene); this.journal = new Journal(this); this.net = new Net(this.wires());
-    this.voice = new Voice({ send: (d, to) => this.net.send(to ? { t: 'v', to, d } : { t: 'v', d }), ctx: () => this.fx.ctx, changed: (soft) => { this.fx.duck(this.voice.someone || (!this.voice.free && this.voice.live)); this.hud.voice(this, soft); }, trouble: (id) => this.toast(`Voice could not reach ${this.nameOf(id)}. Some networks block it; the calls still work.`, '#ffd27a') }); this.story = new Story(this);
+    this.voice = new Voice({ send: (d, to) => this.net.send(to ? { t: 'v', to, d } : { t: 'v', d }), sound: (ids, b) => this.net.sendSound(ids, b), ctx: () => this.fx.ctx, changed: (soft) => { this.fx.duck(this.voice.someone || (!this.voice.free && this.voice.live)); this.hud.voice(this, soft); }, trouble: (id) => this.toast(`Voice could not reach ${this.nameOf(id)}. Some networks block it; the calls still work.`, '#ffd27a') }); this.story = new Story(this);
     this.voice.loud(this.levels.voice / 100); this.voice.free = keep.read('talk', '') === 'open'; this.reset(); this.story.load(keep.read('season', null)); this.story.of = keep.read('seasonOf', null); this.state = 'title'; this.phone = new Phone(this); this.hud.wire(this); this.hud.showTitle(); this.refreshBoard();
     window.addEventListener('blur', () => this.voice.hold(false)); // a held key would stay down behind another window; an open call goes on until the page is hidden
     document.addEventListener('visibilitychange', () => { this.voice.rest(document.hidden || this.state === 'title'); this.net.send({ t: 'away', v: document.hidden }); this.last = performance.now(); });
@@ -103,7 +104,7 @@ class Game {
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.last = performance.now();
-    this.wall = 0; this.watchPicture(); this.pad = new Pad(this); document.getElementById('padButton').addEventListener('click', () => this.pad.open());
+    this.wall = 0; this.newer = fresh(); this.watchPicture(); this.pad = new Pad(this); document.getElementById('padButton').addEventListener('click', () => this.pad.open());
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -124,14 +125,14 @@ class Game {
       joined: (m) => { this.meet = true; const fresh = !m.season, ahead = this.story.joined(m.season, this.net.code); if (fresh) this.story.mine(m.me); this.news = m.news || []; this.hud.team(this); if (this.net.invited) this.toast(`You joined ${m.team}`, '#9be7ff'); this.refreshBoard(); this.voice.joined(this.net.me); if (fresh || ahead) this.story.share(true); if (this.news.length) this.hud.news(this.news); },
       refused: (why) => { this.net.stopped = true; if (why === 'none') history.replaceState(null, '', location.pathname); this.toast(why === 'full' ? 'That Realm already has four birds in the air. Flying alone for now.' : 'That invite link no longer works. Flying alone for now.', '#ffd27a'); },
       elsewhere: () => this.toast('You are flying in another tab, so this one flies alone', '#ffd27a'),
-      alone: () => this.hud.team(this), offline: () => { this.roster([], this.net.host); this.toast('The line dropped. You can keep flying.', '#ffd27a'); this.creatures.becomeHost(); },
+      alone: () => this.hud.team(this), offline: () => { setTimeout(() => this.newer(), 4000); this.roster([], this.net.host); this.toast('The line dropped. You can keep flying.', '#ffd27a'); this.creatures.becomeHost(); },
       roster: (on, before) => this.roster(on, before),
       score: (m) => { this.team = m; this.hud.team(this); clearTimeout(this.boardSoon); this.boardSoon = setTimeout(() => this.refreshBoard(), 1500); },
       pose: (id, p) => { const f = this.friends.get(id); if (f) f.hear(p); },
       animals: (m) => { if (this.net.guest) this.creatures.hear(m, this); },
       season: (s) => { if (this.net.guest) { const day = s.day; this.story.s = this.story.fit(s); if (day !== undefined && Math.abs(day - this.dayT) > 0.02) this.dayT = day; } },
       river: (r) => this.riverIs(r), lost: (n) => this.lostPoints(n), skill: (n) => n < 0 ? this.hud.pop(n, 'Crash', this.bird.pos, this.camera, this.phone.chips.score.n) : this.hud.pop(n, this.fineText, this.bird.pos, this.camera, this.phone.chips.score.n), bonus: (n, to) => this.bonus(n, to), level: (n) => this.levelUp(n),
-      say: (id, k, at) => this.heard(id, k, at), voice: (id, d) => this.voice.hear(id, d),
+      say: (id, k, at) => this.heard(id, k, at), voice: (id, d) => this.voice.hear(id, d), sound: (id, b) => this.voice.sound(id, b),
       act: (id, a, d) => { if (a === 'take') this.creatures.take(d.id); else if (a === 'pick') this.litter.pick(d.id); else if (a === 'litter') this.toast(`${this.nameOf(id)} took litter back to people. +${LITTER_POINTS}`, '#b6f09c'); else if (a === 'work') this.toast(`${this.nameOf(id)} paid for: ${WORKS[d.w]?.name || 'a clean-up'}`, '#b6f09c'); else if (a === 'rob') { if (d.who === this.net.me) this.robbedBy(d.by); else this.toast(`A ${d.by.toLowerCase()} stole ${this.nameOf(d.who)}'s fish!`, '#ffd27a'); } else if (a === 'done') this.seasonDone(d); else if (a === 'cold') { this.fx.eggLost(); this.toast('An egg went cold. It will not hatch', '#ff9a8a'); } else if (a === 'mate') this.toast('Your mate led the last ones out', '#ffe08a'); else if (a === 'flop') this.toast(`${this.nameOf(id)} belly-flopped. ${d.s}/10`, '#ffd27a'); else if (a !== 'season' && a !== 'step') this.story.happened(id, a, d); },
     };
   }

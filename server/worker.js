@@ -63,8 +63,16 @@ export class Room extends DurableObject {
   river() { const r = this.team.river || (this.team.river = newRiver(Date.now())); return { t: 'river', r: age(r, Date.now()) }; }
   note(text) { this.team.diary = [...this.team.diary, [Date.now(), text]].slice(-12); }
 
+  // Voice for friends whose browsers cannot reach each other: how many it is for, their six-letter ids, the sound.
+  // It is handed on with the speaker's id in front, and never kept.
+  sound(ws, b) {
+    if (b.length > 700) return ws.close(1009, 'too big'); const now = Date.now(), all = this.spoke || (this.spoke = new WeakMap()), r = all.get(ws) || { t: now, n: 0 }; if (now - r.t > 1000) { r.t = now; r.n = 0; } all.set(ws, r); if (++r.n > 40) { if (r.n > 200) ws.close(1008, 'too fast'); return; }
+    const a = ws.deserializeAttachment() || {}, n = b[0], from = 1 + n * 6; if (!a.pid || n < 1 || n > 3 || b.length <= from) return; const to = new Set(); for (let i = 0; i < n; i++) to.add(String.fromCharCode(...b.subarray(1 + i * 6, 7 + i * 6)));
+    const m = new Uint8Array(6 + b.length - from); for (let k = 0; k < 6; k++) m[k] = a.pid.charCodeAt(k); m.set(b.subarray(from), 6); for (const q of this.birds()) if (q.ws !== ws && to.has(q.a.pid)) try { q.ws.send(m); } catch { /* it is closing */ }
+  }
+
   async webSocketMessage(ws, raw) {
-    if (typeof raw !== 'string' || raw.length > 6000) return ws.close(1009, 'too big');
+    if (typeof raw !== 'string') return this.sound(ws, new Uint8Array(raw)); if (raw.length > 6000) return ws.close(1009, 'too big');
     const now = Date.now(), r = this.rate.get(ws) || { t: now, n: 0 }; if (now - r.t > 1000) { r.t = now; r.n = 0; } this.rate.set(ws, r); if (++r.n > 40) { if (r.n > 200) ws.close(1008, 'too fast'); return; }
     let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
     const a = ws.deserializeAttachment() || {};
@@ -80,7 +88,7 @@ export class Room extends DurableObject {
     if (m.t === 'w') { if (isHost) this.tell({ t: 'w', f: m.f, h: m.h, c: m.c }, ws); return; } // the animals, from the host
     if (m.t === 's') { if (isHost && m.s && typeof m.s === 'object') { this.team.season = m.s; this.tell({ t: 's', s: m.s }, ws); if (m.keep) await this.save(); } return; }
     if (m.t === 'say') { if (typeof m.k === 'string' && m.k.length < 12) this.tell({ t: 'say', i: a.pid, k: m.k, at: Array.isArray(m.at) ? m.at.slice(0, 3).map(Number) : null }, ws); return; }
-    if (m.t === 'v' && m.d && typeof m.d === 'object') { // introducing two browsers for voice; the voices themselves never come here
+    if (m.t === 'v' && m.d && typeof m.d === 'object') { // introducing two browsers for voice
       const s = JSON.stringify({ t: 'v', i: a.pid, d: m.d }), to = typeof m.to === 'string' ? m.to : null; if (!to && (m.d.sdp || m.d.ice)) return;
       for (const b of this.birds()) if (b.ws !== ws && (!to || b.a.pid === to)) try { b.ws.send(s); } catch { /* it is closing */ } return;
     }
@@ -137,7 +145,7 @@ export class Room extends DurableObject {
   }
 
   async gone(ws) { const a = ws.deserializeAttachment(); this.rate.delete(ws); this.heard?.delete(ws); if (!a || !a.pid) return; const me = this.team?.members[a.key]; ws.serializeAttachment({}); if (me) { me.last = Date.now(); await this.save(); } this.tell(this.roster(ws), ws); }
-  async webSocketClose(ws) { await this.gone(ws); }
+  async webSocketClose(ws) { await this.gone(ws); try { ws.close(1000); } catch { /* closed already */ } } // without an answer the other side hangs half-closed
   async webSocketError(ws) { await this.gone(ws); }
   async alarm() { if (this.birds().length) return this.ctx.storage.setAlarm(Date.now() + 864e5); await this.ctx.storage.deleteAll(); this.team = null; }
 }
@@ -159,7 +167,7 @@ export class Pad extends DurableObject {
     if (raw.startsWith('{"t":"there"')) return; const to = this.one(a.as === 'screen' ? 'phone' : 'screen'); if (to) try { to.send(raw); } catch { /* it is closing */ }
   }
   gone(ws) { const a = ws.deserializeAttachment() || {}; this.rate.delete(ws); if (a.gone) return; ws.serializeAttachment({ ...a, gone: true }); const to = this.one(a.as === 'screen' ? 'phone' : 'screen'); if (to && !this.one(a.as, ws)) try { to.send('{"t":"there","v":false}'); } catch { /* it is closing */ } }
-  webSocketClose(ws) { this.gone(ws); }
+  async webSocketClose(ws) { await this.gone(ws); try { ws.close(1000); } catch { /* closed already */ } } // without an answer the other side hangs half-closed
   webSocketError(ws) { this.gone(ws); }
 }
 

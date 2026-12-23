@@ -128,6 +128,8 @@ src/config.js     numbers that decide how it feels
 src/solid.js      what the bird cannot fly through
 src/skill.js      points for fine flying
 src/view.js       the three views
+src/voice.js, src/voiceline.js, src/voicetap.js   voice: the direct line, and the way round through the server
+src/fresh.js      the "new version" note at the top
 src/lock.js       on a phone: no zooming, selecting or copying
 pad.html, pad.css, src/padphone.js   the phone as a controller: what the phone shows and sends
 src/pad.js, src/padlink.js, src/qr.js   the computer's side, the line between the two, the QR code

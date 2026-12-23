@@ -97,6 +97,8 @@ export class AudioFx {
       at += 0.02 + Math.random() * 0.11; const o = c.createOscillator(), p = c.createStereoPanner(), g = gain(p), f = 260 + Math.random() ** 2 * 620, d = 0.05 + Math.random() * 0.06; p.pan.value = Math.random() * 1.4 - 0.7; p.connect(out); o.connect(g); o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 1.7, at + d); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime((0.012 + 0.03 * Math.random()) * (0.4 + i), at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + d); o.start(at); o.stop(at + d + 0.01);
     }
   }
+  // Somebody else's dive, heard from above the water: only a small splash, softer the farther away. k: 0 … 1.
+  splashNear(k) { if (k > 0.03) { this.noise(0.22, 1500, 0.8, 0.10 * k, 600); this.noise(0.10, 3200, 1.2, 0.03 * k, 1800); } }
   // a dark, wide room for the dive to sound in; made once
   hall() {
     if (this.room) return this.room; const c = this.ctx, n = Math.round(c.sampleRate * 1.5), b = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let s = 0; for (let j = 0; j < n; j++) { const u = j / n; s += (Math.random() * 2 - 1 - s) * (0.16 * (1 - u) ** 2 + 0.012); d[j] = s * (1 - u) ** 2.2; } }

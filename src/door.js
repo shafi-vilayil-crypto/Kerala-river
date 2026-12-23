@@ -3,6 +3,9 @@
 // Names come from other people, so they only ever go in through textContent.
 import { TEAM_MAX } from './rules.js';
 import { keep, asked, teams, about } from './net.js';
+import { lock } from './lock.js';
+
+if (matchMedia('(pointer: coarse)').matches) lock('button, a, summary, label, #start', '#overlay, #padBox');
 
 // Always the locked line: without it there is no microphone, and others could read along.
 if (location.protocol === 'http:' && !/^(localhost|127\.|10\.|192\.168\.|\[::1\])/.test(location.hostname)) location.replace(`https:${location.href.slice(5)}`);

@@ -2,6 +2,9 @@
 // and how often each button was pressed, the moment anything changes. pad.js on the computer does the rest.
 import { Link, PAD_CODE, HOLDS, PRESSES, padKey } from './padlink.js';
 import { CALLS } from './calls.js';
+import { lock } from './lock.js';
+
+lock('header button, #front button, #sheet button', '#front, #sheet');
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), rad = Math.PI / 180, kept = (k, make) => { try { return sessionStorage.getItem(k) || (sessionStorage.setItem(k, make()), sessionStorage.getItem(k)); } catch { return make(); } };

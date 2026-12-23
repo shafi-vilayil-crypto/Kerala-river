@@ -97,7 +97,7 @@ export class Snakes {
       if (guest) { if (s.told) { const p = s.head.clone(); p.lerp(s.told, 1 - Math.exp(-5 * dt)); s.put(p, s.state === 'swim' || p.y > 5.9 ? V(0, 1, 0) : V(1, 0, 0)); } }
       else if (s.state === 'come') { if (!eggs) this.leave(s); else if (s.walk(dt)) { s.state = 'steal'; s.timer = s.dart ? 2 : 4; } }
       else if (s.state === 'shy') { if (s.walk(dt) && (s.rest -= dt) <= 0) s.go('come', this.path(s), 0.34); }
-      else if (s.state === 'steal') { s.timer -= dt; const k = clamp(1 - s.timer / 4, 0, 1); s.put(V(n.x + 0.10 - k * 0.95, n.y - 0.16 * k + Math.sin(s.t * 2) * 0.02, n.z + Math.sin(s.t * 1.6) * 0.05), V(0, 1, 0)); if (s.timer <= 0) { s.bulge = 1; s.base = V(W.wallX + 0.1, n.y, n.z); s.put(s.base, V(1, 0, 0)); this.leave(s); game.story.loseEgg(s); } }
+      else if (s.state === 'steal') { s.timer -= dt; const k = clamp(1 - s.timer / 4, 0, 1); s.put(V(n.x + 0.10 - k * 0.95, n.y - 0.16 * k + Math.sin(s.t * 2) * 0.02, n.z + Math.sin(s.t * 1.6) * 0.05), V(0, 1, 0)); if (s.timer <= 0) { s.bulge = 1; s.base = V(W.wallX + 0.1, n.y, n.z); s.put(s.base, V(1, 0, 0)); this.leave(s); game.story.loseEgg(); } }
       else if (s.state === 'leave') { if (s.walk(dt)) s.state = 'gone'; }
       else if (s.state === 'swim') { if (s.base) s.base.y = U.uLevel.value + 0.005; if (s.walk(dt)) s.state = 'gone'; }
       if (s.state === 'fall') { // all of it at once, twisting; then it swims off, cross but unharmed

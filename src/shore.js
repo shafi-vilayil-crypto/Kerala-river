@@ -117,7 +117,21 @@ export class Rain {
   update() { this.mesh.visible = U.uRain.value > 0.03 && U.uUnder.value < 0.5; }
 }
 
+// A far, thin fork of lightning behind the trees, drawn anew each time. Most of it is only a glow in the clouds.
+export class Bolt {
+  constructor(scene) {
+    this.n = 96; this.p = new Float32Array(this.n * 18); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3));
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xcfdcff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2; scene.add(this.mesh); this.last = 9;
+  }
+  draw(camera) {
+    this.p.fill(0); let k = 0; const f = camera.getWorldDirection(V(0, 0, 0)), a = Math.atan2(f.x, f.z) + (Math.random() - 0.5) * 1.5, piece = (x, y, x2, y2, w) => { if (k < this.n) this.p.set([x - w, y, 0, x + w, y, 0, x2 + w, y2, 0, x - w, y, 0, x2 + w, y2, 0, x2 - w, y2, 0], k++ * 18); };
+    const run = (x, y, end, step, lean, w) => { while (y > end) { const x2 = x + (Math.random() - 0.5) * step * 1.5 + lean * step, y2 = y - step * (0.5 + Math.random() * 0.8); piece(x, y, x2, y2, w); x = x2; y = y2; if (w > 0.6 && Math.random() < 0.13) run(x, y, y - 40 - Math.random() * 70, step * 0.7, (Math.random() < 0.5 ? -1 : 1) * 0.9, w * 0.45); } };
+    run(0, 330, 0, 9, (Math.random() - 0.5) * 0.5, 0.9); this.mesh.geometry.attributes.position.needsUpdate = true; this.mesh.position.set(camera.position.x + Math.sin(a) * 640, 0, camera.position.z + Math.cos(a) * 640); this.mesh.rotation.y = a + Math.PI;
+  }
+  update(t, light, camera) { if (t < this.last && light >= 0) this.draw(camera); this.last = t; this.mesh.visible = light > 0.02 && t > 0.4; this.mesh.material.opacity = Math.min(1, light * 1.3); }
+}
+
 export function buildShore(world) {
   world.solids = []; const make = { roadBridge, hangingBridge, ghat, temple, mosque, football, factory, drain, home, farm, stream }; for (const p of PLACES) if (p.build) make[p.build](world, p.z, p); posts(world); buildIslet(world);
-  world.mateAt = V(world.nest.x + 0.62, 2.336, 0.1); world.perches.push({ pos: V(world.nest.x + 0.61, 2.29, 0.64), r: 0.95, kind: 'branch', mate: true }); world.board = new TeamBoard(world); world.rain = new Rain(world.scene);
+  world.mateAt = V(world.nest.x + 0.62, 2.336, 0.1); world.perches.push({ pos: V(world.nest.x + 0.61, 2.29, 0.64), r: 0.95, kind: 'branch', mate: true }); world.board = new TeamBoard(world); world.rain = new Rain(world.scene); world.bolt = new Bolt(world.scene);
 }

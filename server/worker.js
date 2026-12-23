@@ -3,16 +3,23 @@
 //   Board  one for everybody: this week's teams
 // The game itself runs in the browsers. One of them (the host) looks after the nest and the animals.
 import { DurableObject } from 'cloudflare:workers';
+import { HIDDEN } from './hidden.js';
 import { TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
 
-const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const APPS = ['https://localhost', 'capacitor://localhost']; // what the phone app calls itself, on Android and on iPhone
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+// How often one internet address may do something in a minute. The address is only counted, never kept. An office or a
+// college shares one address, so the numbers are generous. Without the binding (an old copy of the settings) nothing is limited.
+const may = async (limiter, ip) => { try { return !limiter || (await limiter.limit({ key: ip || 'unknown' })).success; } catch { return true; } };
+const sameHost = (from, host) => { try { return new URL(from).host === host; } catch { return false; } };
 const board = (env) => env.BOARD.get(env.BOARD.idFromName('world'));
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), [, api, what, code] = url.pathname.split('/');
     if (api !== 'api') return env.ASSETS.fetch(req);
+    const ip = req.headers.get('cf-connecting-ip'); if (req.method !== 'GET') return json({ error: 'method' }, 405);
+    if (!(await may(what === 'room' ? env.OPENS : env.ASKS, ip))) return json({ error: 'slow down' }, 429);
     const from = req.headers.get('origin'), open = (r) => { if (APPS.includes(from)) r.headers.set('access-control-allow-origin', from); return r; };
     if (what === 'board') return open(json(await board(env).top(String(url.searchParams.get('me') || '').slice(0, 20))));
     if (!CODE.test(code || '')) return json({ error: 'code' }, 404);
@@ -20,7 +27,7 @@ export default {
     if (what === 'team') return open(json(await room.about(String(url.searchParams.get('me') || '').slice(0, 8))));
     if (what === 'room') {
       if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
-      if (from && !APPS.includes(from) && new URL(from).host !== url.host) return json({ error: 'origin' }, 403);
+      if (from && !APPS.includes(from) && !sameHost(from, url.host)) return json({ error: 'origin' }, 403);
       return room.fetch(req);
     }
     return json({ error: 'path' }, 404);
@@ -36,7 +43,11 @@ export class Room extends DurableObject {
   birds() { return this.ctx.getWebSockets().map((ws) => ({ ws, a: ws.deserializeAttachment() })).filter((b) => b.a && b.a.pid).sort((p, q) => !!p.a.away - !!q.a.away || p.a.at - q.a.at || p.a.seq - q.a.seq); }
   save() { return this.ctx.storage.put('team', this.team); }
 
-  fetch() { const [mine, theirs] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(theirs); theirs.serializeAttachment({}); return new Response(null, { status: 101, webSocket: mine }); }
+  // Lines that never said who they are make room for new ones, so nobody can fill a Realm's door with silent ones.
+  fetch(req) {
+    const idle = this.ctx.getWebSockets().filter((ws) => ws.readyState === 1).map((ws) => ({ ws, a: ws.deserializeAttachment() || {} })).filter((q) => !q.a.pid).sort((p, q) => (p.a.at || 0) - (q.a.at || 0)); for (const { ws } of idle.slice(0, Math.max(0, idle.length - 7))) ws.close(1008, 'silent');
+    const [mine, theirs] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(theirs); theirs.serializeAttachment({ at: Date.now(), ip: req.headers.get('cf-connecting-ip') || '' }); return new Response(null, { status: 101, webSocket: mine });
+  }
   tell(msg, except) { const s = JSON.stringify(msg); for (const { ws } of this.birds()) if (ws !== except) try { ws.send(s); } catch { /* it is closing */ } }
   roster(skip) { const b = this.birds().filter((x) => x.ws !== skip); return { t: 'who', host: b[0]?.a.pid || null, on: b.map((x) => [x.a.pid, x.a.name]) }; }
   // every point the Realm ever earned; older ones start from what is known of them
@@ -55,8 +66,12 @@ export class Room extends DurableObject {
     const a = ws.deserializeAttachment() || {};
     if (m.t === 'hi') return a.pid ? undefined : this.join(ws, m, now);
     if (!a.pid || !this.team) return;
+    // A host whose phone fell asleep goes silent without a word, and then nobody counts what the others feed. After ten
+    // seconds another bird takes over; the first sound from the sleeper wakes it again.
+    this.heard = this.heard || new Map(); this.heard.set(ws, now); if (a.dozed && m.t !== 'away') { ws.serializeAttachment({ ...a, away: false, dozed: false }); this.tell(this.roster()); if (m.t === 's' || m.t === 'w') return; /* what it slept with is old news */ }
+    else { const top = this.birds()[0]; if (top && top.ws !== ws && !top.a.away && !a.away) { if (!this.heard.has(top.ws)) this.heard.set(top.ws, now); else if (now - this.heard.get(top.ws) > 1e4) { top.ws.serializeAttachment({ ...top.a, away: true, dozed: true }); this.tell(this.roster()); } } }
     if (m.t === 'p') { if (Array.isArray(m.p) && m.p.length <= 10 && m.p.every(Number.isFinite)) this.tell({ t: 'p', i: a.pid, p: m.p }, ws); return; }
-    if (m.t === 'away') { ws.serializeAttachment({ ...a, away: !!m.v }); this.tell(this.roster()); return; } // a hidden tab stands still, so somebody else must be host
+    if (m.t === 'away') { ws.serializeAttachment({ ...a, away: !!m.v, dozed: false }); this.tell(this.roster()); return; } // a hidden tab stands still, so somebody else must be host
     const isHost = this.birds()[0]?.ws === ws;
     if (m.t === 'w') { if (isHost) this.tell({ t: 'w', f: m.f, h: m.h, c: m.c }, ws); return; } // the animals, from the host
     if (m.t === 's') { if (isHost && m.s && typeof m.s === 'object') { this.team.season = m.s; this.tell({ t: 's', s: m.s }, ws); if (m.keep) await this.save(); } return; }
@@ -74,6 +89,8 @@ export class Room extends DurableObject {
     const key = String(m.key || ''); if (!/^[a-f0-9]{32}$/.test(key)) return ws.close(1008, 'key');
     if (!this.team) {
       if (!m.make) { ws.send(JSON.stringify({ t: 'no', why: 'none' })); return ws.close(1000, 'none'); }
+      if (!(await may(this.env.MAKES, (ws.deserializeAttachment() || {}).ip))) return ws.close(1013, 'slow down');
+      if (!this.team) /* two may knock at once */
       this.team = { id: crypto.randomUUID().slice(0, 8), name: clean(m.team, 22, 'River friends'), members: {}, week: weekNo(now), score: 0, seasons: 0, season: null, diary: [], made: now };
     }
     const T = this.team, on = this.birds(), twin = on.find((b) => T.members[key] && b.a.pid === T.members[key].pid);
@@ -81,7 +98,7 @@ export class Room extends DurableObject {
     if (on.length - (twin ? 1 : 0) >= TEAM_MAX) { ws.send(JSON.stringify({ t: 'no', why: 'full' })); return ws.close(1000, 'full'); }
     let me = T.members[key]; const last = me ? me.last : now;
     if (!me) { const old = Object.entries(T.members).sort((p, q) => p[1].last - q[1].last); if (old.length >= 24) delete T.members[old[0][0]]; me = T.members[key] = { pid: crypto.randomUUID().slice(0, 6), name: '', score: 0, last: now }; }
-    me.name = clean(m.name, 16, 'Ponman'); if (now - last > 6e5) me.run = 0; me.last = now; /* ten minutes away is a new flight */ this.seq = (this.seq || 0) + 1; ws.serializeAttachment({ pid: me.pid, name: me.name, at: now, seq: this.seq, key });
+    me.name = clean(m.name, 16, 'Ponman'); if (now - last > 6e5) me.run = 0; me.last = now; /* ten minutes away is a new flight */ this.seq = (this.seq || 0) + 1; ws.serializeAttachment({ pid: me.pid, name: me.name, at: twin ? twin.a.at : now, seq: this.seq, key }); // a line that broke and came back keeps its place, so the host stays the host
     const score = this.score(); await this.save(); await this.ctx.storage.setAlarm(now + 120 * 864e5); // a nest nobody visits for four months is cleared away
     ws.send(JSON.stringify({ t: 'ok', me: me.pid, team: T.name, season: T.season, news: T.diary.filter((d) => d[0] > last).map((d) => d[1]).slice(-5) }));
     this.tell(this.roster()); this.tell(score); this.tell(this.river());
@@ -113,7 +130,7 @@ export class Room extends DurableObject {
     const T = this.team, s = this.score(); await board(this.env).put({ id: T.id, name: T.name, week: T.week, score: T.score, seasons: T.seasons, life: T.life, river: Math.round(health(this.river().r) * 100), members: s.members.filter((m) => m[2] > 0).map((m) => [m[1], m[2]]).slice(0, 6) });
   }
 
-  async gone(ws) { const a = ws.deserializeAttachment(); this.rate.delete(ws); if (!a || !a.pid) return; const me = this.team?.members[a.key]; ws.serializeAttachment({}); if (me) { me.last = Date.now(); await this.save(); } this.tell(this.roster(ws), ws); }
+  async gone(ws) { const a = ws.deserializeAttachment(); this.rate.delete(ws); this.heard?.delete(ws); if (!a || !a.pid) return; const me = this.team?.members[a.key]; ws.serializeAttachment({}); if (me) { me.last = Date.now(); await this.save(); } this.tell(this.roster(ws), ws); }
   async webSocketClose(ws) { await this.gone(ws); }
   async webSocketError(ws) { await this.gone(ws); }
   async alarm() { if (this.birds().length) return this.ctx.storage.setAlarm(Date.now() + 864e5); await this.ctx.storage.deleteAll(); this.team = null; }
@@ -124,9 +141,9 @@ export class Board extends DurableObject {
   put(t) { this.sql.exec('INSERT INTO realms VALUES (?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET name=excluded.name, life=excluded.life, seasons=excluded.seasons, at=excluded.at', t.id, t.name, t.life, t.seasons, Date.now()); this.sql.exec('INSERT INTO teams VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (id, week) DO UPDATE SET name=excluded.name, score=excluded.score, seasons=excluded.seasons, river=excluded.river, members=excluded.members, at=excluded.at', t.id, t.week, t.name, t.score, t.seasons, t.river, JSON.stringify(t.members), Date.now()); if (Math.random() < 0.01) { this.sql.exec('DELETE FROM teams WHERE week < ?', t.week - 8); this.sql.exec('DELETE FROM realms WHERE at < ?', Date.now() - 120 * 864e5); } }
   top(me) {
     const week = weekNo(Date.now()), row = (r) => ({ id: r.id, name: r.name, score: r.score, seasons: r.seasons, river: r.river, level: levelOf(r.life ?? r.seasons * 80 + r.score), members: JSON.parse(r.members) }), FROM = 'SELECT teams.*, realms.life FROM teams LEFT JOIN realms ON realms.id = teams.id';
-    const teams = this.sql.exec(`${FROM} WHERE week = ? AND score > 0 ORDER BY score DESC, teams.at LIMIT 24`, week).toArray().map(row), mine = me ? this.sql.exec(`${FROM} WHERE week = ? AND teams.id = ?`, week, me).toArray()[0] : null;
-    const last = this.sql.exec('SELECT name, score FROM teams WHERE week = ? AND score > 0 ORDER BY score DESC, at LIMIT 1', week - 1).toArray()[0] || null;
-    const realms = this.sql.exec('SELECT id, name, life, seasons FROM realms WHERE life > 0 ORDER BY life DESC, at LIMIT 10').toArray().map((r) => ({ id: r.id, name: r.name, level: levelOf(r.life), seasons: r.seasons }));
+    const teams = this.sql.exec(`${FROM} WHERE week = ? AND score > 0 ORDER BY score DESC, teams.at LIMIT ${24 + HIDDEN.length}`, week).toArray().filter((r) => !HIDDEN.includes(r.id)).slice(0, 24).map(row), mine = me ? this.sql.exec(`${FROM} WHERE week = ? AND teams.id = ?`, week, me).toArray()[0] : null;
+    const last = this.sql.exec('SELECT id, name, score FROM teams WHERE week = ? AND score > 0 ORDER BY score DESC, at LIMIT ?', week - 1, 1 + HIDDEN.length).toArray().filter((r) => !HIDDEN.includes(r.id)).map(({ name, score }) => ({ name, score }))[0] || null;
+    const realms = this.sql.exec('SELECT id, name, life, seasons FROM realms WHERE life > 0 ORDER BY life DESC, at LIMIT ?', 10 + HIDDEN.length).toArray().filter((r) => !HIDDEN.includes(r.id)).slice(0, 10).map((r) => ({ id: r.id, name: r.name, level: levelOf(r.life), seasons: r.seasons }));
     return { week, teams, realms, last, mine: mine ? { ...row(mine), rank: this.sql.exec('SELECT COUNT(*) AS n FROM teams WHERE week = ? AND score > ?', week, mine.score).one().n + 1 } : null };
   }
 }

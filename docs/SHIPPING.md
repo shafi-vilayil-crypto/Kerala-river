@@ -16,6 +16,14 @@ The account to publish to is named in `.env`, which is never put in the reposito
 - **See errors live:** `npx wrangler tail`
 - **Take it down:** `npx wrangler delete` (this also deletes all teams and scores)
 
+## Safety
+
+- **What the browser may load** is listed in `tools/build.sh` (Content-Security-Policy). Anything new from another address must be added there, or browsers refuse it. three.js is checked against its fingerprint in `index.html`; change both together.
+- **Limits per internet address** are in `wrangler.jsonc` (`ratelimits`): questions, lines opened and new Realms per minute. They are approximate and counted per Cloudflare location.
+- **A bad name on the board:** put the Realm's id in `server/hidden.js` and publish. The word list is in `src/rules.js`.
+- **Points can be faked.** The game runs in the players' browsers, so the server only limits how fast points come. Never give prizes for them.
+- **Watching:** the Cloudflare dashboard, Workers & Pages, `ponman`, Metrics. Numbers near the limits below mean the paid plan or a quieter day.
+
 ## Limits of the free plan
 
 100,000 server requests and 13,000 GB-seconds of server time a day

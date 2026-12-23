@@ -23,6 +23,7 @@ npm test           # checks the team server (needs npm run team in another windo
 | Tuck and dive | hold ↓, S or Shift |
 | Land on the marked spot: any branch, twig tip, palm, boat, net or railing | E, or glide onto it slowly |
 | While sitting: look around · walk · fly off where you look | hold the mouse button and drag, or hold Shift or Ctrl and move the mouse (the wheel zooms), or drag a finger (two to zoom) · ← → ↑ or A D W · Space |
+| Inside the nest: look about · watch from the doorway · turn the eggs · call your mate in · fly out | hold the mouse button and drag, or drag a finger · E · F · X · Space (on a phone, the buttons on the right) |
 | Afloat on the water: get out before the cold takes your strength | tap Space quickly |
 | Let go of what you carry | X |
 | Call to friends, in Malayalam | 1 fish here · 2 drive them to me · 3 guard the nest · 4 laugh · 5 come · 6 wait · 7 be careful · 8 brilliant |
@@ -129,7 +130,7 @@ src/bird.js  src/plumage.js                     flying and feathers
 src/creatures.js  src/waders.js  src/crabs.js  src/snakes.js   other animals
 src/perches.js    every place to sit, and walking along it
 src/water.js  src/materials.js  src/render.js   how it is drawn
-src/audio.js  src/airsound.js  src/watersound.js   every sound, worked out in code: dives, birds and night animals, the river
+src/audio.js  src/airsound.js  src/watersound.js  src/rainsound.js   every sound, worked out in code: dives, birds and night animals, the river, rain and thunder
 src/hud.js  src/journal.js  src/input.js  src/particles.js
 server/worker.js  the team server and leaderboard
 app/              the phone app around the same files, see docs/APP.md

@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { createRequire } from 'node:module';
 
 const here = new URL('./', import.meta.url), root = new URL('../', here), www = new URL('www/', here);
-const WEB_ONLY = new Set(['icon-180.png', 'icon-192.png', 'icon-512.png', 'CREDITS.md']);
+const WEB_ONLY = new Set(['icon-180.png', 'icon-192.png', 'icon-512.png', 'CREDITS.md', 'share.jpg']);
 
 export function siteFrom(value) { // '' plays alone
   if (!value) return ''; const u = new URL(value); if (u.protocol !== 'https:' && u.hostname !== 'localhost') throw new Error(`PONMAN_SITE must start with https://, not ${value}`); return `${u.origin}${u.pathname}`;
@@ -13,9 +13,10 @@ export function siteFrom(value) { // '' plays alone
 const once = (s, find, put) => { const n = s.split(find).length - 1; if (n !== 1) throw new Error(`index.html has changed: expected one ${find} but found ${n}. Fix app/build.mjs.`); return s.replace(find, () => put); };
 export function page(html, site) {
   html = html.replace(/\s*<link rel="(manifest|icon|apple-touch-icon)"[^>]*>/g, '');
-  const cdn = html.match(/https:\/\/[^"]*three[^"]*\.js/g) || []; if (cdn.length !== 1) throw new Error('index.html has changed: cannot find where three.js comes from. Fix app/build.mjs.');
-  html = once(html, cdn[0], './three.module.min.js');
-  html = once(html, '<script type="importmap">', `<script>window.PONMAN_APP = ${JSON.stringify({ site }).replace(/</g, '\\u003c')};</script>\n  <script type="importmap">`);
+  html = html.replace(/\s*<link rel="modulepreload"[^>]*>/g, '').replace(/[ \t]*<meta (property="og:|name="twitter:)[^>]*>/g, ''); // for browsers and shared links
+  const map = html.match(/<script type="importmap">[^]*?<\/script>/g) || []; if (map.length !== 1 || !wanted(map[0])) throw new Error('index.html has changed: cannot find where three.js comes from. Fix app/build.mjs.');
+  html = once(html, map[0], `<script>window.PONMAN_APP = ${JSON.stringify({ site }).replace(/</g, '\\u003c')};</script>\n  <script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>`);
+  if (html.includes('cdnjs')) throw new Error('index.html still asks cdnjs for something. Fix app/build.mjs.');
   return once(html, '<script type="module" src="src/main.js"></script>', '<script type="module" src="app.js"></script>\n  <script type="module" src="src/main.js"></script>');
 }
 const wanted = (html) => html.match(/three\.js\/(\d+\.\d+\.\d+)\//)?.[1];

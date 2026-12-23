@@ -48,8 +48,8 @@ export class Crabs {
     if (c.state !== 'swim' && c.state !== 'climb' && c.state !== 'steal') return ''; if (!this.open(c.p) && !c.cling && Math.random() < CONFIG.fight.dart) { c.cling = true; c.grip *= 2.1; if (c.state === 'steal') c.timer = Math.min(c.timer, 2.2); game.fx.clack(); game.darted('crab'); return 'dart'; }
     this.knock(c, null, game); return 'off';
   }
-  steal(c) { // off it goes with the egg
-    c.state = 'fall'; c.v.set(1.5, 1, 0); c.spin = 3; c.egg = true; }
+  steal(c) { // off it goes. It comes for the young, so there is no egg to be seen
+    c.state = 'fall'; c.v.set(1.5, 1, 0); c.spin = 3; }
   hear(list, game) { // a friend's screen: raiders come from the host
     const on = new Set(list.map((c) => c[0])); for (const [i, x, y, z, st, yaw] of list) { const c = this.list[i]; if (!c) continue; if (!c.raider) { c.raider = true; c.hp = 1; c.cling = false; c.p.set(x, y, z); c.state = 'climb'; game.raidNews('crab'); } if (st === 4 && !c.cling) { c.cling = true; game.darted('crab'); } c.to = [x, y, z]; c.yaw = yaw; if (st === 2 && c.state !== 'fall') this.knock(c, null, game); else if (c.state !== 'fall') { c.state = ['climb', 'steal', 'climb', 'swim', 'climb'][st] || 'climb'; c.up.set(st === 3 ? 0 : 1, st === 3 ? 1 : 0, 0); } }
     for (const c of this.list) if (c.raider && !on.has(c.i) && c.state !== 'fall') { c.raider = false; c.state = 'gone'; }
@@ -72,7 +72,7 @@ export class Crabs {
         const dy = n.y - 0.1 - c.p.y, dz = n.z - c.p.z, l = Math.hypot(dy, dz), go = Math.sin(c.t * 1.3 + c.i) > -0.45; c.walk = go ? c.grip : 0; c.up.set(1, 0, 0); c.p.x = W.wallX + 0.17 + 0.42 * clamp((1.3 - c.p.y) / 1.9, 0, 1);
         if (c.p.y < n.y - 1.1) { c.p.y += c.walk * dt * 0.9; c.p.z += clamp(dz, -1, 1) * c.walk * dt * 0.45; } else if (l > 0.32) { c.p.y += dy / l * c.walk * dt; c.p.z += dz / l * c.walk * dt; } else { c.state = 'steal'; c.timer = 4; }
         c.yaw = Math.atan2(dz, dy) * 0.5;
-      } else if (c.state === 'steal') { c.walk = 0.05; c.p.x = W.wallX + 0.05 - clamp(1 - c.timer / 4, 0, 1) * 0.25; if (c.timer <= 0) { this.steal(c); game.story.loseEgg(c); } }
+      } else if (c.state === 'steal') { c.walk = 0.05; c.p.x = W.wallX + 0.05 - clamp(1 - c.timer / 4, 0, 1) * 0.25; if (c.timer <= 0) { if (game.story.s.eggs > 1) this.steal(c); else this.knock(c, null, game); game.story.loseEgg(); } }
       else if (c.state === 'fall') { c.v.y -= 11 * dt; c.p.addScaledVector(c.v, dt); c.up.applyAxisAngle(V(0, 0, 1), (c.spin || 0) * dt).normalize(); if (c.p.y < U.uLevel.value - 0.1) { game.water.splash(c.p.x, c.p.z, 0.4); game.particles.spray(c.p.x, U.uLevel.value, c.p.z, 2, 8); game.fx.plop(); c.state = 'gone'; c.raider = false; c.egg = false; c.p.y = -99; } }
       if (c.raider && (c.state === 'swim' || c.state === 'climb' || c.state === 'steal') && c.cool <= 0) { // peck it off in passing, or jab from the doorway
         const home = me.perched && me.perched.kind === 'nest', d = me.pos.distanceTo(c.p);

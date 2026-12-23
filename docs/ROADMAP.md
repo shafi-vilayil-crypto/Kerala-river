@@ -36,7 +36,8 @@ In this order: each step is small and seen everywhere.
 - [ ] Calmer, truer greens: every tree its own tone, dry and young leaves among the old
 - [ ] Sharper shadows close by, softer ones far away (two shadow pictures instead of one)
 - [ ] Softer feathers for the sitting bird, seen from close up
-- [ ] Monsoon air: mist over the water at dawn, wet leaves and drips after rain
+- [x] Real rain: single drops in light rain, trees and river that sound different, drips afterwards, rare far thunder
+- [ ] Monsoon air: mist over the water at dawn, wet leaves
 - [ ] Houses, boats and the bridge weathered: moss, stains, faded paint
 - [ ] Rounder hills and fuller trees in the distance
 - [ ] Banks with roots, fallen leaves, foam and drifting twigs

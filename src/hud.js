@@ -1,6 +1,8 @@
 // DOM overlay. Everything the player reads lives here. Names come from other people, so they only
 // ever go in through textContent.
 import { CONFIG } from './config.js';
+import { TALES } from './tales.js';
+import { riverMap } from './map.js';
 import { levelOf, levelName, levelFrom, daysLeft, VALUE, WORKS, zoneOf, zoneMid, health, BLOOM } from './rules.js';
 import { nearestPlace } from './places.js';
 import { COLORS } from './friends.js';
@@ -19,7 +21,7 @@ export class HUD {
   wire(game) {
     this.game = game; const E = this.el;
     for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); if (game.state === 'title') return; if (b.dataset.open === 'board') game.refreshBoard(); this.open(b.dataset.open); game.state = 'card'; });
-    E.callMenu.replaceChildren(...Object.entries(CALLS).map(([k, c], i) => { const b = el('button'), w = el('span'); b.type = 'button'; b.dataset.say = k; w.append(el('b', '', c.ml), el('small', '', `${c.say} · ${c.en}`)); b.append(el('kbd', '', `${i + 1}`), w); return b; }));
+    E.callMenu.replaceChildren(...Object.entries(CALLS).map(([k, c], i) => { const b = el('button'), w = el('span'); b.type = 'button'; b.dataset.say = k; w.append(el('b', '', c.ml), el('small', '', `${c.say} · ${c.en}`)); b.append(el('kbd', '', `${i + 1}`), w); return b; })); { const b = el('button', 'own'), w = el('span'); b.type = 'button'; w.append(el('b', '', 'Write your own'), el('small', '', 'to your Realm')); b.append(el('kbd', '', '↵'), w); b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); E.callMenu.classList.remove('shown'); game.words.show(); }); E.callMenu.prepend(b); }
     this.wireVoice(game); window.addEventListener('resize', () => setTimeout(() => this.under(), 60)); // after the phone layout has settled
      $('callButton').addEventListener('click', () => { E.callMenu.classList.toggle('shown'); $('callButton').blur(); }); for (const b of document.querySelectorAll('[data-say]')) b.addEventListener('click', () => { E.callMenu.classList.remove('shown'); b.blur(); game.say(b.dataset.say); });
   }
@@ -40,7 +42,7 @@ export class HUD {
   banner(big, small, seconds = 6) { const B = this.el.banner; B.replaceChildren(el('b', '', big), el('span', '', small)); B.classList.add('shown'); this.under(); clearTimeout(this.bannerT); this.bannerT = setTimeout(() => { B.classList.remove('shown'); this.under(); }, seconds * 1000); }
   // short notes go below a long banner, not over it
   under() { const B = this.el.banner, T = $('toasts'); T.style.top = ''; if (!B.classList.contains('shown')) return; const low = B.getBoundingClientRect().bottom + 8; if (T.getBoundingClientRect().top < low) T.style.top = `${Math.round(low)}px`; }
-  stage(st) { this.banner(st.name, st.tell, 8); }
+  stage(st, s) { this.banner(st.name, st.tell, st.kind ? 10 : 8); if (s && s.tale && !s.stage && !s.got) this.toast(`${TALES[s.tale].name}. ${TALES[s.tale].open}`, '#ffe0b0'); }
   arrive(p) { this.banner(p.name, p.local || '', 3); }
   found(name, count) { this.toast(`New in your journal: ${name} (${count})`, '#b6f09c'); }
   news(list) { this.banner('While you were away', list.join(' · '), 9); }
@@ -48,7 +50,7 @@ export class HUD {
   update(game, dayLabel) {
     const { bird, story } = game, E = this.el, st = story.stage, s = story.s, T = (e, v) => { if (e.textContent !== v) e.textContent = v; };
     T(E.stageName, st.name); const how = story.tell(); T(E.got, how.text); E.got.classList.toggle('warn', !!how.warn); E.progressFill.style.width = `${100 * Math.min(1, how.full)}%`;
-    const kids = st.id === 'gift' || st.id === 'nest' ? -1 : s.eggs; if (kids !== this.kids) { this.kids = kids; E.eggs.replaceChildren(...(kids < 0 ? [] : [0, 1, 2].map((i) => el('i', i < kids ? '' : 'lost')))); } T(E.kids, kids < 0 ? `Season ${s.n}` : st.id === 'eggs' ? 'eggs' : 'young');
+    const kids = st.id === 'gift' || st.id === 'nest' || s.tale ? -1 : s.eggs; if (kids !== this.kids) { this.kids = kids; E.eggs.replaceChildren(...(kids < 0 ? [] : [0, 1, 2].map((i) => el('i', i < kids ? '' : 'lost')))); } T(E.kids, kids < 0 ? `Season ${s.n} · ${story.tale.name}` : st.id === 'eggs' ? 'eggs' : 'young');
     const R = game.litter.river; if (R) { const k = R.clean[zoneOf(bird.pos.z)]; T(E.purse, `${R.purse}`); E.here.firstChild.style.width = `${k * 100}%`; E.here.firstChild.style.background = tint(k); }
     T(E.score, `${game.team.score}`); T(E.clock, dayLabel); T(E.where, game.place ? game.place.name : '');
     const low = bird.inWater && !bird.floating || bird.breath < CONFIG.bird.breathSeconds - 0.1; E.breath.style.display = low ? 'block' : 'none'; if (low) { const f = bird.breath / CONFIG.bird.breathSeconds; E.breathFill.style.width = `${f * 100}%`; E.breathFill.className = f < 0.3 ? 'critical' : f < 0.6 ? 'low' : ''; }
@@ -122,7 +124,7 @@ export class HUD {
     const old = (d.realms || []).map((r, i) => { const c = el('div', `legacy${r.id === mine ? ' mine' : ''}`); c.append(el('em', '', `${i + 1}`), el('b', '', r.name), el('span', '', `Level ${r.level} · ${levelName(r.level)}`)); return c; });
     box.replaceChildren(...(d.teams.length ? list : [el('p', 'dim', 'No fish on the board yet this week. Bring the first one home.')]), this.realmTell(), ...(old.length ? [el('h3', '', 'Highest Realms of all time'), ...old] : []));
   }
-  realmTell() { const life = this.game.team.life || 0, lv = levelOf(life), next = levelFrom(lv + 1); return el('p', 'dim', `Your Realm is your family of kingfishers: one nest and all its birds. It is level ${lv}, ${levelName(lv)}, and needs ${next - life} more points for level ${lv + 1}. The weekly places change; the level stays for ever.`); }
+  realmTell() { const life = this.game.team.life || 0, lv = levelOf(life), next = levelFrom(lv + 1); return el('p', 'dim', `Your Realm is your family of kingfishers: one nest and all its birds. It is level ${lv}, ${levelName(lv)}, and needs ${next - life} more points for level ${lv + 1}${lv < 10 ? ', which opens a new place on the river' : ''}. The weekly places change; the level stays for ever.`); }
   river() { if (!$('page-river').hidden && this.game.state === 'card') this.page_river(); }
   page_river() {
     const g = this.game, r = g?.litter.river, box = $('page-river'); if (!r) return; const here = zoneOf(g.bird.pos.z), now = Date.now(), map = el('div', 'reach'); r.clean.forEach((k, i) => { const c = el('div', i === here ? 'here' : ''), b = el('i'); b.style.height = `${Math.max(k * 100, 6)}%`; b.style.background = tint(k); const w = (r.weed && r.weed[i]) || 0, u = el('u'); u.style.height = `${w > 0.08 ? Math.round(w * 40) : 0}%`; c.title = `${nameAt(zoneMid(i))}: ${Math.round(k * 100)}% clean${w > 0.08 ? `, ${Math.round(w * 100)}% under water hyacinth` : ''}`; c.append(u, b, el('span', '', i === here ? 'you' : '')); map.append(c); });
@@ -141,13 +143,13 @@ export class HUD {
   }
   page_journal() {
     const R = this.game.journal.rows, box = $('page-journal'), a = el('div', 'life'); for (const r of R.life) { const c = el('div', r.got ? '' : 'no'); c.append(el('b', '', r.got ? r.name : '?'), el('span', '', r.got ? `${r.local ? `${r.local} · ` : ''}${VALUE[r.k] ? `${VALUE[r.k]} point${VALUE[r.k] === 1 ? "" : "s"}. ` : ''}${r.text}` : 'Not met yet')); a.append(c); }
-    const p = el('p', 'dim', `Places visited: ${R.places.filter((q) => q.got).map((q) => q.name).join(', ') || 'none yet'}`); box.replaceChildren(a, p); this.show('journal', 'Your journal', `${this.game.journal.count} met on the river`, 'J or tap to close');
+    const p = el('p', 'dim', `Places visited: ${R.places.filter((q) => q.got).map((q) => q.name).join(', ') || 'none yet'}`); box.replaceChildren(riverMap(this.game), el('h3', '', 'Who lives here'), a, p); this.show('journal', 'Map and journal', `${this.game.journal.count} met on the river`, 'J or tap to close');
   }
   page_invite() {
     const g = this.game, box = $('page-invite'), on = g.net.online; if (!on) box.replaceChildren(el('p', '', 'The Realm server cannot be reached right now, so friends cannot join. Your own nest is kept on this device.'));
     else { const i = el('input'), b = el('button', 'main', navigator.share ? 'Send to a friend' : 'Copy the link'), n = el('p', 'dim', 'Up to four birds can fly together. Anyone with this link can join, so share it only with friends. The address of this page is the same link.'); i.readOnly = true; i.value = g.net.link; i.setAttribute('aria-label', 'Invite link'); b.type = 'button'; b.addEventListener('click', async () => { try { if (navigator.share) await navigator.share({ title: 'Ponman', text: `Come and fly with ${g.net.team}`, url: g.net.link }); else { await navigator.clipboard.writeText(g.net.link); b.textContent = 'Copied'; } } catch { i.focus(); i.select(); } }); box.replaceChildren(i, b, n); }
     this.show('invite', 'Fly with friends', g.net.team || '', matchMedia('(pointer: coarse)').matches ? 'Tap outside to close' : 'I or tap outside to close');
   }
-  season(d, by, game) { const w = ['The nest is empty', 'One young kingfisher is on the wing', 'Two young kingfishers are on the wing', 'All three are on the wing'][d.young] || ''; this.show('center', `Season ${d.n} complete`, `${w}${by ? `. Fish brought home: ${by}` : ''}`, 'The river falls, and she is calling again. Tap to go on'); if (game.state === 'play') game.state = 'card'; }
+  season(d, by, game) { const w = ['The nest is empty', 'One young kingfisher is on the wing', 'Two young kingfishers are on the wing', 'All three are on the wing'][d.young] || '', t = TALES[d.tale | 0] || TALES[0], next = TALES[((d.tale | 0) + 1) % TALES.length]; this.show('center', `Season ${d.n} complete`, `${t.over || w}${by ? `. Fish brought home: ${by}` : ''}`, `Next: ${next.name}${next.local ? `, ${next.local}` : ''}. ${next.open || 'The clouds are back, and she is calling again.'} Tap to go on`); if (game.state === 'play') game.state = 'card'; }
   hide() { this.el.overlay.className = 'hidden'; document.body.classList.remove('carded'); }
 }

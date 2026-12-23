@@ -39,6 +39,7 @@ export class Pad {
   // ---- what the phone sends: ['i', visit, number, tilting, x, y, look x, look y, held bits, presses so far]
   hear(m) {
     if (m.t === 'bye') { this.let(); this.sid = null; return this.changed(); }
+    if (m.t === 'words') { if (this.game.state === 'play') this.game.words.send(m.x); return; } // written on the phone; send() checks it
     if (!Array.isArray(m) || m[0] !== 'i' || !Number.isInteger(m[1]) || !Number.isInteger(m[2]) || !Array.isArray(m[9])) return; const now = performance.now(), fresh = m[1] !== this.sid;
     if (!fresh && m[2] <= this.seq) return; this.seq = m[2]; this.at = now; this.link.send(['e', m[2]], true); const I = this.game.input;
     const lx = num(m[6], -1e6, 1e6), ly = num(m[7], -1e6, 1e6), n = PRESSES.map((_, i) => (Number.isInteger(m[9][i]) ? m[9][i] : 0)); if (fresh) { this.sid = m[1]; this.lx = lx; this.ly = ly; this.n = n.map((v) => Math.min(v, 0)); this.changed(); }
@@ -68,7 +69,7 @@ export class Pad {
     const B = this.buzzed, buzz = b.wound > (B.wound || 0) + 0.02 ? 'hit' : b.carrying && !B.carrying ? 'catch' : b.inWater && !B.water && !b.floating ? 'splash' : b.perched && !B.perched ? 'land' : ''; this.buzzed = { wound: b.wound, carrying: b.carrying, water: b.inWater, perched: b.perched }; if (buzz && g.state === 'play') this.link.send({ t: 'buzz', k: buzz });
     if (now - this.toldAt < 120) return; const acts = [], C = document.body.classList, add = (id, k) => { const e = $(id); if (e && !e.hidden) acts.push([k, e.textContent]); };
     if (g.state === 'play') { if (g.home.here) { add('doorButton', 'sit'); add('turnButton', 'eat'); add('mateButton', 'letgo'); } else { if (C.contains('canSit')) add('sitButton', 'sit'); if (C.contains('canEat')) add('eatButton', 'eat'); if (C.contains('holding')) add('dropButton', 'letgo'); } }
-    const V = g.voice, s = { t: 'now', s: g.state === 'play' ? (b.netted ? 'net' : b.floating ? 'float' : g.home.here ? 'nest' : b.perched ? 'sit' : b.inWater ? 'dive' : 'fly') : g.state, a: acts, p: this.points, w: Math.round(100 - b.wound * 100), v: g.view, m: V.enabled ? (V.free ? (V.shut ? 'shut' : 'open') : 'hold') : '' }, j = JSON.stringify(s); if (j !== this.told || now - this.toldAt > 2000) { this.told = j; this.toldAt = now; this.link.send(s); }
+    const V = g.voice, s = { t: 'now', s: g.state === 'play' ? (b.netted ? 'net' : b.floating ? 'float' : g.home.here ? 'nest' : b.perched ? 'sit' : b.inWater ? 'dive' : 'fly') : g.state, a: acts, p: this.points, w: Math.round(100 - b.wound * 100), v: g.view, f: g.net.together ? 1 : 0, m: V.enabled ? (V.free ? (V.shut ? 'shut' : 'open') : 'hold') : '' }, j = JSON.stringify(s); if (j !== this.told || now - this.toldAt > 2000) { this.told = j; this.toldAt = now; this.link.send(s); }
   }
   get points() { const t = this.game.team.members.find((m) => m[0] === this.game.net.me || m[0] === 'me'); return t ? t[2] : 0; }
 }

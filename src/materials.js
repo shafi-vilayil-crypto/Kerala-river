@@ -20,6 +20,8 @@ export const U = {
   uFoul: { value: 0 },                                // how dirty the river is here, 0 … 1
   uBloom: { value: 0 },                               // water choked by hyacinth, 0 … 1
   uRain: { value: 0 },                                // 0 dry … 1 downpour
+  uMist: { value: 0 },                                // morning mist lying on the water, 0 … 0.03
+  uDry: { value: 0 },                                 // the dry months: straw-coloured grass, and some trees in yellow flower
   uDither: { value: 0 },                              // shifts see-through dots each frame, so they melt into a smooth fade
   uPeek: { value: new THREE.Vector4(0, -99, 0, 0) },  // where the sitting bird is; w: how far leaves in front of it fade
 };
@@ -42,7 +44,7 @@ export const LINE = /* glsl */`
 
 // The colour of distance: warm haze toward the sun in air, a teal-to-dark gradient under water.
 export const HAZE = /* glsl */`
-  uniform float uTime, uUnder, uDay, uFogK, uLevel, uRain, uFoul, uBloom; uniform vec4 uLens;
+  uniform float uTime, uUnder, uDay, uFogK, uLevel, uRain, uFoul, uBloom, uMist, uDry; uniform vec4 uLens;
   uniform vec3 uSunDir, uSunCol, uSkyTop, uSkyBot, uTeal, uAbyss;
   ${LINE}
   bool wet(vec3 d, vec3 eye){ return uLens.w > 0.5 ? overLine(d, eye) < 0.0 : uUnder > 0.5; }
@@ -65,8 +67,9 @@ export const HAZE = /* glsl */`
   vec3 haze(vec3 col, vec3 world, vec3 eye){
     vec3 d = world - eye; float L = length(d); d /= max(L, 1e-3);
     if (wet(d, eye)) return mix(waterCol(d), col, exp(-L * (vec3(0.050, 0.036, 0.038) + uFoul * 0.125 + uBloom * vec3(0.17, 0.19, 0.25))));
-    float k = 1.0 - exp(-L * uFogK * exp(-max(world.y, 0.0) * 0.006 * (1.0 - uRain)));
-    return mix(col, airCol(d), k * 0.92);
+    float k = 1.0 - exp(-L * uFogK * exp(-max(world.y, 0.0) * 0.006 * (1.0 - uRain)) - L * uMist * exp(-0.055 * (max(world.y, 0.0) + max(eye.y, 0.0))));
+    vec3 air = airCol(d); if (uMist > 0.0001) air = mix(air, vec3(dot(air, vec3(0.3, 0.5, 0.2))) * vec3(1.0, 1.0, 1.02), 0.45 * min(uMist * 60.0, 1.0)); // mist is paler than haze
+    return mix(col, air, k * 0.92);
   }
 `;
 
@@ -74,13 +77,13 @@ const MODES = { plain: 0, terrain: 1, leaf: 2, feather: 3, rock: 4, bank: 5, bar
 
 // surface({ color, map, … , mode, detail, scale, bump, wind, hole })
 export function surface(params = {}) {
-  const { mode = 'plain', detail = 0.25, scale = 3, bump = 0.02, wind = 0, hole = null, veil = -1, thin = 0, card = false, ...rest } = params;
+  const { blooms = false, mode = 'plain', detail = 0.25, scale = 3, bump = 0.02, wind = 0, hole = null, veil = -1, thin = 0, card = false, ...rest } = params;
   if (mode === 'bark' && !rest.map) { rest.map = T.bark; rest.normalMap = T.bark_n; }
   if (mode === 'leaf' && rest.map) rest.alphaToCoverage = true;
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, envMapIntensity: 0.62, ...rest });
   const own = { uDetail: { value: detail }, uScale: { value: scale }, uBump: { value: bump }, uWind: { value: wind }, uHole: { value: hole || new THREE.Vector3(0, -999, 0) }, uKeep: { value: 0 } };
   mat.userData.keep = own.uKeep;
-  const defs = `#define MODE ${MODES[mode]}\n${card ? '#define CARD\n' : ''}${wind ? '#define WIND\n' : ''}${hole ? '#define HOLE\n' : ''}${thin ? `#define THIN ${thin.toFixed(2)}\n` : ''}${veil >= 0 ? `#define VEIL ${veil}.0\n` : ''}`;
+  const defs = `#define MODE ${MODES[mode]}\n${card ? '#define CARD\n' : ''}${blooms ? '#define BLOOMS\n' : ''}${wind ? '#define WIND\n' : ''}${hole ? '#define HOLE\n' : ''}${thin ? `#define THIN ${thin.toFixed(2)}\n` : ''}${veil >= 0 ? `#define VEIL ${veil}.0\n` : ''}`;
   mat.fog = false; if (rest.normalMap) mat.normalScale.setScalar(params.relief || 1.2);
   if (mode === 'terrain') Object.assign(own, { tGrass: { value: T.leafy }, tLitter: { value: T.litter }, tSand: { value: T.sand }, tMud: { value: T.mud }, tRock: { value: T.rock }, tPebble: { value: T.pebbles }, tNoise: { value: T.ripple } });
   if (mode === 'bank') Object.assign(own, { tSoil: { value: T.laterite }, tSand: { value: T.sand } });
@@ -150,7 +153,7 @@ export function surface(params = {}) {
           // vColor holds masks: r = rock, g = forest floor, b = paddy
           float n = tn(vW.xz * 0.021) * 0.65 + tn(vW.xz * 0.063 + 0.3) * 0.35, nf = tn(vW.xz * 0.16 + vW.y * 0.11), ng = tn(vW.zx * 0.9 + vW.y * 0.7), slope = 1.0 - normalize(vWN).y; // noise read from a picture: far cheaper than computing it
           vec2 g = vW.xz; float pk = smoothstep(0.4, 0.6, tn(g * 0.017 + 0.6)); vec3 aN = abs(normalize(vWN));
-          vec3 grassC = patchy(tGrass, g / 2.4, pk) * vec3(0.50, 0.82, 0.33) * (0.65 + 0.7 * n);
+          vec3 grassC = patchy(tGrass, g / 2.4, pk) * vec3(0.50, 0.82, 0.33) * (0.65 + 0.7 * n); grassC = mix(grassC, dot(grassC, vec3(0.4, 0.5, 0.1)) * vec3(1.75, 1.32, 0.62), uDry * (0.35 + 0.45 * smoothstep(0.35, 0.65, n)));
           vec3 litter = patchy(tLitter, g / 2.1, pk) * vec3(0.62, 0.60, 0.46) * (0.7 + 0.6 * nf); litter = mix(litter, grassC * 0.85, smoothstep(0.34, 0.62, nf + n * 0.3) * 0.85);
           vec3 land = mix(mix(grassC, litter, clamp(vColor.g * 1.15, 0.0, 1.0)), patchy(tMud, g / 1.6, pk) * vec3(0.60, 0.52, 0.36), vColor.b);
           vec3 rk = (aN.x > aN.z ? patchy(tRock, vW.zy / 3.4, pk) : patchy(tRock, vW.xy / 3.4, pk)); rk = mix(rk, patchy(tRock, g / 3.4, pk), smoothstep(0.55, 0.8, aN.y));
@@ -188,6 +191,13 @@ export function surface(params = {}) {
             thin = 1.0;
             diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.86)) * vec3(0.66, 0.92, 0.44) * (0.70 + 0.5 * vSeed); diffuseColor.r *= 0.72 + 0.5 * fract(vSeed * 7.3);
             if (vW.y < uLevel - 0.05) { float ill = max(uFoul * 0.7, uBloom); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.5)) * vec3(0.62, 0.50, 0.22) + vec3(0.012, 0.010, 0.004), ill); thin *= 1.0 - 0.7 * ill; } // water plants under dirt: brown and furred
+            if (uDry > 0.01 && vW.y > uLevel) { float gr = dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1));
+              #ifdef BLOOMS
+                float own = fract(vSeed * 13.7), leafy = smoothstep(-0.01, 0.03, diffuseColor.g - diffuseColor.r); diffuseColor.rgb = mix(diffuseColor.rgb, own > 0.90 ? vec3(2.9, 1.95, 0.10) * (gr + 0.03) : gr * vec3(1.45, 1.15, 0.42), uDry * leafy * (own > 0.90 ? smoothstep(0.42, 0.55, nd + 0.12) : own < 0.35 ? 0.55 : 0.15)); // golden konna, teak losing its green, and the rest hardly changed
+              #else
+                diffuseColor.rgb = mix(diffuseColor.rgb, gr * vec3(1.5, 1.2, 0.5), uDry * 0.28);
+              #endif
+            }
             // keep leaf edges from thinning out at a distance
             diffuseColor.a = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0) * step(0.18, diffuseColor.a);
           #elif MODE == 3

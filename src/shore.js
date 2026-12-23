@@ -6,7 +6,7 @@ import { channelCenter, channelHalf, gorge } from './river.js';
 import { surface, U } from './materials.js';
 import { CONFIG } from './config.js';
 import { terrainH, merge } from './world.js';
-import { rail } from './perches.js';
+import { rail, Rail } from './perches.js';
 import { PLACES } from './places.js';
 import { factory, drain } from './factory.js';
 import { home, buildIslet } from './kerala.js';
@@ -52,11 +52,17 @@ export function canoe(k, world, x, z, ry, y, L = 6.4) {
   perch(world, x + Math.sin(ry) * L * 0.46, y + 0.80, z + Math.cos(ry) * L * 0.46, 0.7);
 }
 
+// a boat that is tied up: it rises and falls with the river, and lies on the mud when the water has gone
+export function moor(world, x, z, ry, parts, rails, mat, draught = 0.1) {
+  const g = new THREE.Group(), m = new THREE.Mesh(merge(parts), mat); m.castShadow = m.receiveShadow = true; g.add(m); g.position.set(x, 0, z); g.rotation.y = ry; world.scene.add(g); world.solid.mover(g, 'boat'); for (const r of rails) world.rails.push(new Rail(r.p, { frame: g })); (world.afloat = world.afloat || []).push({ g, bed: terrainH(x, z) + draught }); return g;
+}
+let hullM = null;
+
 // kadavu: laterite steps where a village bathes, washes and ties up its boats
 function ghat(world, z, { side }) {
   const k = new Kit(world), rng = mulberry32(z + 999), c = channelCenter(z), h = channelHalf(z); for (let i = 0; i < 13; i++) { const d = 4.2 - i * 0.55, x = c + side * (h + d), y = 1.35 - i * 0.22; for (let j = 0; j < 7; j++) k.box(0.60, 0.9, 0.92, x, y - 0.45 + (rng() - 0.5) * 0.02, z - 2.8 + j * 0.935, [0x9a5a3a, 0x8a4e34, 0xa56a48][Math.floor(rng() * 3)]); }
   for (const s of [-1, 1]) { k.box(7.4, 0.5, 0.5, c + side * (h + 1.2), 0.75, z + s * 3.6, 0x8c8474); rail(world, [V(c + side * (h + 4.2), 1.0, z + s * 3.6), V(c + side * (h - 2.4), 1.0, z + s * 3.6)]); k.box(0.7, 1.5, 0.7, c + side * (h + 4.6), 1.6, z + s * 3.6, 0xb7ad98); k.box(0.86, 0.12, 0.86, c + side * (h + 4.6), 2.4, z + s * 3.6, 0xb7ad98); perch(world, c + side * (h + 4.6), 2.46, z + s * 3.6, 0.8); }
-  k.box(1.1, 0.5, 0.8, c + side * (h - 0.6), 0.1, z - 1.9, 0x807a70); for (const [dz, d, r] of [[5.4, -1.8, 0.35], [-5.8, -2.1, -0.2], [7.2, -2.4, 0.15]]) canoe(k, world, c + side * (h + d), z + dz, r, 0.02); for (const dz of [4.0, -4.4]) { const x = c + side * (h - 2.9); k.rod(V(x, -2.5, z + dz), V(x + 0.05, 1.5, z + dz), 0.06, 0.05, 0x7d6a4c); perch(world, x + 0.05, 1.5, z + dz, 0.7); } k.done({ detail: 0.5, bump: 0.02 });
+  k.box(1.1, 0.5, 0.8, c + side * (h - 0.6), 0.1, z - 1.9, 0x807a70); for (const [dz, d, r] of [[5.4, -1.8, 0.35], [-5.8, -2.1, -0.2], [7.2, -2.4, 0.15]]) { const parts = [], w = { rails: [], perches: [] }; canoe({ add: (geo, color, matrix) => { geo.deleteAttribute('uv'); parts.push({ geo, color: C(color), matrix }); } }, w, 0, 0, 0, 0.02); hullM = hullM || surface({ vertexColors: true, detail: 0.35, scale: 2.4, bump: 0.012 }); moor(world, c + side * (h + d), z + dz, r, parts, w.rails, hullM); } for (const dz of [4.0, -4.4]) { const x = c + side * (h - 2.9); k.rod(V(x, -2.5, z + dz), V(x + 0.05, 1.5, z + dz), 0.06, 0.05, 0x7d6a4c); perch(world, x + 0.05, 1.5, z + dz, 0.7); } k.done({ detail: 0.5, bump: 0.02 });
 }
 
 const tiles = (k, w, d, h, x, y, z, ry, tone) => { const N = 9; for (let i = 0; i < N; i++) { const u = i / N, v = 1 - u * 0.94; k.add(new THREE.BoxGeometry(w * v, h / N * 0.55, d * v), i % 2 ? tone : 0x7c3a26, at(x, y + h * u, z, ry)); } };

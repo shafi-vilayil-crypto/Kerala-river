@@ -16,16 +16,18 @@ import { loadAssets } from './assets.js';
 import { Net, keep } from './net.js';
 import { door } from './door.js';
 import { Story } from './story.js';
+import { Spots } from './spots.js';
 import { Friend, Mate, Fledgling, pack, COLORS } from './friends.js';
 import { Journal } from './journal.js';
 import { Litter, NAMES } from './litter.js';
-import { points, today, zoneOf, fishShare, WORKS, LITTER_POINTS, FREE_POINTS, STEAL_POINTS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, crash, KEEPER_POINTS, levelName, grand } from './rules.js';
+import { points, today, zoneOf, fishShare, WORKS, LITTER_POINTS, FREE_POINTS, STEAL_POINTS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, crash, KEEPER_POINTS, levelName, levelOf, grand } from './rules.js';
 import { gorge, channelCenter, channelHalf } from './river.js';
 import { nearestPlace } from './places.js';
 import { CALLS } from './calls.js';
 import { NestLife } from './nestlife.js';
 import { Voice } from './voice.js';
 import { fresh } from './fresh.js';
+import { Words } from './words.js';
 import { Perches } from './perches.js';
 import { Skill } from './skill.js';
 import { Eyes, VIEWS, VIEW_TOLD } from './view.js';
@@ -96,7 +98,7 @@ class Game {
     this.home = new NestLife(this); this.camDir = new THREE.Vector3(0, 0, 1); this.camYaw = 0; this.camPitch = 0; this.camBack = 1.4; this.camUp = 0.5; this.inside = 0; this.frameMs = 16; this.slowFrames = 0;
     this.view = VIEWS.includes(keep.read('view', '')) ? keep.read('view', '') : 'bird'; this.eyes = new Eyes(this.scene, this.bird.look); this.friends = new Map(); this.flock = [this.bird]; this.pings = []; this.team = { score: 0, seasons: 0, members: [] };
     this.litter = new Litter(this.world); this.twigs = new Twigs(this.world); this.hyacinth = new Hyacinth(this.world); this.wind = new Wind(this.scene || this.world.scene); this.deep = new Deep(this.world, (k) => [this.creatures.held[k] || this.creatures.held.paral, this.creatures.mat]); this.fishers = new Fishers(this.world, (k) => [this.creatures.held[k], this.creatures.mat]); this.outfalls = new Outfalls(this.world); this.eagle = new Eagle(this.world); this.farm = new Farm(this.world, this.creatures); this.chakara = new Chakara(this.world, this.creatures); this.bird.gulpFx = this.fx; this.mate = new Mate(this.scene, this.world); this.young = new Fledgling(this.scene); this.journal = new Journal(this); this.net = new Net(this.wires());
-    this.voice = new Voice({ send: (d, to) => this.net.send(to ? { t: 'v', to, d } : { t: 'v', d }), sound: (ids, b) => this.net.sendSound(ids, b), ctx: () => this.fx.ctx, changed: (soft) => { this.fx.duck(this.voice.someone || (!this.voice.free && this.voice.live)); this.hud.voice(this, soft); }, trouble: (id) => this.toast(`Voice could not reach ${this.nameOf(id)}. Some networks block it; the calls still work.`, '#ffd27a') }); this.story = new Story(this);
+    this.voice = new Voice({ send: (d, to) => this.net.send(to ? { t: 'v', to, d } : { t: 'v', d }), sound: (ids, b) => this.net.sendSound(ids, b), ctx: () => this.fx.ctx, changed: (soft) => { this.fx.duck(this.voice.someone || (!this.voice.free && this.voice.live)); this.hud.voice(this, soft); }, trouble: (id) => this.toast(`Voice could not reach ${this.nameOf(id)}. Some networks block it; the calls still work.`, '#ffd27a') }); this.spots = new Spots(this); this.story = new Story(this);
     this.voice.loud(this.levels.voice / 100); this.voice.free = keep.read('talk', '') === 'open'; this.reset(); this.story.load(keep.read('season', null)); this.story.of = keep.read('seasonOf', null); this.state = 'title'; this.phone = new Phone(this); this.hud.wire(this); this.hud.showTitle(); this.refreshBoard();
     window.addEventListener('blur', () => this.voice.hold(false)); // a held key would stay down behind another window; an open call goes on until the page is hidden
     document.addEventListener('visibilitychange', () => { this.voice.rest(document.hidden || this.state === 'title'); this.net.send({ t: 'away', v: document.hidden }); this.last = performance.now(); });
@@ -104,7 +106,7 @@ class Game {
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.last = performance.now();
-    this.wall = 0; this.newer = fresh(); this.watchPicture(); this.pad = new Pad(this); document.getElementById('padButton').addEventListener('click', () => this.pad.open());
+    this.wall = 0; this.newer = fresh(); this.words = new Words(this); this.watchPicture(); this.pad = new Pad(this); document.getElementById('padButton').addEventListener('click', () => this.pad.open());
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -127,12 +129,12 @@ class Game {
       elsewhere: () => this.toast('You are flying in another tab, so this one flies alone', '#ffd27a'),
       alone: () => this.hud.team(this), offline: () => { setTimeout(() => this.newer(), 4000); this.roster([], this.net.host); this.toast('The line dropped. You can keep flying.', '#ffd27a'); this.creatures.becomeHost(); },
       roster: (on, before) => this.roster(on, before),
-      score: (m) => { this.team = m; this.hud.team(this); clearTimeout(this.boardSoon); this.boardSoon = setTimeout(() => this.refreshBoard(), 1500); },
+      score: (m) => { this.team = m; this.spots.rise(levelOf(m.life || 0)); this.hud.team(this); clearTimeout(this.boardSoon); this.boardSoon = setTimeout(() => this.refreshBoard(), 1500); },
       pose: (id, p) => { const f = this.friends.get(id); if (f) f.hear(p); },
       animals: (m) => { if (this.net.guest) this.creatures.hear(m, this); },
       season: (s) => { if (this.net.guest) { const day = s.day; this.story.s = this.story.fit(s); if (day !== undefined && Math.abs(day - this.dayT) > 0.02) this.dayT = day; } },
       river: (r) => this.riverIs(r), lost: (n) => this.lostPoints(n), skill: (n) => n < 0 ? this.hud.pop(n, 'Crash', this.bird.pos, this.camera, this.phone.chips.score.n) : this.hud.pop(n, this.fineText, this.bird.pos, this.camera, this.phone.chips.score.n), bonus: (n, to) => this.bonus(n, to), level: (n) => this.levelUp(n),
-      say: (id, k, at) => this.heard(id, k, at), voice: (id, d) => this.voice.hear(id, d), sound: (id, b) => this.voice.sound(id, b),
+      say: (id, k, at) => this.heard(id, k, at), words: (id, x) => this.words.hear(id, x), voice: (id, d) => this.voice.hear(id, d), sound: (id, b) => this.voice.sound(id, b),
       act: (id, a, d) => { if (a === 'take') this.creatures.take(d.id); else if (a === 'pick') this.litter.pick(d.id); else if (a === 'litter') this.toast(`${this.nameOf(id)} took litter back to people. +${LITTER_POINTS}`, '#b6f09c'); else if (a === 'work') this.toast(`${this.nameOf(id)} paid for: ${WORKS[d.w]?.name || 'a clean-up'}`, '#b6f09c'); else if (a === 'rob') { if (d.who === this.net.me) this.robbedBy(d.by); else this.toast(`A ${d.by.toLowerCase()} stole ${this.nameOf(d.who)}'s fish!`, '#ffd27a'); } else if (a === 'done') this.seasonDone(d); else if (a === 'cold') { this.fx.eggLost(); this.toast('An egg went cold. It will not hatch', '#ff9a8a'); } else if (a === 'mate') this.toast('Your mate led the last ones out', '#ffe08a'); else if (a === 'flop') this.toast(`${this.nameOf(id)} belly-flopped. ${d.s}/10`, '#ffd27a'); else if (a !== 'season' && a !== 'step') this.story.happened(id, a, d); },
     };
   }
@@ -147,8 +149,8 @@ class Game {
     const t = today(Date.now()); setTimeout(() => this.stageBegan(this.story.stage), 600); setTimeout(() => this.toast(`${t.news}. ${this.fishName(t.fish)} earn 2 extra today.`, '#cfe6ea'), 9000);
   }
   // a level of the season is done, and the Realm itself may rise
-  bonus(n, to) { setTimeout(() => this.toast(`${['', 'She is yours', 'The nest is ready', 'They have hatched', 'The young can fly', 'Season complete'][to] || 'Well done'}! +${n} for every bird`, '#ffe08a'), 900); }
-  levelUp(n) { setTimeout(() => { this.fx.win(); this.hud.banner(`Your Realm is now level ${n}`, `${levelName(n)}. This level is your legacy: it never goes down, whatever the weekly board says.`, 9); }, 5200); }
+  bonus(n, to) { const s = this.story.s, was = s.tale ? to === 5 ? 'Season complete' : to > 0 && this.story.tale.stages[to - 1].done : null; setTimeout(() => this.toast(`${was || ['', 'She is yours', 'The nest is ready', 'They have hatched', 'The young can fly', 'Season complete'][to] || 'Well done'}! +${n} for every bird`, '#ffe08a'), 900); }
+  levelUp(n) { const spot = this.spots.opened(n); this.spots.rise(n); setTimeout(() => { this.fx.win(); this.hud.banner(`Level ${n}: ${spot ? `${spot.name} is open` : levelName(n)}`, spot ? `${spot.tell} The light on your screen shows the way.` : 'This level is your legacy: it never goes down, whatever the weekly board says.', 11); }, 5200); }
   gathered(q) { this.bird.carry(this.twigs.held(q.kind), { kind: q.kind, litter: true, stuff: true, name: q.kind }); this.story.act('twig', { id: q.id }); this.fx.noise(0.1, 2400, 1.5, 0.1, 1200); if (!this.lesson('build')) this.toast(`A ${q.kind}. Bring it into the nest`, '#b6f09c'); }
   fishName(k) { return { paral: 'Paral', manjakoori: 'Manjakoori', karimeen: 'Karimeen', varaal: 'Varaal', kuyil: 'Kuyil', chemmeen: 'Chemmeen', thilapia: 'Thilapia' }[k]; }
   async refreshBoard() { const d = await this.net.board(); this.boardData = d; this.world.board.draw(d); this.hud.board(d, this); }
@@ -194,7 +196,7 @@ class Game {
   }
   eatKey() {
     const b = this.bird, what = this.meal, c = b.carrying; if (!what) { if (c && !c.litter && b.perched && !c.alive && !b.swallow) this.toast('You are strong. Take it home, or leave it on the bridge'); else if (c && !c.litter && !b.perched) this.toast('Land first, then eat'); return; }
-    if (what === 'Leave') { b.dropFish(); this.story.act('shelve', { k: c.kind, w: c.weak ? 1 : c.ripe ? 2 : c.young ? 3 : 0 }); this.fx.plop(); return; }
+    if (what === 'Leave' && c.rescue !== undefined) return this.toast('It needs water, not a shelf!', '#ffd27a'); if (what === 'Leave') { b.dropFish(); this.story.act('shelve', { k: c.kind, w: c.weak ? 1 : c.ripe ? 2 : c.young ? 3 : 0 }); this.fx.plop(); return; }
     if (what === 'Take') { const [k, w] = this.story.s.shelf[this.story.s.shelf.length - 1]; this.creatures.give(b, k, w === 2 ? 'ripe' : w === 3 ? 'young' : ''); Object.assign(b.carrying, { alive: 0, weak: w === 1 || w === true, dry: true }); this.story.act('unshelve', { k, w }); if (this.net.guest) this.story.s.shelf = this.story.s.shelf.slice(0, -1); // gone at once here, before the host answers
       if (b.wound <= 0.02) return this.toast('You take it along'); }
     const f = b.carrying; this.eating = f.weak ? 0.03 : f.sick ? 0.05 : (CONFIG.heal[f.kind] || 0.1) * (f.young ? 0.5 : 1); if (f.young && !f.weak) { this.net.act('small'); this.tooSmall(); } b.eat();
@@ -212,7 +214,7 @@ class Game {
   }
   // Letting a fish go. A starved one recovers if the water is open, one full of eggs wants the shallows.
   letGo() {
-    const b = this.bird, c = b.carrying, p = b.pos, wet = this.water.over(p.x, p.z); b.dropFish(); if (wet) { this.water.splash(p.x, p.z, 0.25); this.fx.plop(); }
+    const b = this.bird, c = b.carrying, p = b.pos, wet = this.water.over(p.x, p.z); b.dropFish(); if (!c.litter && this.story.tasks.dropped(c, p, wet)) { if (wet) { this.water.splash(p.x, p.z, 0.25); this.fx.plop(); } return; } if (wet) { this.water.splash(p.x, p.z, 0.25); this.fx.plop(); }
     if (wet && c.young && !c.weak) { this.fx.chirp(60); return this.toast('It swims off. Let it grow up', '#b6f09c'); }
     if (wet && c.ripe && !c.weak) {
       if (c.dry) return this.toast('She was out of the water too long', '#ffd27a'); if (this.hyacinth.choke(p.z) > 0.15) return this.toast('No air for her eggs here. Take the next one away from the weeds', '#ffd27a');
@@ -259,7 +261,7 @@ class Game {
   fed(who, d, mine) {
     if (d.weak) { const st = this.story.stage.id, name = this.nameOf(who); this.mate.cross = 12; this.mate.call = 0; this.fx.alarm(); if (mine) this.shake = 0.3; return this.toast(mine ? (st === 'gift' ? 'A starved fish? She throws it back and turns away! One gift lost' : st === 'nest' || st === 'eggs' ? 'She is furious: a starved fish!' : 'She will not let the young eat a starved fish! One point lost') : `${name} brought a starved fish. She is furious!`, '#ff9a8a'); }
     if (d.young) return mine ? this.tooSmall() : this.toast(`${this.nameOf(who)} brought a fish that was too small`, '#ffd27a');
-    const v = points(d.k, d.planned && this.net.together, Date.now(), d.sick || d.ripe) + (d.stolen ? STEAL_POINTS : 0) + (d.kp ? KEEPER_POINTS : 0), n = (this.fishName(d.k) || 'fish').toLowerCase(), st = this.story.stage.id, whom = st === 'gift' || st === 'nest' ? 'your mate' : st === 'chicks' || st === 'flood' ? 'the young' : 'the nest'; this.fx.feed(); this.mate.joy = 1.5;
+    const v = points(d.k, d.planned && this.net.together, Date.now(), d.sick || d.ripe) + (d.stolen ? STEAL_POINTS : 0) + (d.kp ? KEEPER_POINTS : 0), n = (this.fishName(d.k) || 'fish').toLowerCase(), st = this.story.stage.id, whom = st === 'gift' || st === 'nest' ? 'your mate' : st === 'chicks' || st === 'flood' ? 'the young' : this.story.stage.whom || (this.story.nursery ? 'the nest' : 'your mate'); this.fx.feed(); this.mate.joy = 1.5;
     if (d.k === 'chemmeen') { // her favourite: a kiss, hearts, and strength for the one who brought it
       const b = mine ? this.bird : this.friends.get(who); if (b) this.mate.love(b); if (!mine) return this.toast(`${this.nameOf(who)} brought a chemmeen, and she gives a kiss! +${v}`, '#ff9ec4');
       this.bird.wound = Math.max(0, this.bird.wound - CONFIG.heal.chemmeen); if (this.bird.wound < 0.02) this.bird.wound = 0; this.bird.loved = CONFIG.kiss.loved;
@@ -321,7 +323,7 @@ class Game {
   }
 
   update(raw) {
-    const input = this.input; this.pad.update(); this.talkKey(input); if (input.once('phone')) this.pad.open();
+    const input = this.input; this.pad.update(); this.words.update(); this.talkKey(input); if (input.once('phone')) this.pad.open();
     if (input.once('mute')) { this.setMuted(!this.fx.muted); this.toast(this.fx.muted ? 'Muted' : 'Sound on'); }
     if (input.once('view')) this.setView(VIEWS[(VIEWS.indexOf(this.view) + 2) % 3]); // from the whole bird to its eyes, then to the river alone
     if (input.once('quality')) { const q = ['high', 'medium', 'low'], n = q[(q.indexOf(this.pipeline.quality) + 1) % 3]; this.fixedQuality = true; this.pipeline.setQuality(n); this.toast(`Picture quality: ${n}`); }
@@ -337,7 +339,7 @@ class Game {
       else if (input.once('settings')) { this.hud.open('settings'); this.state = 'card'; }
       else if (input.once('invite')) { this.hud.open('invite'); this.state = 'card'; }
       // 1, 2 and 3 choose the view. While the list of calls is open, the numbers call.
-      const calls = this.hud.el.callMenu.classList; if (input.once('calls')) calls.toggle('shown'); Object.keys(CALLS).forEach((k, i) => { if (!input.once(`say${i + 1}`)) return; if (calls.contains('shown')) { calls.remove('shown'); this.say(k); } else if (i < 3) this.setView(VIEWS[i]); else calls.add('shown'); });
+      const calls = this.hud.el.callMenu.classList; if (input.once('calls')) calls.toggle('shown'); Object.keys(CALLS).forEach((k, i) => { if (!input.once(`say${i + 1}`)) return; if (calls.contains('shown')) { calls.remove('shown'); this.say(k); } else if (i < 3) this.setView(VIEWS[i]); else calls.add('shown'); }); if (input.once('start')) { calls.remove('shown'); this.words.show(); }
     } else if (this.state !== 'title' && (begin || input.once('pause') || input.once('help') || input.once('board') || input.once('journal') || input.once('river') || input.once('invite') || input.once('settings'))) { this.state = 'play'; this.hud.hide(); }
     if (this.state !== 'play' && this.state !== 'title' && !this.net.together) return;
 
@@ -350,8 +352,8 @@ class Game {
     this.perches.look(this.bird, U.uLevel.value, dt); if (this.bird.goHome = this.state === 'play' && this.bird.seesHome(this.world.nest, this.perches.target)) this.perches.target = null; for (const f of this.friends.values()) f.follow(dt, this);
     this.creatures.update(dt, this.bird, this);
     this.creatures.tryCatch(this.bird, this); this.struggle(dt);
-    if (this.state !== 'title') this.story.update(dt); const st = this.story.stage.id, nestShows = this.world; nestShows.hatched = this.story.hatched; nestShows.eggs = st === 'gift' || st === 'nest' ? 0 : this.story.left; nestShows.built = this.story.s.built || this.story.s.stage > 1 ? 8 : st === 'nest' ? this.story.s.got : 0; nestShows.heat = st === 'eggs' ? this.story.s.heat : 1; nestShows.mad = approach(nestShows.mad || 0, this.story.angry ? 1 : 0, 2, dt); nestShows.grown = st === 'flood' ? 1 : st !== 'chicks' ? 0 : clamp(this.story.s.got / 24, 0, 0.8);
-    this.litter.update(dt, this); this.twigs.update(dt, this); this.hyacinth.update(dt, this.camera, this.pipeline.quality); this.deep.update(dt, this); this.fishers.update(dt, this); this.outfalls.update(dt, this); updateHouseboat(this.world, dt, this); this.chakara.update(dt, this); this.eagle.update(dt, this); this.farm.update(dt, this); this.strength(dt); this.mate.update(dt, this, st !== 'eggs'); this.kickBall(dt); this.talk(raw);
+    if (this.state !== 'title') this.story.update(dt); const st = this.story.stage.id, nestShows = this.world; nestShows.hatched = this.story.hatched; nestShows.eggs = st === 'gift' || st === 'nest' || !this.story.nursery ? 0 : this.story.left; nestShows.built = !this.story.nursery || this.story.s.built || this.story.s.stage > 1 ? 8 : st === 'nest' ? this.story.s.got : 0; nestShows.heat = st === 'eggs' ? this.story.s.heat : 1; nestShows.mad = approach(nestShows.mad || 0, this.story.angry ? 1 : 0, 2, dt); nestShows.grown = st === 'flood' ? 1 : st !== 'chicks' ? 0 : clamp(this.story.s.got / 24, 0, 0.8);
+    this.spots.update(dt); this.litter.update(dt, this); this.twigs.update(dt, this); this.hyacinth.update(dt, this.camera, this.pipeline.quality); this.deep.update(dt, this); this.fishers.update(dt, this); this.outfalls.update(dt, this); updateHouseboat(this.world, dt, this); this.chakara.update(dt, this); this.eagle.update(dt, this); this.farm.update(dt, this); this.strength(dt); this.mate.update(dt, this, st !== 'eggs'); this.kickBall(dt); this.talk(raw);
     this.particles.update(dt, this.water);
     this.checkNest(dt);
     this.home.step(raw); const home = this.home.here && !this.home.door;
@@ -381,7 +383,7 @@ class Game {
   }
 
   // what the water sounds like where the bird is
-  riverHere() { const p = this.bird.pos; return { t: this.dayT, works: nearWorks(p, this.world.chimneys), rain: this.story.rain, rock: gorge(p.z), bank: Math.abs(Math.abs(p.x - channelCenter(p.z)) - channelHalf(p.z)), flood: this.story.stage.id === 'flood' ? 0.6 : this.story.rain * 0.3 }; }
+  riverHere() { const p = this.bird.pos; return { t: this.dayT, works: nearWorks(p, this.world.chimneys), rain: this.story.rain, rock: Math.max(gorge(p.z), this.spots.roar), bank: Math.abs(Math.abs(p.x - channelCenter(p.z)) - channelHalf(p.z)), flood: Math.max(this.story.stage.id === 'flood' ? 0.6 : this.story.rain * 0.3, this.spots.roar * 0.9) }; }
 
   // Tell the others where we are, and, for the host, where the animals are.
   talk(raw) {
@@ -419,7 +421,7 @@ class Game {
         pts.push(k ? { at: k.p.clone(), kind: 'prawn', label: 'Chemmeen', color: '#ffb98a' } : { at: V3(q.x, U.uLevel.value + (d > 14 ? 1.2 : 0.2), q.z), kind: 'prawn', label: `Chemmeen spotted · ${Math.round(d)} m`, color: '#ffb98a' });
       }
       { const shelf = (this.story.s.shelf || []).length, lame = b.carrying && !b.carrying.litter && [...this.friends.values()].some((f) => f.unwell); if ((b.wound > 0.15 && shelf && !b.carrying) || lame) pts.push({ at: this.deep.trayAt.clone(), kind: 'bin', label: `${lame ? 'Leave it for your friend' : 'Fish on the bridge'} ${Math.round(this.deep.trayAt.distanceTo(b.pos))} m`, color: '#b6f09c' }); }
-      this.farm.points(b, pts); this.chakara.points(b, pts);
+      this.story.tasks.points(b, pts); this.spots.points(b, pts); this.farm.points(b, pts); this.chakara.points(b, pts);
       for (const p of this.pings) pts.push({ at: p.at, kind: 'ping', label: p.label, color: p.color });
     }
     this.pings = this.pings.filter((p) => (p.t -= 1 / 60) > 0); this.hud.pointers(pts, this.camera);

@@ -3,6 +3,7 @@
 import { Link, PAD_CODE, HOLDS, PRESSES, padKey } from './padlink.js';
 import { CALLS } from './calls.js';
 import { lock } from './lock.js';
+import { tidy, WORDS_MAX } from './rules.js';
 
 lock('header button, #front button, #sheet button', '#front, #sheet');
 
@@ -44,8 +45,9 @@ setInterval(draw, 400);
 // ---- buttons
 for (const k of ['flap', 'dive']) { const b = $(k), off = () => { b.classList.remove('on'); hold(k, false); }; b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); hold(k, true); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off); }
 $('viewButton').addEventListener('click', () => press('view')); $('tiltButton').addEventListener('click', () => (tilting ? setTilt(false) : askTilt()));
-function sheet(list) { const s = $('sheet'), shut = () => { s.hidden = true; hold('talk', false); }, x = el('button', 'shut', 'Close'); x.type = 'button'; x.addEventListener('click', shut); s.replaceChildren(...list.map(([k, name, small]) => { const b = el('button', '', name); b.type = 'button'; if (small) b.append(el('small', '', small)); if (k === 'talk' && now.m === 'hold') { b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); hold('talk', true); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => hold('talk', false)); } else b.addEventListener('click', () => { shut(); if (k === 'level') level = null; else press(k); }); return b; }), x); s.hidden = false; }
-$('callsButton').addEventListener('click', () => sheet([...Object.values(CALLS).map((c, i) => [`say${i + 1}`, c.ml, c.en]), ...(now.m ? [['talk', now.m === 'hold' ? 'Hold to talk' : now.m === 'shut' ? 'Unmute' : 'Mute me', 'the computer’s microphone']] : [])]));
+function sheet(list) { const s = $('sheet'), shut = () => { s.hidden = true; hold('talk', false); }, x = el('button', 'shut', 'Close'); x.type = 'button'; x.addEventListener('click', shut); s.replaceChildren(...list.map(([k, name, small]) => { const b = el('button', '', name); b.type = 'button'; if (small) b.append(el('small', '', small)); if (k === 'talk' && now.m === 'hold') { b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); hold('talk', true); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => hold('talk', false)); } else b.addEventListener('click', () => { shut(); if (k === 'level') level = null; else press(k); }); return b; }), x); s.hidden = false; return shut; }
+$('callsButton').addEventListener('click', () => { const shut = sheet([...Object.values(CALLS).map((c, i) => [`say${i + 1}`, c.ml, c.en]), ...(now.m ? [['talk', now.m === 'hold' ? 'Hold to talk' : now.m === 'shut' ? 'Unmute' : 'Mute me', 'the computer’s microphone']] : [])]); if (now.f) writing(shut); });
+function writing(shut) { const f = el('form'), i = el('input'), b = el('button', '', 'Send'); i.type = 'text'; i.maxLength = WORDS_MAX; i.placeholder = 'Write to your Realm'; i.enterKeyHint = 'send'; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Your message'); b.type = 'submit'; f.append(i, b); f.addEventListener('submit', (e) => { e.preventDefault(); const t = tidy(i.value); i.blur(); shut(); if (t && link) link.send({ t: 'words', x: t }); }); $('sheet').prepend(f); }
 $('moreButton').addEventListener('click', () => sheet([['pause', 'Rest'], ['river', 'River'], ['board', 'Realms'], ['journal', 'Journal'], ['help', 'How to fly'], ['mute', 'Sound on or off'], ...(tilting ? [['level', 'Hold it like this', 'makes this the middle position']] : [])]));
 
 // ---- the thumb stick, which also works while tilting

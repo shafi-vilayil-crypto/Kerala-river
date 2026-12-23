@@ -1,10 +1,14 @@
 # Ponman · പൊന്മാൻ
 
-**Live one monsoon as a kingfisher on Kerala's Chaliyar River, alone or with up to three friends.**
+**Live a year as a kingfisher on Kerala's Chaliyar River, alone or with up to three friends.**
 
 Wait on a branch. Watch the water. Dive. Win a mate with three fine fish, build a nest of twigs and
 leaves, keep the eggs warm and safe from snakes, feed the angry young and keep the crabs off them, and lead them out of the nest before the river rises. Bring back what people throw in the river
 and it slowly fills with fish again.
+
+Every season has its own story: the monsoon and the nest; after the rain, when your young learn to fly and fish; the
+misty months, with a lost crane and a flight beside its flock; and the dry months, when the river shrinks until the first
+rain. Every level of your Realm opens a new place on the river, and the map (J) shows where.
 
 No build step. Vanilla JavaScript and three.js (from a CDN).
 
@@ -30,9 +34,10 @@ npm test           # checks the team server (needs npm run team in another windo
 | Afloat on the water: get out before the cold takes your strength | tap Space quickly |
 | Let go of what you carry | X |
 | View | 1 only the river ahead · 2 through the bird's eyes, with its bill · 3 the whole bird (V, or the eye button, goes round) |
+| Write your own message to friends | Enter (on a phone, Call, then Write your own) |
 | Call to friends, in Malayalam | G, then 1 fish here · 2 drive them to me · 3 guard the nest · 4 laugh · 5 come · 6 wait · 7 be careful · 8 brilliant |
 | Talk to your Realm | hold T, or choose an open call and T mutes you (the first press explains it and turns it on). Tap the Realm's names to mute or turn off |
-| River · Realms · Journal · Invite | C · B · J · I |
+| River · Realms · Map and journal · Invite | C · B · J · I |
 | Picture quality · mute · rest · help | Q · M · P · H |
 | Settings: how loud the river, the birds and your friends are | O |
 | Your phone as the controller, the game on the computer | K, or the Phone button: scan the code with the phone's camera. Tilt to turn, tip forward to dive, tip back to climb, or use the thumb stick |
@@ -129,6 +134,7 @@ src/solid.js      what the bird cannot fly through
 src/skill.js      points for fine flying
 src/view.js       the three views
 src/voice.js, src/voiceline.js, src/voicetap.js   voice: the direct line, and the way round through the server
+src/words.js      your own messages to the Realm
 src/fresh.js      the "new version" note at the top
 src/lock.js       on a phone: no zooming, selecting or copying
 pad.html, pad.css, src/padphone.js   the phone as a controller: what the phone shows and sends
@@ -136,7 +142,10 @@ src/pad.js, src/padlink.js, src/qr.js   the computer's side, the line between th
 src/rules.js      points, prices and river health, shared by game and server
 src/net.js        team connection, and playing without one
 src/door.js       the first screen: your name, your Realms, who is playing now
-src/story.js      the season: mate, nest, eggs, chicks, flood
+src/story.js      the season, and the monsoon story: mate, nest, eggs, chicks, flood
+src/tales.js      the three other seasons, and the kinds of task they are made of   <- add a story here
+src/spots.js      the places that open with each level of a Realm (listed in src/places.js)
+src/map.js        the map of the river in the journal
 src/friends.js    other players, the mate, the young
 src/twigs.js      twigs and leaves for the nest
 src/litter.js     litter, bins, carrying and tangling

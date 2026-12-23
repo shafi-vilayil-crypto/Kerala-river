@@ -12,3 +12,4 @@ header { grid-area: top; display: flex; align-items: center; gap: 8px; } header 
   #pad { grid-template: auto 1fr auto / 1fr 1.15fr; grid-template-areas: "top top" "look look" "stick keys"; } header { flex-wrap: wrap; } header .gap { flex-basis: 100%; height: 0; } header button { flex: 1; padding: 0 6px; } #stick { width: min(42vw, 200px); } #keys button { height: 42vw; } #look { justify-content: space-around; }
 }
 @media (max-height: 340px) { button { min-height: 36px; } #pad { gap: 6px; } #acts button { min-height: 46px; } }
+#sheet form { grid-column: 1 / -1; display: flex; gap: 10px; } #sheet form input { flex: 1; min-width: 0; min-height: 52px; padding: 0 16px; border-radius: 14px; border: 1px solid #3a6273; background: #0e2a35; color: #fff; font: 500 16px system-ui, sans-serif; user-select: text; -webkit-user-select: text; } #sheet form button { min-height: 52px; padding: 0 22px; background: #7fe0f5; color: #06212b; }

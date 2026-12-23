@@ -1,5 +1,5 @@
-// The quick calls to your friends: G or the Call button, then 1 to 8. Fixed words only, so nobody can
-// send anything unkind. ping: what to write on the spot the call points at.
+// The quick calls to your friends: G or the Call button, then 1 to 8. Fixed words, so they
+// are quick and work in both languages; your own words are in words.js. ping: what to write on the spot the call points at.
 export const CALLS = {
   fish: { ml: 'ഇതാ മീൻ!', say: 'Itha meen!', en: 'Fish here!', ping: 'Fish' },
   drive: { ml: 'ഇങ്ങോട്ട് ഓടിക്ക്!', say: 'Ingottu odikku!', en: 'Drive them to me!', ping: 'Drive here' },

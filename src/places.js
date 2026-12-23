@@ -69,6 +69,23 @@ export const ISLET = { z: 66, off: 9, r: 11 };
 // Sheets of still water behind the palms (kayal and flooded paddy): d is metres from the bank, rz and rd half the size.
 export const LAKES = [{ z: -25, side: 1, d: 128, rz: 105, rd: 50 }, { z: -40, side: -1, d: 175, rz: 120, rd: 72 }, { z: -300, side: 1, d: 150, rz: 110, rd: 62 }, { z: -430, side: -1, d: 135, rz: 95, rd: 48 }, { z: -610, side: 1, d: 140, rz: 110, rd: 60 }];
 
+// Places that open as the Realm rises, one for every level from 2 to 10. They are invented, not on any map.
+//   level   the level that opens it          make   what is built there, see spots.js
+//   half    the clearing it needs in the forest, along the bank (only for those that stand on land)
+export const SPOTS = [
+  { level: 2, name: 'The root tunnel', z: 160, side: 1, make: 'roots', tell: 'A great tree has fallen along the bank. Fly under its roots, if you dare.' },
+  { level: 3, name: 'The hidden waterfall', z: 350, side: -1, make: 'waterfall', tell: 'Water comes over the wall of the upper gorge. There is a dry seat behind it.' },
+  { level: 4, name: 'The split rock', z: -392, side: 0, make: 'cleft', tell: 'Two boulders in the lower gorge, and a gap just wide enough for one bird.' },
+  { level: 5, name: 'The bamboo arch', z: 604, side: 1, make: 'bamboo', tell: 'Green shade at the upper bend, where the bamboo meets over the water.' },
+  { level: 6, name: 'The old ferry', local: 'കടവ്', z: 450, side: 1, half: 7, make: 'ferry', tell: 'A boat on a rope, and a tea shop with a very good roof to sit on.' },
+  { level: 7, name: 'Egret island', z: -600, side: 0, make: 'island', tell: 'A sandbank with one tree. The egrets say it is theirs.' },
+  { level: 8, name: 'The sunken boat', z: 18, side: 1, make: 'wreck', tell: 'An old rice boat lies on the river bed near your nest. Dive between its ribs, and look for the lamp.' },
+  { level: 9, name: 'The snake boat', local: 'ചുണ്ടൻ വള്ളം', z: -650, side: 1, make: 'snakeboat', tell: 'Twenty-five metres long, and as proud as a cobra. It rests here between two races.' },
+  { level: 10, name: 'The great banyan', local: 'പേരാൽ', z: 556, side: -1, half: 13, make: 'banyan', tell: 'One tree that is nearly a forest. Lamps burn under it at night.' },
+];
+// is this bit of forest kept open for one of them?
+export const glade = (d, side, z) => SPOTS.some((s) => s.half && s.side === side && Math.abs(z - s.z) < s.half && d < s.half * 1.7);
+
 export const NAMED = PLACES.filter((p) => p.name);
 export const CLEARINGS = PLACES.filter((p) => p.build).map((p) => ({ ...BUILDINGS[p.build], z: p.z, side: p.side || 0 }));
 export const nearestPlace = (z) => NAMED.reduce((a, b) => (Math.abs(b.z - z) < Math.abs(a.z - z) ? b : a));

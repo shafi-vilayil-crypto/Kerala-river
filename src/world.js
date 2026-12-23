@@ -130,13 +130,13 @@ export class World {
           vec3 d = normalize(vD);
           if (wet(d, cameraPosition)) { gl_FragColor = vec4(waterCol(d), 1.0); return; }
           float h = max(d.y, 0.0), s = max(dot(d, uSunDir), 0.0);
-          vec3 c = mix(airCol(d), uSkyTop, 1.0 - exp(-h * 3.2));
+          vec3 c = mix(airCol(d), uSkyTop, 1.0 - exp(-h * 3.2)); float veil = min(uMist * 34.0, 0.92) * exp(-h * 5.5) * exp(-max(cameraPosition.y, 0.0) * 0.04);
           vec2 p = d.xz / (h + 0.16) * 1.1; float n = fbm(vec3(p + uTime * 0.006, 1.0)) * 0.62 + fbm(vec3(p * 4.0 + 2.0, 3.0)) * 0.27 + fbm(vec3(p * 13.0, 5.0)) * 0.11;
           float cl = smoothstep(0.50 - 0.5 * uRain, 0.64 - 0.3 * uRain, n) * smoothstep(0.03, 0.22, h) * (1.0 - 0.15 * uRain);
           float body = smoothstep(0.55, 0.95, n); c = mix(c, uSkyBot * mix(1.15, 0.72, body) + uSunCol * (0.30 - 0.2 * body + 0.9 * pow(s, 8.0)), cl * 0.85);
           c += (1.0 - uRain) * uSunCol * (smoothstep(0.99955, 0.9998, s) * 9.0 + pow(s, 260.0) * 1.1);
           float night = 1.0 - smoothstep(0.26, 0.5, uDay);
-          vec3 g = floor(d * 90.0), o = (g + 0.3 + 0.4 * vec3(hash3(g + 1.0), hash3(g + 2.0), hash3(g + 3.0))) / 90.0; float sb = hash3(g + 5.0); if (night > 0.0) c += mix(vec3(1.0, 0.86, 0.7), vec3(0.75, 0.87, 1.0), hash3(g + 7.0)) * step(0.984, hash3(g)) * smoothstep(0.0021, 0.0004, length(d - normalize(o))) * (0.35 + 1.5 * sb * sb * sb) * night * smoothstep(0.02, 0.3, h) * (1.0 - cl); // small round points, few of them bright
+          vec3 g = floor(d * 90.0), o = (g + 0.3 + 0.4 * vec3(hash3(g + 1.0), hash3(g + 2.0), hash3(g + 3.0))) / 90.0; float sb = hash3(g + 5.0); if (night > 0.0) c += mix(vec3(1.0, 0.86, 0.7), vec3(0.75, 0.87, 1.0), hash3(g + 7.0)) * step(0.984, hash3(g)) * smoothstep(0.0021, 0.0004, length(d - normalize(o))) * (0.35 + 1.5 * sb * sb * sb) * night * smoothstep(0.02, 0.3, h) * (1.0 - cl); { vec3 a = airCol(d); c = mix(c, mix(a, vec3(dot(a, vec3(0.3, 0.5, 0.2))) * vec3(1.0, 1.0, 1.02), 0.45), veil); } // small round points, few of them bright
           gl_FragColor = vec4(c, 1.0);
         }` });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 40, 24), mat); this.sky.frustumCulled = false; this.sky.renderOrder = -1; this.scene.add(this.sky);
@@ -146,7 +146,7 @@ export class World {
   }
   // re-light the world from the current sky
   bakeSky(t) {
-    if (Math.abs(t - this.envAt) < 0.004 && Math.abs(U.uRain.value - (this.envRain || 0)) < 0.08) return; this.envRain = U.uRain.value;
+    if (Math.abs(t - this.envAt) < 0.004 && Math.abs(U.uRain.value - (this.envRain || 0)) < 0.08 && Math.abs(U.uMist.value - (this.envMist || 0)) < 0.004) return; this.envRain = U.uRain.value; this.envMist = U.uMist.value;
     this.envAt = t; const u = U.uUnder.value, lens = U.uLens.value.w, day = U.uDay.value; U.uUnder.value = U.uLens.value.w = 0; this.envGround.color.setRGB(0.055 * day, 0.07 * day, 0.03 * day);
     const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 100); U.uUnder.value = u; U.uLens.value.w = lens;
     if (this.envRT) this.envRT.dispose(); this.envRT = rt; this.scene.environment = rt.texture;
@@ -323,6 +323,7 @@ export class World {
   level() { return U.uLevel.value; }
   // inside: 0 … 1, how far we are into the nest scene
   update(dt, dayT, camera, focus, share = 1, inside = 0) {
+    for (const b of this.afloat || []) b.g.position.y = Math.max(U.uLevel.value, b.bed); // boats that are tied up
     this.time += dt; const P = palette(dayT), a = dayT * TAU, R = U.uRain.value;
     // far lightning: the clouds glow twice, softly, never a hard white flash
     this.boltT = (this.boltT ?? 9) + dt; const bt = this.boltT, glow = (at, up, down) => bt < at ? 0 : Math.min(1, (bt - at) / up) * Math.exp(-(bt - at) / down), bolt = bt < 3 ? (0.55 * glow(0, 0.05, 0.14) + glow(0.42, 0.06, 0.35)) * (this.boltK ?? 0.6) : 0;

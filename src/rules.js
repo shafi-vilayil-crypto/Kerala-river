@@ -31,6 +31,8 @@ export function dare(me, n, now) { const have = Math.min(SKILL_STORE, (me.dare ?
 // ---- the family and the Realm
 // The first bird to bring the mate three fine fish (worth 3 or more) keeps the family that season, and earns a little
 // more for all it does at the nest. Every level of the season pays everybody who is flying.
+// One thing done in the story of a season (see tales.js), and the most a Realm can be paid for in one season.
+export const TASK_POINTS = 3, TASK_MOST = 45;
 export const GRAND = 3, KEEPER_POINTS = 2, BUILD_POINTS = 2, WARM_POINTS = 2, STEP_POINTS = [0, 5, 8, 12, 15], SEASON_POINTS = 25;
 export const grand = (d) => !d.weak && !d.young && !d.sick && !d.ripe && (VALUE[d.k] || 0) >= GRAND;
 // A Realm's level comes from every point it ever earned. It never goes down, whatever the weekly board says.
@@ -43,6 +45,10 @@ export const points = (kind, planned, now, sick, weak) => (weak ? 0 : sick ? 1 :
 // Rude words anywhere, or only as a whole word when they also sit inside ordinary names (Ishita, Kunnathur).
 const BAD = /f+u+c+k|cunt|n[i1]gg[ea]|b[i1]tch/i, BADWORD = /(^|[^a-z])(sh[i1]t|rape|porn|dick|pussy|slut|whore|myr[ei]?|poor[i1]|thend[i1]|kunna)([^a-z]|$)/i;
 // Names also appear on the public board, so links and addresses are taken apart.
+// A message in a friend's own words, made safe to show: one line, no invisible tricks, not too long. Letters of every
+// language stay whole, with the joiners that Malayalam and many emoji need.
+export const WORDS_MAX = 60;
+export function tidy(text) { return typeof text !== 'string' || text.length > 400 ? '' : [...text.replace(/[\p{Cc}\u2028\u2029\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu, ' ').replace(/(\p{M}{4})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()].slice(0, WORDS_MAX).join('').trim(); }
 export function clean(text, max, fallback) {
   const s = String(text ?? '').normalize('NFC').replace(/[\p{C}<>&"'`\\]/gu, '').replace(/https?:|www\.|[/@]|\.(?=[a-z]{2,})/gi, ' ').replace(/\s+/g, ' ').trim(), t = [...s].slice(0, max).join('').trim();
   return !t || BAD.test(t.replace(/[\s._-]/g, '')) || BADWORD.test(t) ? fallback : t;

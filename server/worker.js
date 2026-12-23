@@ -6,7 +6,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { HIDDEN } from './hidden.js';
 import { PAD_CODE } from '../src/padlink.js';
-import { dare, crashCost, TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
+import { TASK_POINTS, TASK_MOST, tidy, dare, crashCost, TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 // How often one internet address may do something in a minute. The address is only counted, never kept. An office or a
@@ -88,6 +88,9 @@ export class Room extends DurableObject {
     if (m.t === 'w') { if (isHost) this.tell({ t: 'w', f: m.f, h: m.h, c: m.c }, ws); return; } // the animals, from the host
     if (m.t === 's') { if (isHost && m.s && typeof m.s === 'object') { this.team.season = m.s; this.tell({ t: 's', s: m.s }, ws); if (m.keep) await this.save(); } return; }
     if (m.t === 'say') { if (typeof m.k === 'string' && m.k.length < 12) this.tell({ t: 'say', i: a.pid, k: m.k, at: Array.isArray(m.at) ? m.at.slice(0, 3).map(Number) : null }, ws); return; }
+    if (m.t === 'txt') { // a friend's own words: to this Realm only, at most five in ten seconds, never kept
+      const x = tidy(m.x), all = this.wrote || (this.wrote = new WeakMap()), w = (all.get(ws) || []).filter((t) => now - t < 1e4); if (!x || w.length >= 5) return; w.push(now); all.set(ws, w); this.tell({ t: 'txt', i: a.pid, x }, ws); return;
+    }
     if (m.t === 'v' && m.d && typeof m.d === 'object') { // introducing two browsers for voice
       const s = JSON.stringify({ t: 'v', i: a.pid, d: m.d }), to = typeof m.to === 'string' ? m.to : null; if (!to && (m.d.sdp || m.d.ice)) return;
       for (const b of this.birds()) if (b.ws !== ws && (!to || b.a.pid === to)) try { b.ws.send(s); } catch { /* it is closing */ } return;
@@ -123,12 +126,13 @@ export class Room extends DurableObject {
     if (act === 'spawn' && now - (me.spawnAt || 0) > SPAWN_REST) { me.spawnAt = now; this.river(); hatch(T.river, now); T.river.purse += got = SPAWN_POINTS; T.spawned = (T.spawned || 0) + 1; if (T.spawned % 3 === 1) this.note(`${me.name} set a fish full of eggs free in the shallows`); }
     if (act === 'feed' && !d.weak && KINDS.includes(d.k) && now - (me.fedAt || 0) > 2500) { me.fedAt = now; const team = this.birds().length > 1; got = points(d.k, !!d.planned && team, now, !!d.sick || !!d.ripe) + (d.stolen && now - (me.hot || 0) < 6e5 ? STEAL_POINTS : 0) + extra; if (d.stolen) me.hot = 0; this.river(); T.river.purse += got; T.food = (T.food || 0) + 1; if (d.k === 'kuyil') this.note(`${me.name} brought home a kuyil!`); else if (T.food % 6 === 0) this.note(`${me.name} has been feeding the nest`); }
     if (act === 'safe' && (T.food || 0) >= 5 && (T.safe || 0) < 3) { T.safe = (T.safe || 0) + 1; got = CHICK_POINTS; this.river(); T.river.purse += got; this.note(`${me.name} led a young one out of the flood`); }
-    if (act === 'build' && S.stage === 1 && now - (me.builtAt || 0) > 2500 && (T.built || 0) < 12) { me.builtAt = now; T.built = (T.built || 0) + 1; this.river(); T.river.purse += got = BUILD_POINTS + extra; }
+    if (act === 'build' && !S.tale && S.stage === 1 && now - (me.builtAt || 0) > 2500 && (T.built || 0) < 12) { me.builtAt = now; T.built = (T.built || 0) + 1; this.river(); T.river.purse += got = BUILD_POINTS + extra; }
     if (act === 'crash') { d.got = 0; if (now - (me.crashAt || 0) < 700) return; me.crashAt = now; const n = crashCost(d.n, me.score, T.score); if (!n) return; d.got = -n; me.score -= n; T.score -= n; me.run = Math.max(0, (me.run || 0) - n); await this.save(); this.tell(this.score()); return this.post(); }
     if (act === 'skill') { d.got = now - (me.fineAt || 0) < 900 ? 0 : dare(me, d.n, now); me.fineAt = now; if (d.got) { this.river(); T.river.purse += got = d.got; } }
-    if (act === 'warm' && S.stage === 2 && now - (me.warmAt || 0) > 25e3) { me.warmAt = now; this.river(); T.river.purse += got = WARM_POINTS + extra; }
+    if (act === 'warm' && !S.tale && S.stage === 2 && now - (me.warmAt || 0) > 25e3) { me.warmAt = now; this.river(); T.river.purse += got = WARM_POINTS + extra; }
+    if (act === 'spot' && S.tale >= 1 && now - (me.taskAt || 0) > 1200 && (T.tasks || 0) < TASK_MOST) { me.taskAt = now; T.tasks = (T.tasks || 0) + 1; this.river(); T.river.purse += got = TASK_POINTS; }
     if (act === 'step') { if (!isHost || !Number.isInteger(d.to) || d.to <= (T.step || 0) || d.to >= STEP_POINTS.length || now - (T.stepAt || 0) < 2e4) return; T.step = d.to; T.stepAt = now; return this.all(STEP_POINTS[d.to], d.to); }
-    if (act === 'season' && isHost && (T.food || 0) >= 5) { T.food = T.safe = T.step = T.built = 0; T.stepAt = now; T.seasons++; this.note(`Season ${T.seasons} is complete`); return this.all(SEASON_POINTS, 5); }
+    if (act === 'season' && isHost && (T.food || 0) + (T.tasks || 0) >= 5 && now - (T.seasonAt || 0) > 60000) { T.seasonAt = now; T.food = T.tasks = T.safe = T.step = T.built = 0; T.stepAt = now; T.seasons++; this.note(`Season ${T.seasons} is complete`); return this.all(SEASON_POINTS, 5); }
     if (act === 'litter' && Number.isInteger(d.z) && d.z >= 0 && d.z < ZONES && now - (me.litterAt || 0) > 2500) { me.litterAt = now; this.river(); putBack(T.river, d.z, now); got = LITTER_POINTS; if (T.river.picked % 10 === 0) this.note(`${T.river.picked} pieces of litter are out of the river`); }
     if (act === 'free' && now - (me.freeAt || 0) > 6000) { me.freeAt = now; this.river(); T.river.purse += got = FREE_POINTS; }
     if (act === 'steal' && now - (me.stoleAt || 0) > 45e3) me.stoleAt = me.hot = now; // the extra points come when the fish is brought home

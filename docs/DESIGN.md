@@ -230,3 +230,16 @@ lean, what is held and how often every button was pressed, so the next one makes
 passes the messages on. If the phone is silent for half a second, everything is let go. The phone can only press what is in
 `PRESSES` (`src/padlink.js`), and tilting never moves a sitting bird or breaks off a landing. Nothing is stored.
 Web Bluetooth was looked at and left out: iPhones do not have it, and a web page cannot be a Bluetooth controller.
+
+## Four seasons
+The first version told the same monsoon again and again. Now the year goes round: monsoon, after the rain, mist, dry, and the
+monsoon again (`TALES` in `src/tales.js`, `s.tale` in the season). Each has its own weather, light, water level and five
+steps, and each step is one of a few kinds of task (find, sit, gates, drop, haul, feed, fly), so a new story is mostly words.
+Where things are is worked out from the season's number with `dice`, never sent, so friends always see the same places and
+next year's are different. A bird that does a task sends `spot`; the host decides whether it counts. Most of it is what
+kingfishers really do: they teach their young by dropping fish on the water, and they send them away to a stretch of their own.
+
+## Places for a Realm's levels
+Levels 2 to 10 each open one place (`SPOTS` in `src/places.js`, built in `src/spots.js`). They are made when the level is
+reached, one thing at a time, so a phone that is still at level 1 pays nothing for them. They are solid, can be sat on, and
+the narrow ones pay for skilful flying like any other gap. All of them are invented; the river they stand on is real.

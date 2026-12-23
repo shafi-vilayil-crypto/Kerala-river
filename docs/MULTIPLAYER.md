@@ -16,6 +16,13 @@ catch still counts for the Realm. Anyone who holds the link can see these names 
 - **No server, no problem.** The game then plays alone and keeps your season in the browser.
 - **No text chat.** Eight fixed calls (`src/calls.js`), in Malayalam with English. Names are filtered and shown on a public board.
 
+## Your own words
+
+`src/words.js`. Enter, or "Write your own" in the list of calls, or the Calls sheet on the phone controller. At most 60 characters.
+They go to the birds flying in the same Realm and are stored nowhere, on the server or in a friend's browser. The server allows
+five in ten seconds and takes out line breaks and invisible characters (`tidy` in `src/rules.js`). A friend's messages can be hidden
+until the page is loaded again. The text is only ever shown as text, so a link in it cannot be clicked.
+
 ## Voice
 
 Off until a player turns it on. `src/voice.js`. Each player picks a way to talk, kept on their device:

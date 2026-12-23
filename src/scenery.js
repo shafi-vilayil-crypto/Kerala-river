@@ -105,9 +105,10 @@ export function buildBananas(world) {
 }
 
 // ---------------------------------------------------------------- mangroves: prop roots and a branch over the water
+export const MANGROVES = [[44, -1], [-46, -1], [-190, -1], [215, -1], [75, 1], [-230, 1], [265, 1], [-520, -1]];
 export function buildMangroves(world) {
   const rng = world.rng, parts = [];
-  for (const [z, side] of [[44, -1], [-46, -1], [-190, -1], [215, -1], [75, 1], [-230, 1], [265, 1], [-520, -1]]) {
+  for (const [z, side] of MANGROVES) {
     const x = channelCenter(z) + side * (channelHalf(z) - 2.5);
     const add = (pts, r0, r1, seg = 8) => parts.push({ geo: limb(pts, r0, r1, seg, 7), color: new THREE.Color(1, 1, 1) });
     for (let i = 0; i < 13; i++) {
@@ -133,7 +134,7 @@ export function buildWeavers(world) {
     for (const g of [body, tube]) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const n = noise2(p.getX(i) * 31 + p.getZ(i) * 17, p.getY(i) * 26) * 0.022, l = Math.hypot(p.getX(i), p.getZ(i)) || 1; p.setX(i, p.getX(i) + p.getX(i) / l * n); p.setZ(i, p.getZ(i) + p.getZ(i) / l * n); } g.computeVertexNormals(); }
     const loose = []; for (let i = 0; i < 110; i++) { const a = rng() * TAU, y = -0.12 - rng() * (0.6 + len), r = y < -0.7 ? 0.08 : 0.2 * Math.sin(Math.min(1, (-y - 0.02) / 0.47) * 1.5), x = (y < -0.7 ? 0.10 : 0) + Math.cos(a) * r, z = Math.sin(a) * r; loose.push(pole(V(x, y, z), V(x + Math.cos(a) * (0.015 + rng() * 0.05), y - 0.05 - rng() * 0.12, z + Math.sin(a) * (0.015 + rng() * 0.05)), 0.0028, 0.0008, 0xffffff)); } return [body, tube, loose];
   };
-  for (const [z, side] of [[44, -1], [-46, -1], [-190, -1], [215, -1], [75, 1], [-230, 1], [265, 1], [-520, -1]]) {
+  for (const [z, side] of MANGROVES) {
     const x = channelCenter(z) + side * (channelHalf(z) - 2.5), branch = new THREE.CatmullRomCurve3([V(x, 2.6, z), V(x - side * 1.6, 3.3, z + 0.2), V(x - side * 3.4, 3.5, z + 0.48), V(x - side * 4.6, 3.9, z + 0.7)]);
     for (const u of [0.55, 0.72, 0.84, 0.965]) {
       const at = branch.getPointAt(u), hang = 0.45 + rng() * 1.15, s = 0.95 + rng() * 0.35, len = 0.22 + rng() * 0.38, c = tone(rng()), [body, tube, loose] = woven(len), m = new THREE.Matrix4().makeTranslation(at.x, at.y - hang, at.z).multiply(new THREE.Matrix4().makeRotationY(rng() * TAU)).multiply(new THREE.Matrix4().makeScale(s, s, s));

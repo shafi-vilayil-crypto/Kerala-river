@@ -16,6 +16,7 @@ import { ISLET, LAKES } from './places.js';
 import { railLimb } from './perches.js';
 import { muddy, level } from './paddy.js';
 import { buildRice } from './rice.js';
+import { buildRiverbed } from './riverbed.js';
 import { buildNets, updateNets, buildBananas, buildMangroves, buildLogs, buildRocks, buildHouse } from './scenery.js';
 
 export { channelCenter, channelHalf };
@@ -115,7 +116,7 @@ export class World {
 
     this.buildSky(); this.buildTerrain(); this.buildBank(); this.buildHills();
     buildFlora(this); this.buildLotus(); this.buildSnag(); this.buildFireflies(); this.buildPlankton();
-    buildNets(this); buildHouseboat(this); buildBananas(this); buildRice(this); buildMangroves(this); buildLogs(this); buildRocks(this, scatter, Field); buildHouse(this); buildShore(this);
+    buildNets(this); buildHouseboat(this); buildBananas(this); buildRice(this); buildMangroves(this); buildLogs(this); buildRocks(this, scatter, Field); buildRiverbed(this); buildHouse(this); buildShore(this);
     for (const m of [...scene.children]) splitUp(m); // see splitUp
   }
 
@@ -312,7 +313,7 @@ export class World {
     this.plankton = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xbfe8dc, size: 0.02, transparent: true, opacity: 0.55, depthWrite: false })); this.plankton.frustumCulled = false; this.plankton.visible = false; this.plankton.layers.set(1); this.scene.add(this.plankton);
   }
   updatePlankton(camera, under, dt) {
-    this.plankton.visible = under; if (!under) return;
+    this.plankton.visible = under; if (!under) return; const bad = Math.max(U.uFoul.value * 0.8, U.uBloom.value), m = this.plankton.material; m.color.setRGB(0.52 - 0.36 * bad, 0.80 - 0.66 * bad, 0.72 - 0.67 * bad).multiplyScalar(0.25 + 0.75 * U.uDay.value); m.size = 0.014 + 0.026 * bad; m.opacity = 0.42 + 0.4 * bad; // bright motes in clean water, flakes of rot in bad
     const R = this.planktonR, c = camera.position, p = this.plankton.geometry.attributes.position, wrap = (v, o) => (v - o > R ? v - 2 * R : v - o < -R ? v + 2 * R : v), fit = (v, o) => (Math.abs(v - o) > 3 * R ? o + (Math.random() - 0.5) * 2 * R : wrap(v, o));
     for (let i = 0; i < p.count; i++) p.setXYZ(i, fit(p.getX(i), c.x), Math.min(fit(p.getY(i) + Math.sin(this.time + i) * 0.05 * dt, c.y), -0.05), fit(p.getZ(i), c.z));
     p.needsUpdate = true;

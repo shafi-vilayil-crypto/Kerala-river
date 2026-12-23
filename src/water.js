@@ -13,11 +13,12 @@ export function waveH(x, z, t) {
 }
 
 const vert = /* glsl */`
-  uniform float uTime, uLevel; uniform vec4 uSplash[${MAX_SPLASH}]; uniform mat4 uMirror;
+  uniform float uTime, uLevel; uniform vec4 uSplash[${MAX_SPLASH}], uSkim; uniform vec2 uPress; uniform mat4 uMirror;
   varying vec3 vW; varying vec3 vN; varying float vFoam; varying vec4 vRefl; varying vec4 vClip;
   float wave(vec2 p, float t){ return 0.03 * sin(p.x * 0.8 + t * 1.3) + 0.02 * sin(p.y * 1.1 - t * 1.7) + 0.015 * sin((p.x + p.y) * 1.9 + t * 2.3); }
   float disp(vec2 p, out float foam){
     float h = wave(p, uTime); foam = 0.0;
+    if (uPress.x > 0.01) { vec2 q = p - uSkim.xy; float al = -dot(q, uSkim.zw), cr = dot(q, vec2(uSkim.w, -uSkim.z)); h += uPress.x * (-0.050 * exp(-dot(q, q) * 7.0) + 0.020 * smoothstep(0.0, 0.5, al) * exp(-al * 0.55) * (exp(-pow((abs(cr) - 0.16 - al * 0.30) * 5.5, 2.0)) - 0.8 * exp(-cr * cr * 22.0))); } // a low bird's air presses a hollow that runs out into two small waves
     for (int i = 0; i < ${MAX_SPLASH}; i++) {
       vec4 s = uSplash[i]; float age = uTime - s.z;
       if (s.w > 0.0 && age > 0.0 && age < 5.0) {
@@ -40,7 +41,7 @@ const vert = /* glsl */`
 `;
 
 const frag = /* glsl */`
-  uniform sampler2D tScene, tDepth, tRefl, tRipple; uniform float uNear, uFar;
+  uniform vec4 uSkim; uniform vec2 uPress; uniform sampler2D tScene, tDepth, tRefl, tRipple; uniform float uNear, uFar;
   varying vec3 vW; varying vec3 vN; varying float vFoam; varying vec4 vRefl; varying vec4 vClip; uniform mat4 uMirror;
   ${NOISE} ${HAZE}
   float viewZ(vec2 uv){ float d = texture2D(tDepth, uv).x; return uNear * uFar / (uFar - d * (uFar - uNear)); }
@@ -57,6 +58,10 @@ const frag = /* glsl */`
     float near = 1.0 - smoothstep(2.0, 12.0, dist), r0 = r1.z * 0.5 + r2.z * 0.3 + 0.5;
     vec2 dr = (r1.xy * 0.55 + r2.xy * 0.55 * (1.0 - smoothstep(40.0, 160.0, dist)) + r3.xy * 0.40 * (1.0 - smoothstep(8.0, 38.0, dist)) + r4.xy * 0.20 * near) * calm;
     if (uRain > 0.01) dr += (rings(p, 0.42) + rings(p + 7.3, 0.31) + rings(p * 1.07 + 3.1, 0.55)) * uRain * 1.5 * (1.0 - smoothstep(6.0, 34.0, dist)) + r3.xy * 0.4 * uRain;
+    if (uPress.x > 0.01) { // cat's paws under a skimming bird, and fine ripples along both arms of its wake
+      vec2 q = p - uSkim.xy, sd = vec2(uSkim.w, -uSkim.z); float al = -dot(q, uSkim.zw), cr = dot(q, sd), r = length(q), arm = abs(cr) - 0.16 - al * 0.30;
+      dr += uPress.x * (q / max(r, 0.05) * sin(r * 30.0 - uTime * 26.0) * exp(-r * 3.2) * (0.9 + 1.3 * uPress.y) + sd * sign(cr) * sin(arm * 34.0) * exp(-arm * arm * 26.0) * smoothstep(0.0, 0.3, al) * exp(-al * 0.42) * 1.5 + r3.xy * exp(-r * r * 1.6) * 1.2);
+    }
     vec3 N = normalize(vN + vec3(-dr.x, 0.0, -dr.y) * 0.135 / (1.0 + dist * 0.010));
     vec2 uv = vClip.xy / vClip.w * 0.5 + 0.5; vec3 col;
 
@@ -65,7 +70,7 @@ const frag = /* glsl */`
       vec3 d = -V, T = refract(d, -N, 1.33);
       vec3 through = texture2D(tScene, clamp(uv + N.xz * 0.06, 0.002, 0.998)).rgb;
       vec3 sky = (uSkyTop + uSunCol * pow(max(dot(normalize(T + 1e-4), uSunDir), 0.0), 24.0) * 3.0) * vec3(0.55, 0.95, 0.9);
-      vec3 mirror = waterCol(reflect(d, -N)) * (0.75 + 1.1 * r0);
+      vec3 mirror = waterCol(reflect(d, -N)) * (0.75 + 1.1 * r0); sky *= 1.0 - 0.86 * uBloom; // the mat shuts the light out
       col = dot(T, T) < 0.01 ? mirror : mix(mirror, sky, 0.75 * (1.0 - pow(1.0 - max(T.y, 0.0), 3.0)));
       col = mix(col, vec3(0.8, 0.95, 0.95) * uDay, clamp(vFoam * 1.2, 0.0, 0.8));
       gl_FragColor = vec4(haze(col, vW, cameraPosition), 1.0); return;
@@ -107,13 +112,18 @@ export class Water {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
     this.splashes = Array.from({ length: MAX_SPLASH }, () => new THREE.Vector4(0, 0, -100, 0));
-    this.uniforms = { ...U, uSplash: { value: this.splashes }, uMirror: { value: new THREE.Matrix4() }, tScene: { value: null }, tDepth: { value: null }, tRefl: { value: null }, tRipple: { value: T.ripple }, uNear: { value: 0.1 }, uFar: { value: 1000 } };
+    this.uniforms = { ...U, uSplash: { value: this.splashes }, uSkim: { value: new THREE.Vector4(0, 0, 0, 1) }, uPress: { value: new THREE.Vector2() }, uMirror: { value: new THREE.Matrix4() }, tScene: { value: null }, tDepth: { value: null }, tRefl: { value: null }, tRipple: { value: T.ripple }, uNear: { value: 0.1 }, uFar: { value: 1000 } };
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: this.uniforms, side: THREE.DoubleSide }));
     this.mesh.frustumCulled = false; this.mesh.layers.set(1); // layer 1 is drawn after the opaque world, see render.js
     scene.add(this.mesh);
     this.slot = 0; this.time = 0;
   }
   splash(x, z, strength) { this.splashes[this.slot].set(x, z, this.time, strength); this.slot = (this.slot + 1) % MAX_SPLASH; }
+  // The bird close above: how hard its air presses on the water, and which way it goes.
+  under(dt, b) {
+    const s = this.uniforms.uSkim.value, k = this.uniforms.uPress.value, v = b.hSpeed, on = !b.inWater && !b.perched && b.over < 2 ? Math.max(b.skim, 0) * Math.min(1, 0.35 + v / 9) : 0; k.x += (on - k.x) * Math.min(1, dt * 7); k.y += ((b.lastFlap < 0.22 ? 1 : 0) - k.y) * Math.min(1, dt * 14); if (k.x < 0.01) return;
+    s.x = b.pos.x; s.y = b.pos.z; if (v > 0.5) { const t = Math.min(1, dt * 5); s.z += (b.vel.x / v - s.z) * t; s.w += (b.vel.z / v - s.w) * t; const l = Math.hypot(s.z, s.w) || 1; s.z /= l; s.w /= l; } // the wake swings round a little late, as real ones do
+  }
   over(x, z) { return terrainH(x, z) < U.uLevel.value; } // is there water at this spot?
   heightAt(x, z) { return waveH(x, z, this.time); }
   update(dt, camera) { this.time += dt; U.uTime.value = this.time; this.mesh.position.set(camera.position.x, U.uLevel.value, camera.position.z); }

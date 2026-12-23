@@ -12,8 +12,8 @@ export const U = {
   uSkyTop: { value: new THREE.Color() }, uSkyBot: { value: new THREE.Color() },
   uLens: { value: new THREE.Vector4(0, 0, 1, 0) },    // where the camera looks; w = 1 while the water line runs across the lens
   uUnder: { value: 0 },                               // 1 when the camera is under water
-  uTeal: { value: new THREE.Color(0x1fb3b0) },        // water lit from above
-  uAbyss: { value: new THREE.Color(0x06343a) },       // water looking down
+  uTeal: { value: new THREE.Color(0x6cb0b0) },        // water lit from above
+  uAbyss: { value: new THREE.Color(0x174a50) },       // water looking down
   uDay: { value: 1 },
   uFogK: { value: 0.0007 },
   uLevel: { value: 0 },                               // height of the river; it rises in the monsoon
@@ -46,20 +46,31 @@ export const HAZE = /* glsl */`
   uniform vec3 uSunDir, uSunCol, uSkyTop, uSkyBot, uTeal, uAbyss;
   ${LINE}
   bool wet(vec3 d, vec3 eye){ return uLens.w > 0.5 ? overLine(d, eye) < 0.0 : uUnder > 0.5; }
-  vec3 waterCol(vec3 d){ vec3 w = mix(uAbyss, uTeal, smoothstep(-0.75, 0.22, d.y)); return mix(w, dot(w, vec3(0.33)) * vec3(1.05, 0.98, 0.55), uFoul * 0.7) * mix(vec3(1.0), vec3(0.44, 0.40, 0.20), uBloom) * uDay; } // dirty water is greyer and browner
+  // shafts of sun let in by the ripples: they fan out from where the sun stands, and slide as you swim
+  float beams(vec3 d){
+    vec3 s = normalize(vec3(uSunDir.x * 0.75, max(uSunDir.y, 0.35) + 0.35, uSunDir.z * 0.75)), u = normalize(cross(s, vec3(0.31, 0.0, 0.95))), v = cross(s, u);
+    float a = atan(dot(d, u), dot(d, v)) + (cameraPosition.x + cameraPosition.z) * 0.05, t = uTime * 0.16;
+    float k = sin(a * 9.0 + t * 1.7) + sin(a * 17.0 - t * 2.3 + 1.0) + sin(a * 31.0 + t * 1.3 + 4.0) * 0.8 + sin(a * 53.0 - t * 3.1) * 0.5;
+    return smoothstep(0.35, 2.4, k) * smoothstep(-0.55, 0.55, d.y) * smoothstep(1.0, 0.93, abs(dot(d, s)));
+  }
+  vec3 waterCol(vec3 d){
+    vec3 w = mix(uAbyss, uTeal, smoothstep(-0.75, 0.30, d.y)); float open = (1.0 - uFoul) * (1.0 - uBloom) * (1.0 - uRain * 0.85); if (open > 0.02) w *= 1.0 + 0.75 * open * beams(d);
+    w = mix(w, dot(w, vec3(0.33)) * vec3(0.98, 0.88, 0.46), uFoul * 0.75); // dirty water is greyer and browner
+    return mix(w, mix(vec3(0.020, 0.017, 0.007), vec3(0.105, 0.096, 0.036), smoothstep(-0.6, 0.35, d.y)), uBloom * 0.94) * uDay; // under a mat of weed: the brown dusk of rotting leaves
+  }
   vec3 airCol(vec3 d){
     float s = max(dot(d, uSunDir), 0.0);
     return uSkyBot * 0.8 + uSunCol * (pow(s, 6.0) * 0.30 + pow(s, 40.0) * 0.45);
   }
   vec3 haze(vec3 col, vec3 world, vec3 eye){
     vec3 d = world - eye; float L = length(d); d /= max(L, 1e-3);
-    if (wet(d, eye)) return mix(waterCol(d), col, exp(-L * 0.070 * (1.0 + uFoul * 1.6 + uBloom * 3.0)));
+    if (wet(d, eye)) return mix(waterCol(d), col, exp(-L * (vec3(0.050, 0.036, 0.038) + uFoul * 0.125 + uBloom * vec3(0.17, 0.19, 0.25))));
     float k = 1.0 - exp(-L * uFogK * exp(-max(world.y, 0.0) * 0.006 * (1.0 - uRain)));
     return mix(col, airCol(d), k * 0.92);
   }
 `;
 
-const MODES = { plain: 0, terrain: 1, leaf: 2, feather: 3, rock: 4, bank: 5, bark: 6, far: 7 };
+const MODES = { plain: 0, terrain: 1, leaf: 2, feather: 3, rock: 4, bank: 5, bark: 6, far: 7, stone: 8 };
 
 // surface({ color, map, … , mode, detail, scale, bump, wind, hole })
 export function surface(params = {}) {
@@ -149,6 +160,8 @@ export function surface(params = {}) {
           vec3 sand = mix(patchy(tSand, g / 2.0, pk) * vec3(1.0, 0.93, 0.80), patchy(tMud, g / 2.2, pk), smoothstep(0.45, 0.62, tn(g * 0.045 + 0.8)));
           col = mix(col, sand, (1.0 - smoothstep(0.12, 0.55, vW.y - 0.25 + nf * 0.5 - smoothstep(0.52, 0.66, tn(g * 0.012 + 0.2)) * 0.9)) * (1.0 - vColor.r * 0.85));
           vec3 bed = mix(patchy(tPebble, g / 1.7, pk) * vec3(0.72, 0.70, 0.52), patchy(tMud, g / 2.6, pk) * vec3(0.8, 0.85, 0.55), smoothstep(0.38, 0.6, n + nf * 0.25));
+          bed = mix(bed, patchy(tSand, g / 1.9, pk) * vec3(1.05, 0.96, 0.74), smoothstep(0.50, 0.62, tn(g * 0.031 + 0.15) + ng * 0.08) * (1.0 - uFoul * 0.8)); // clean sand shows between the stones
+          bed = mix(bed, patchy(tMud, g / 2.6, pk) * vec3(0.42, 0.36, 0.20) * (0.7 + 0.5 * nf), max(uFoul * 0.75, uBloom) * smoothstep(0.15, 0.6, normalize(vWN).y)); // silt lies over it where nobody cleans
           col = mix(col, bed, smoothstep(-0.05, -1.1, vW.y));
           float wet = 1.0 - smoothstep(0.04, 0.42, vW.y - uLevel + nf * 0.2);
           col *= mix(1.0, 0.5, max(wet, uRain * 0.6)); gloss = max(wet * step(0.0, vW.y - uLevel), uRain * 0.55 * smoothstep(0.35, 0.6, nf + n * 0.2));
@@ -169,11 +182,12 @@ export function surface(params = {}) {
           #endif
           diffuseColor.rgb *= 1.0 + (nd - 0.5) * 2.0 * uDetail; bumpH = nd;
           #ifdef THIN
-            thin = THIN;
+            thin = THIN; if (vW.y < uLevel + 0.01) { float lit = 1.0 - smoothstep(0.0, 0.5, uLevel - vW.y); thin *= 0.25; diffuseColor.rgb = (diffuseColor.rgb * vec3(0.62, 0.52, 0.34) + vec3(0.020, 0.015, 0.006)) * (0.42 + 0.30 * lit) * (0.75 + 0.5 * nd); } // below the water line: slime and rot
           #endif
           #if MODE == 2
             thin = 1.0;
             diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.86)) * vec3(0.66, 0.92, 0.44) * (0.70 + 0.5 * vSeed); diffuseColor.r *= 0.72 + 0.5 * fract(vSeed * 7.3);
+            if (vW.y < uLevel - 0.05) { float ill = max(uFoul * 0.7, uBloom); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.5)) * vec3(0.62, 0.50, 0.22) + vec3(0.012, 0.010, 0.004), ill); thin *= 1.0 - 0.7 * ill; } // water plants under dirt: brown and furred
             // keep leaf edges from thinning out at a distance
             diffuseColor.a = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0) * step(0.18, diffuseColor.a);
           #elif MODE == 3
@@ -186,6 +200,13 @@ export function surface(params = {}) {
             float grain = dot(diffuseColor.rgb, vec3(1.4)), lichen = smoothstep(0.60, 0.74, fbm(vW * 4.0 + 9.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.37, 0.29) * (0.45 + grain), lichen * 0.5);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.085, 0.014) * (0.35 + grain * 1.3), smoothstep(0.45, 1.0, normalize(vWN).y * 0.6 + nd * 0.7) * 0.75); diffuseColor.rgb *= 1.0 - 0.35 * uRain; // moss on top, dark when wet
             float w6 = 1.0 - smoothstep(0.0, 0.3, vW.y - uLevel); diffuseColor.rgb *= mix(1.0, 0.5, w6); gloss = max(w6, uRain * 0.4);
+          #elif MODE == 8
+            // river stones: each its own colour, speckled, some with a pale vein; algae in the hollows, silt on top in dirty water
+            float s1 = fract(vSeed * 17.13), s2 = fract(vSeed * 41.7), sp = vnoise(vW * 60.0), up8 = normalize(vWN).y;
+            vec3 b8 = s1 < 0.32 ? vec3(0.36, 0.22, 0.11) : s1 < 0.58 ? vec3(0.50, 0.36, 0.19) : s1 < 0.70 ? vec3(0.23, 0.21, 0.18) : s1 < 0.84 ? vec3(0.42, 0.37, 0.28) : s1 < 0.94 ? vec3(0.32, 0.13, 0.07) : vec3(0.66, 0.57, 0.42);
+            b8 *= (0.70 + 0.6 * s2) * (0.74 + 0.34 * nd + 0.24 * sp); float vein8 = abs(dot(vW, normalize(vec3(s1 - 0.5, s2 - 0.3, 0.4))) * 9.0 + nd * 1.6); vein8 = fract(vein8 * 0.35 + s2); b8 = mix(b8, vec3(0.60, 0.56, 0.47), smoothstep(0.035, 0.0, abs(vein8 - 0.5)) * step(0.62, s2) * 0.6);
+            b8 = mix(b8, vec3(0.085, 0.115, 0.030), smoothstep(0.50, 0.80, fbm(vW * 3.1)) * 0.45); b8 = mix(b8, vec3(0.105, 0.088, 0.048) * (0.7 + 0.5 * nd), max(uFoul * 0.8, uBloom) * smoothstep(-0.25, 0.45, up8 + nd * 0.3));
+            diffuseColor.rgb = b8 * mix(0.72, 1.0, smoothstep(-0.7, 0.3, up8)); gloss = 0.6; bumpH = nd * 0.8 + sp * 0.35;
           #elif MODE == 4
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.060, 0.012) * (0.5 + nd), smoothstep(0.6, 1.0, normalize(vWN).y + nd * 0.8 - 0.3));
             float w4 = 1.0 - smoothstep(0.0, 0.35, vW.y - uLevel); diffuseColor.rgb *= mix(1.0, 0.45, max(w4, uRain * 0.5)); gloss = max(w4, uRain * 0.6);
@@ -230,10 +251,16 @@ export function surface(params = {}) {
           outgoingLight += diffuseColor.rgb * uSunCol * blue * 0.9 * pow(max(dot(reflect(-toSun, normal), toEye), 0.0), 7.0); // silky glint
         #endif
         if (vW.y < uLevel) { // sunlight through ripples, and light lost with depth
-          vec2 c = vW.xz * 1.3; float t = uTime * 0.9;
-          float a = sin(c.x + t + sin(c.y * 1.7 - t * 0.7)) + sin(c.y * 1.3 - t * 1.1 + sin(c.x * 1.9 + t * 0.5));
-          outgoingLight *= 1.0 + 1.6 * pow(1.0 - min(abs(a) * 0.6, 1.0), 4.0) * exp((vW.y - uLevel) * 0.35) * uDay * (1.0 - uRain * 0.8);
-          outgoingLight *= exp((vW.y - uLevel) * vec3(0.24, 0.05, 0.05));
+          outgoingLight -= (reflectedLight.directSpecular * 0.9 + reflectedLight.indirectSpecular * 0.85) * smoothstep(0.0, 0.12, uLevel - vW.y); // nothing is glossy under water
+          float deep = uLevel - vW.y, t = uTime * 0.85, seen = 1.0 - smoothstep(14.0, 34.0, eyeD), open = (1.0 - uFoul * 0.75) * (1.0 - uBloom * 0.97) * (1.0 - uRain * 0.8);
+          if (seen * open > 0.02) { // the bright net: two sheets of ripples, each a lens, crossing
+            vec2 c = vW.xz + uSunDir.xz * deep * 0.5, p1 = c * 2.6, p2 = mat2(0.83, 0.56, -0.56, 0.83) * c * 3.9 + 4.0;
+            p1 += 0.85 * sin(p1.yx * vec2(1.05, 0.88) + vec2(t, -t * 0.8)); p1 += 0.42 * sin(p1.yx * 2.1 + vec2(-t * 1.3, t));
+            p2 += 0.80 * sin(p2.yx * vec2(0.92, 1.1) + vec2(-t * 0.9, t * 1.2)); p2 += 0.38 * sin(p2.yx * 2.3 + vec2(t * 1.1, t * 0.7));
+            float n1 = 1.0 - min(abs(sin(p1.x) + cos(p1.y)) * 0.62, 1.0), n2 = 1.0 - min(abs(sin(p2.x) + cos(p2.y)) * 0.62, 1.0), net = pow(n1, 7.0) + pow(n2, 7.0) * 0.7 + 1.6 * n1 * n1 * n2 * n2 * n1;
+            outgoingLight *= 1.0 + (net * 2.1 - 0.32) * seen * open * smoothstep(-0.35, 0.65, vWN.y) * smoothstep(0.0, 0.35, deep) * exp(-deep * 0.16) * min(uDay, 1.0);
+          }
+          outgoingLight *= exp(-deep * vec3(0.095, 0.034, 0.046)) * mix(vec3(1.50, 1.36, 1.18), vec3(0.62, 0.58, 0.50), uBloom);
         }
         outgoingLight = haze(outgoingLight, vW, cameraPosition);
         #ifdef VEIL

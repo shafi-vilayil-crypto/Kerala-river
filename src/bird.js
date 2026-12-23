@@ -23,7 +23,7 @@ export class Bird {
 
   reset(pos, yaw) {
     this.pos.copy(pos); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.roll = 0;
-    this.floating = false; this.floatT = 0; this.tucked = false; this.inWater = false; this.breath = B.breathSeconds; this.blackout = 0;
+    this.floating = false; this.floatT = 0; this.skim = 0; this.over = 99; this.stoop = 0; this.tucked = false; this.inWater = false; this.breath = B.breathSeconds; this.blackout = 0;
     this.wetness = 0; this.hurt = 0; this.wound = 0; this.swallow = null; this.netted = null; this.tangle = 0; this.carrying = null; this.perched = { kind: 'ground' }; this.fold = 1; this.wingT = 0;
     this.flapCd = 0; this.lastFlap = 9; this.time = 0; this.homing = false; this.landing = null; this.walking = 0; this.hop = 0; this.leaving = 0; this.keyHeld = false; this.lastTransition = -9; this.shakeOff = 0;
     if (this.fishMesh) { this.beakSlot.remove(this.fishMesh); this.fishMesh = null; }
@@ -162,18 +162,23 @@ export class Bird {
         this.yaw -= turn * (this.tucked ? B.tuckTurnRate : B.turnRate) * dt;
         this.vel.x = vh * Math.sin(this.yaw); this.vel.z = vh * Math.cos(this.yaw);
       }
+      this.over = water.over(this.pos.x, this.pos.z) ? this.pos.y - water.heightAt(this.pos.x, this.pos.z) : 99; this.skim = this.tucked || this.leaving > 0 ? 0 : 1 - smoothstep(B.skim.low, B.skim.high, this.over);
+      const top = B.cruiseMax * (this.loved ? CONFIG.kiss.speed : 1) * (1 - 0.4 * this.wound);
       if (!this.tucked) {
         if (F && this.flapCd <= 0) {
-          this.vel.y = Math.min(Math.max(this.vel.y, -3) + B.flapUp * (1 - 0.4 * this.hurt), B.climbMax * (1 - 0.35 * this.hurt) * (1 - 0.3 * this.wound));
-          this.vel.x += f.x * B.flapForward; this.vel.z += f.z * B.flapForward;
+          this.vel.y = Math.min(Math.max(this.vel.y, -3) + B.flapUp * (1 - 0.4 * this.hurt) * (1 - 0.35 * this.skim), B.climbMax * (1 - 0.35 * this.hurt) * (1 - 0.3 * this.wound));
+          const more = B.flapForward * clamp((top + 1 - vh) / 2, 0, 1); this.vel.x += f.x * more; this.vel.z += f.z * more; if (this.over < 0.55) { water.splash(this.pos.x, this.pos.z, 0.13); for (const e of [-1, 1]) particles.drop(this.pos.x - f.z * 0.36 * e, this.pos.y - this.over + 0.02, this.pos.z + f.x * 0.36 * e, this.vel.x * 0.35, rand(0.5, 1.3), this.vel.z * 0.35); } // the wing tips touch
           this.flapCd = B.flapCooldown; this.lastFlap = 0; fx.flap();
         }
-        const lift = clamp(vh / B.liftSpeed, 0, 1) * B.gravity * 0.97;
-        this.vel.y += (lift - B.gravity) * dt;
-        const k = 1 / (1 + B.airDrag * dt);
+        // Lift stands square to the path, so a bird that sinks is also pushed forward: held wings trade height
+        // for speed, and wings opened at the end of a stoop bend the fall into a long fast sweep.
+        const sink = Math.max(0, -this.vel.y), V = Math.hypot(vh, sink) + 0.01, down = sink / V, held = smoothstep(0.25, 0.6, this.lastFlap), quick = smoothstep(6, 9, V), s = B.skim, low = this.skim;
+        const lift = clamp(vh / (B.liftSpeed * lerp(1, s.lift, low)), 0, 1) * B.gravity * lerp(0.97, 1, low), pull = B.gravity * clamp((V / 9) ** 2 - 1, 0, B.pull) * smoothstep(3, 9, sink) * (1 - 0.4 * this.wound);
+        this.vel.y += (lift * lerp(1, vh / V, quick) + pull * vh / V - B.gravity) * dt; const push = (lift * quick + pull) * down * dt; this.vel.x += f.x * push; this.vel.z += f.z * push;
+        if (low > 0 && sink < 6) { const ride = low * smoothstep(3.2, 5.5, vh); this.vel.y += ride * (sink * 7 + Math.max(0, 0.34 - this.over) * 55) * dt; } // the cushion between wings and water
+        const k = 1 / (1 + B.airDrag * (1 - 0.5 * held * quick) * lerp(1, s.drag, low) * dt);
         this.vel.x *= k; this.vel.z *= k; this.vel.y *= 1 / (1 + B.airDrag * 1.4 * dt);
-        const vh2 = this.hSpeed;
-        const top = B.cruiseMax * (this.loved ? CONFIG.kiss.speed : 1) * (1 - 0.4 * this.wound); if (vh2 > top) { this.vel.x *= top / vh2; this.vel.z *= top / vh2; }
+        const vh2 = this.hSpeed; if (vh2 > top) { const to = (top + (vh2 - top) * Math.exp(-0.7 * dt)) / vh2; this.vel.x *= to; this.vel.z *= to; } // speed won from height fades slowly
       } else {
         this.vel.y -= B.gravity * B.tuckGravityMul * (1 - 0.3 * this.wound) * dt; // a hurt bird cannot hold a full stoop
         this.vel.multiplyScalar(1 / (1 + B.tuckAirDrag * dt));
@@ -204,6 +209,7 @@ export class Bird {
       if (Math.random() < dt * (8 + this.speed * 0.6)) particles.bubble(this.pos.x + rand(-0.1, 0.1), this.pos.y + rand(-0.05, 0.05), this.pos.z + rand(-0.1, 0.1));
     }
 
+    if (prevIn) { this.skim = 0; this.over = 0; }
     const prevY = this.pos.y;
     this.pos.addScaledVector(this.vel, dt);
 
@@ -348,6 +354,7 @@ export class Bird {
     else if (this.tucked) targetPitch = Math.atan2(-this.vel.y, vh + 0.01);
     else targetPitch = clamp(-this.vel.y * 0.06, -0.5, 0.45);
     this.pitch = approach(this.pitch, targetPitch, this.tucked ? 12 : 6, dt);
+    this.stoop = approach(this.stoop || 0, this.tucked && !this.inWater && !this.perched ? smoothstep(9, 26, this.speed) : 0, this.tucked ? 5 : 9, dt); if (this.perched) this.skim = 0; // 1 = a bullet
     this.roll = approach(this.roll, this.perched ? 0 : -turn * (this.tucked ? 0.25 : 0.75), 6, dt);
     this.fold = approach(this.fold, this.tucked || this.perched ? 1 : this.floating && !paddling ? 0.9 : 0, 14, dt);
     if (this.inWater) this.wingT += dt * (paddling ? 10 : 3);
@@ -356,12 +363,12 @@ export class Bird {
     const rate = this.inWater ? (paddling ? 10 : 3) : this.lastFlap < 0.25 ? 26 : this.vel.y > 0 ? 14 : 5, power = clamp((rate - 4) / 14, 0.12, 1), glide = 1 - power;
     this.beatK = approach(this.beatK || 0, power, 7, dt);
     const at = (t) => ({ lift: Math.sin(t) * 0.78 * this.beatK + 0.10 + glide * 0.05, hand: Math.sin(t - 1.0) * 0.75 * this.beatK - 0.12 * glide, twist: -Math.cos(t) * 0.5 * this.beatK });
-    const now = at(this.wingT), step = Math.min(rate * 0.0052, 0.14), brake = this.perched ? 0.06 : this.tucked ? 0.08 : this.inWater ? 0.5 : 0.35 + 0.5 * clamp(this.vel.y * 0.12 + (this.lastFlap < 0.3 ? 0.3 : 0), 0, 1) + Math.abs(this.roll) * 0.4;
+    const now = at(this.wingT), step = Math.min(rate * 0.0052, 0.14), brake = this.perched ? 0.06 : this.tucked ? 0.08 * (1 - this.stoop) : this.inWater ? 0.5 : 0.35 + 0.5 * clamp(this.vel.y * 0.12 + (this.lastFlap < 0.3 ? 0.3 : 0), 0, 1) + Math.abs(this.roll) * 0.4;
     this.spread = approach(this.spread || 0.3, brake, 6, dt);
     const upright = !this.perched ? 0 : (this.perched.kind === 'nest' ? this.nestSit ?? 0.5 : 1) * (this.walking === 1 ? 0.86 : 1); this.sitK = approach(this.sitK, upright, this.perched ? 7 : 14, dt);
     this.open = approach(this.open || 0, this.fishMesh ? 0.10 : 0, 14, dt);
     if (this.swallow) { if (this.swallow.done) { this.swallow.t += dt; this.pitch = -0.95 * (1 - smoothstep(1.75, 2.1, this.swallow.t)); if (this.swallow.t > 2.2) this.swallow = null; } else this.gulping(dt, this.gulpFx); }
-    this.look.pose({ ...now, sweep: 0.02 + glide * 0.05, fold: this.fold, smear: smoothstep(9, 22, rate) * (this.inWater ? 0.4 : 0.9), was: [0, 1, 2, 3, 4, 5].map((i) => at(this.wingT - step * i)), spread: this.spread, tip: -0.03 + this.spread * 0.12, sit: this.sitK, open: this.open });
+    this.look.pose({ ...now, sweep: 0.02 + glide * 0.05, fold: this.fold, smear: smoothstep(9, 22, rate) * (this.inWater ? 0.4 : 0.9), was: [0, 1, 2, 3, 4, 5].map((i) => at(this.wingT - step * i)), spread: this.spread, tip: -0.03 + this.spread * 0.12, sit: this.sitK, open: this.open }); const st = this.stoop, big = B.size / 0.42; this.group.scale.set(big * (1 - 0.09 * st), big * (1 - 0.13 * st), big * (1 + 0.08 * st)); // every feather pressed flat
     this.look.feet.visible = this.perched != null;
     if (this.preen > 0) { this.preen -= dt; this.pitch = 0.35 + Math.sin(this.time * 9) * 0.10; this.roll = Math.sin(this.time * 0.9) * 0.35; }
     if (this.kissK > 0) { this.pitch = (0.2 + (this.kissTip || 0)) * this.kissK; this.roll = 0.06 * this.kissK; this.preen = 0; }
@@ -372,6 +379,7 @@ export class Bird {
     this.group.position.copy(this.pos);
     let shake = 0; if (this.perched && this.walking === 1) { const h = Math.abs(Math.sin(this.hop * Math.PI)); this.group.position.y += h * 0.028; shake = Math.sin(this.hop * Math.PI) * 0.07; }
     if (this.shakeOff > 0) shake = Math.sin(this.time * 60) * 0.12;
+    if (this.stoop > 0.05) shake += Math.sin(this.time * 71) * 0.022 * this.stoop; // the air tears at it
     this.group.rotation.set(this.pitch, this.yaw, this.roll + shake, 'YXZ');
     if (this.perched && this.perched.kind !== 'nest') { const f = SOLE.copy(this.look.foot).applyEuler(this.group.rotation).multiplyScalar(this.group.scale.x), floor = this.perched.kind === 'branch' ? -0.098 : -0.138; f.y -= floor; this.group.position.addScaledVector(f, -this.sitK); } // the feet stay where they grip, however the body tips
   }

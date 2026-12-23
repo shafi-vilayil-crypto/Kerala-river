@@ -28,6 +28,7 @@ import { Voice } from './voice.js';
 import { Perches } from './perches.js';
 import { Phone } from './phone.js';
 import { Hyacinth } from './hyacinth.js';
+import { Wind } from './wind.js';
 import { Deep } from './deep.js';
 import { Fishers } from './fishers.js';
 import { updateHouseboat } from './kerala.js';
@@ -89,7 +90,7 @@ class Game {
 
     this.home = new NestLife(this); this.camDir = new THREE.Vector3(0, 0, 1); this.camYaw = 0; this.camPitch = 0; this.camBack = 1.4; this.camUp = 0.5; this.inside = 0; this.frameMs = 16; this.slowFrames = 0;
     this.view = 'chase'; this.friends = new Map(); this.flock = [this.bird]; this.pings = []; this.team = { score: 0, seasons: 0, members: [] };
-    this.litter = new Litter(this.world); this.twigs = new Twigs(this.world); this.hyacinth = new Hyacinth(this.world); this.deep = new Deep(this.world, (k) => [this.creatures.held[k] || this.creatures.held.paral, this.creatures.mat]); this.fishers = new Fishers(this.world, (k) => [this.creatures.held[k], this.creatures.mat]); this.outfalls = new Outfalls(this.world); this.eagle = new Eagle(this.world); this.farm = new Farm(this.world, this.creatures); this.chakara = new Chakara(this.world, this.creatures); this.bird.gulpFx = this.fx; this.mate = new Mate(this.scene, this.world); this.young = new Fledgling(this.scene); this.journal = new Journal(this); this.net = new Net(this.wires());
+    this.litter = new Litter(this.world); this.twigs = new Twigs(this.world); this.hyacinth = new Hyacinth(this.world); this.wind = new Wind(this.scene || this.world.scene); this.deep = new Deep(this.world, (k) => [this.creatures.held[k] || this.creatures.held.paral, this.creatures.mat]); this.fishers = new Fishers(this.world, (k) => [this.creatures.held[k], this.creatures.mat]); this.outfalls = new Outfalls(this.world); this.eagle = new Eagle(this.world); this.farm = new Farm(this.world, this.creatures); this.chakara = new Chakara(this.world, this.creatures); this.bird.gulpFx = this.fx; this.mate = new Mate(this.scene, this.world); this.young = new Fledgling(this.scene); this.journal = new Journal(this); this.net = new Net(this.wires());
     this.voice = new Voice({ send: (d, to) => this.net.send(to ? { t: 'v', to, d } : { t: 'v', d }), ctx: () => this.fx.ctx, changed: (soft) => { this.fx.duck(this.voice.someone || (!this.voice.free && this.voice.live)); this.hud.voice(this, soft); }, trouble: (id) => this.toast(`Voice could not reach ${this.nameOf(id)}. Some networks block it; the calls still work.`, '#ffd27a') }); this.story = new Story(this);
     this.voice.loud(this.levels.voice / 100); this.voice.free = keep.read('talk', '') === 'open'; this.reset(); this.story.load(keep.read('season', null)); this.story.of = keep.read('seasonOf', null); this.state = 'title'; this.phone = new Phone(this); this.hud.wire(this); this.hud.showTitle(); this.refreshBoard();
     window.addEventListener('blur', () => this.voice.hold(false)); // a held key would stay down behind another window; an open call goes on until the page is hidden
@@ -351,7 +352,7 @@ class Game {
     const pal = this.world.update(dt, this.dayT, this.camera, this.bird.pos, this.pipeline.q.plants, this.inside > 0.5 ? 1 : 0);
     this.warm = pal.warm;
     this.world.updatePlankton(this.camera, this.camUnder, dt);
-    this.fx.ambient(this.bird.speed, this.bird.pos.y, this.camUnder, this.inside > 0.5, raw, this.riverHere());
+    this.fx.ambient(this.bird.speed, this.bird.pos.y, this.camUnder, this.inside > 0.5, raw, { ...this.riverHere(), stoop: this.bird.stoop }); this.water.under(dt, this.bird); this.wind.update(dt, this.bird, this.camUnder);
     this.updateMarkers();
     this.shake = approach(this.shake, 0, 6, raw); const moving = !this.bird.perched || input.any(); this.quiet = moving ? 0 : this.quiet + raw; this.whereAmI();
     const at = this.bird.pos; this.fx.rain(raw, this.story.rain, { land: smoothstep(-16, 2, Math.abs(at.x - channelCenter(at.z)) - channelHalf(at.z)), height: at.y - U.uLevel.value, shut: this.camUnder || this.inside > 0.5 }); const bolt = this.story.bolt(); if (bolt) { this.world.boltT = 0; this.world.boltK = 1 - bolt.far * 0.6; this.fx.thunder(bolt.far, 1.5 + bolt.far * 6); }

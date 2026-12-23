@@ -131,12 +131,24 @@ one thin fork, and thunder that rolls in seconds later. It follows the season's 
 answer each other far off at dusk, and crickets and cicadas (*cheeveedu*) carry the night. All stay well below the river.
 Within about 165 m of a factory they fade out, and a low hum takes their place: silence is the warning.
 
+**Held wings, low water, and the stoop.** Lift stands square to the path (`src/bird.js`), so a bird that holds its wings
+trades height for speed: from 20 m it glides about 100 m. Opened at the end of a stoop, the same wings bend the fall into
+a long fast sweep (`pull`), and speed won from height fades slowly. Within a wingspan of the water the air is squeezed
+under the wings (`skim`): full lift at 0.6 of the speed, under half the drag, and a soft cushion. The river answers with a
+pressed hollow, a wake and drops from the wing tips (`Water.under`). In the stoop `bird.stoop` runs from 0 to 1: every
+feather pressed flat, a bullet, with the air streaming past (`src/wind.js`) and the wind louder and higher.
+
 ## The water
 
 `src/water.js` is one flat grid that follows the camera. The world is drawn first without water;
 the surface then bends that picture, darkens it with depth, and lays a mirrored render over it.
 Up to twelve splashes send rings outward. `heightAt(x, z)` gives the small ambient waves, so lotus
 pads and frogs bob with them.
+
+**Below the surface** the health of the river is something you see. Clean water (`uFoul` 0) is clear, with shafts of sun,
+nets of light on the bed, rounded stones, sand, soft plants, bank roots and sunken trees (`src/riverbed.js`). Dirt takes
+the light first, then lays silt on the stones and turns the plants brown and thin. Under hyacinth (`uBloom`) it is a brown
+dusk: a roof of matted dead leaves with beards of root hanging from it, and flakes of rot adrift.
 
 ## The season
 

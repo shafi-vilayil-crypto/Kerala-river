@@ -21,6 +21,8 @@ npm test           # checks the team server (needs npm run team in another windo
 | Turn | ← → or A D |
 | Flap | ↑, W or Space |
 | Tuck and dive | hold ↓, S or Shift |
+| Skim: fly low over the water with your wings held, it carries you | no key |
+| Sweep: dive from high up, then let go of the dive before the water | release ↓, S or Shift |
 | Land on the marked spot: any branch, twig tip, palm, boat, net or railing | E, or glide onto it slowly |
 | While sitting: look around · walk · fly off where you look | hold the mouse button and drag, or hold Shift or Ctrl and move the mouse (the wheel zooms), or drag a finger (two to zoom) · ← → ↑ or A D W · Space |
 | Go home: fly at the nest hole and you are led in, or press E when it is marked | E (on a phone, Home) |
@@ -118,6 +120,8 @@ src/friends.js    other players, the mate, the young
 src/twigs.js      twigs and leaves for the nest
 src/litter.js     litter, bins, carrying and tangling
 src/hyacinth.js   the water weeds, and what they do to a dive
+src/riverbed.js   stones, plants, roots and sunken trees under the water
+src/wind.js       the air rushing past a diving bird
 src/chakara.js    the rare gathering: shoal, crows, men with cast nets
 src/farm.js       the fish farm, its owner, and the fish run   (src/dug.js digs them, src/pond.js builds them)
 src/person.js     the people: body, arms, slingshot

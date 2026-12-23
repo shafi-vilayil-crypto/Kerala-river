@@ -21,6 +21,8 @@ export const CONFIG = {
     diveMax: 42,         // terminal velocity tucked
     airDrag: 0.45,
     tuckAirDrag: 0.04,
+    skim: { low: 0.4, high: 1.6, lift: 0.6, drag: 0.42 }, // close over water the air is squeezed under the wings: full lift at 0.6 of the speed, under half the drag
+    pull: 5.5,            // how hard open wings can turn a fast fall into forward speed, in gravities
     turnRate: 2.4,       // yaw rad/s wings open
     tuckTurnRate: 0.9,
     waterDrag: 2.6,

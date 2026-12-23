@@ -50,7 +50,7 @@ export class AudioFx {
     const near = 1 / (1 + Math.max(height, 0) * 0.09), shore = clamp(1 - place.bank / 14, 0, 1), wild = Math.max(place.rock, place.flood), W = this.water, vol = (k, v) => { if (W[k]) W[k].g.gain.setTargetAtTime(on * v, t, 0.5); };
     vol('brook', under ? 0.35 : near * (0.33 + 0.22 * shore + 0.28 * wild)); vol('deep', under ? 0.9 : near * (0.07 + 0.04 * shore + 0.36 * wild)); vol('drops', under ? 0 : near * (0.05 + 0.13 * shore + 0.1 * wild));
     set(this.air.g.gain, on * (under ? 0.02 : near * (0.004 + 0.03 * wild))); const gust = 0.7 + 0.3 * Math.sin(t * 1.3) * Math.sin(t * 0.47 + 1);
-    set(this.wind.g.gain, on * (under ? 0 : Math.min(speed / 34, 1) ** 2 * 0.17 * gust)); set(this.wind.f.frequency, 320 + speed * 22);
+    set(this.wind.g.gain, on * (under ? 0 : (Math.min(speed / 34, 1) ** 2 * 0.17 + (place.stoop || 0) * 0.13) * gust)); set(this.wind.f.frequency, 320 + speed * 22 + (place.stoop || 0) * 420);
     if (this.living) this.living.update(dt, { t: place.t ?? 0.1, works: place.works || 0, rain: place.rain || 0, hush: under ? 0.12 : inside ? 0.45 : 1 });
   }
 

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { RIVER, channelCenter, channelHalf, forest, gorge, cleared } from './river.js';
 import { CONFIG } from './config.js';
 import { TAU, clamp, lerp, noise2, mulberry32 } from './util.js';
-import { surface } from './materials.js';
+import { surface, U } from './materials.js';
 import { T, M } from './assets.js';
 import { terrainH, merge } from './world.js';
 import { PADDY } from './paddy.js';
@@ -21,8 +21,8 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // ---------------------------------------------------------------- drawing many copies
 // items: [{ x, y, z, s, sy, rot, tilt, lean }]; levels: [{ to: metres, parts: [{ geo, mat, shadow }] }] nearest first
 export class Field {
-  constructor(world, items, levels, { small = false, thin = false } = {}) {
-    items.sort((a, b) => a.z - b.z); const n = this.n = items.length, d = new THREE.Object3D(); this.items = items;
+  constructor(world, items, levels, { small = false, thin = false, wet = false } = {}) {
+    this.wet = wet; items.sort((a, b) => a.z - b.z); const n = this.n = items.length, d = new THREE.Object3D(); this.items = items;
     this.mat = new Float32Array(n * 16); this.x = new Float32Array(n); this.z = new Float32Array(n); this.far = levels[levels.length - 1].to; this.thin = thin; this.at = V(1e9, 0, 0); this.fx = 0; this.fz = 0; this.lv = new Int8Array(n).fill(-1);
     items.forEach((it, i) => { d.position.set(it.x, it.y, it.z); d.rotation.set(it.tilt || 0, it.rot || 0, it.lean !== undefined ? it.lean : (it.tilt || 0) * 0.7, it.lean !== undefined ? 'ZXY' : 'XYZ'); d.scale.set(it.s, it.sy || it.s, it.s); d.updateMatrix(); this.mat.set(d.matrix.elements, i * 16); this.x[i] = it.x; this.z[i] = it.z; });
     this.levels = levels.map((l) => {
@@ -53,9 +53,9 @@ export class Field {
 let beat = 0; const ahead = V(0, 0, 0);
 export function updateFields(world, camera, share) {
   beat++; const e = camera.matrixWorld.elements; ahead.set(-e[8], 0, -e[10]); if (ahead.lengthSq() < 0.05) ahead.set(-e[4], 0, -e[6]).multiplyScalar(-Math.sign(e[9]) || 1); ahead.normalize();
-  world.fields.forEach((f, i) => { if (((beat + i) % 7 || f.at.distanceToSquared(camera.position) < 0.04) && f.at.distanceTo(camera.position) < 7 && f.fx * ahead.x + f.fz * ahead.z > 0.985) return; f.at.copy(camera.position); f.fx = ahead.x; f.fz = ahead.z; f.fill(camera.position, ahead.x, ahead.z, share); });
+  world.fields.forEach((f, i) => { if (((beat + i) % 7 || f.at.distanceToSquared(camera.position) < 0.04) && f.at.distanceTo(camera.position) < 7 && f.fx * ahead.x + f.fz * ahead.z > 0.985) return; f.at.copy(camera.position); f.fx = ahead.x; f.fz = ahead.z; f.fill(camera.position, ahead.x, ahead.z, f.wet ? share * (1 - 0.85 * U.uBloom.value) * (1 - 0.35 * U.uFoul.value) : share); }); // water plants starve in dirty and shaded water
 }
-export function scatter(world, geo, mat, items, { far = 300, shadow = false, small = false, thin = false } = {}) { return new Field(world, items, [{ to: far, parts: [{ geo, mat, shadow }] }], { small, thin }); }
+export function scatter(world, geo, mat, items, { far = 300, shadow = false, small = false, thin = false, wet = false } = {}) { return new Field(world, items, [{ to: far, parts: [{ geo, mat, shadow }] }], { small, thin, wet }); }
 
 // ---------------------------------------------------------------- wood
 // a tapering, bent limb; the bark picture is laid on in metres so it never stretches
@@ -248,5 +248,5 @@ export function buildFlora(world) {
 
   // ---- eelgrass on the bed
   const weeds = []; for (let i = 0; i < 17000; i++) { const z = (rng() * 2 - 1) * half, x = channelCenter(z) + (rng() * 2 - 1) * channelHalf(z) * 0.95, y = terrainH(x, z); if (y < -0.8 && noise2(x * 5, z * 5) > 0.0) weeds.push({ x, z, y: y - 0.05, s: 0.7 + rng() * 0.9, rot: rng() * TAU }); }
-  scatter(world, tuft(rng, 8, 1.7, 0.016, 0.6, 0x15300a, 0x7fae2e), surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, wind: 0.05, roughness: 0.6 }), weeds, { far: 60, small: true });
+  scatter(world, tuft(rng, 8, 1.7, 0.016, 0.6, 0x15300a, 0x7fae2e), surface({ mode: 'leaf', vertexColors: true, side: THREE.DoubleSide, wind: 0.05, roughness: 0.6 }), weeds, { far: 60, small: true, thin: true, wet: true });
 }

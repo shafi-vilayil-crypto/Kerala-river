@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { TAU, clamp, lerp, smoothstep, mulberry32, noise2 } from './util.js';
 import { RIVER, channelCenter, channelHalf, gorge, forest } from './river.js';
+import { weak } from './device.js';
 import { U, NOISE, HAZE, surface } from './materials.js';
 import { waveH } from './water.js';
 import { buildFlora, updateFields, scatter, Field, limb } from './flora.js';
@@ -108,7 +109,7 @@ export class World {
     this.perches = []; this.rails = []; this.groves = []; this.fields = []; this.rng = mulberry32(11); this.sunDir = V(0.5, 0.8, 0.3);
 
     this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true;
-    const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.bias = -0.0006; s.normalBias = 0.06;
+    const s = this.sun.shadow; s.mapSize.setScalar(weak(renderer) ? 1024 : 2048); s.bias = -0.0006; s.normalBias = 0.06;
     Object.assign(s.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 320 });
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x3a3a20, 0.3);
     scene.add(this.sun, this.sun.target, this.hemi);

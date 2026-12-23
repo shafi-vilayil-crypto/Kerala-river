@@ -1,6 +1,7 @@
 // The row of little buttons along the top: an icon and a number, and on a computer also a word, since there is
 // room for it. Tapping one opens the panel it stands for. Also full screen, which phones do in two different ways.
 import { zoneOf } from './rules.js';
+import { APP } from './device.js';
 
 const $ = (id) => document.getElementById(id);
 const PATHS = { // drawn on a 24 × 24 grid
@@ -16,7 +17,7 @@ const icon = (k) => { const s = document.createElementNS('http://www.w3.org/2000
 const root = document.documentElement;
 export const canFill = () => !!(root.requestFullscreen || root.webkitRequestFullscreen);
 export const filled = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-export const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || (matchMedia('(display-mode: fullscreen)').matches && !filled());
+export const installed = () => APP || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || (matchMedia('(display-mode: fullscreen)').matches && !filled());
 
 export class Phone {
   constructor(game) {

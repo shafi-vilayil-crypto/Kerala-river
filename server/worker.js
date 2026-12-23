@@ -6,19 +6,21 @@ import { DurableObject } from 'cloudflare:workers';
 import { TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const APPS = ['https://localhost', 'capacitor://localhost']; // what the phone app calls itself, on Android and on iPhone
 const board = (env) => env.BOARD.get(env.BOARD.idFromName('world'));
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), [, api, what, code] = url.pathname.split('/');
     if (api !== 'api') return env.ASSETS.fetch(req);
-    if (what === 'board') return json(await board(env).top(String(url.searchParams.get('me') || '').slice(0, 20)));
+    const from = req.headers.get('origin'), open = (r) => { if (APPS.includes(from)) r.headers.set('access-control-allow-origin', from); return r; };
+    if (what === 'board') return open(json(await board(env).top(String(url.searchParams.get('me') || '').slice(0, 20))));
     if (!CODE.test(code || '')) return json({ error: 'code' }, 404);
     const room = env.ROOM.get(env.ROOM.idFromName(code));
-    if (what === 'team') return json(await room.about(String(url.searchParams.get('me') || '').slice(0, 8)));
+    if (what === 'team') return open(json(await room.about(String(url.searchParams.get('me') || '').slice(0, 8))));
     if (what === 'room') {
       if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
-      const from = req.headers.get('origin'); if (from && new URL(from).host !== url.host) return json({ error: 'origin' }, 403);
+      if (from && !APPS.includes(from) && new URL(from).host !== url.host) return json({ error: 'origin' }, 403);
       return room.fetch(req);
     }
     return json({ error: 'path' }, 404);

@@ -299,7 +299,7 @@ class Game {
   watchSpeed(ms) {
     if (ms > 250 || this.fixedQuality || document.hidden || this.bird.floating) return; // the split view is short and heavier: it must not lower the picture for good
     const p = this.pipeline; this.frameMs = lerp(this.frameMs, ms, 0.05); this.slowFrames = this.frameMs > 21 ? this.slowFrames + 1 : 0;
-    if (this.slowFrames > 75 && p.quality !== 'low') { this.slowFrames = -60; p.setQuality(LEVELS[Math.min(LEVELS.length - 1, LEVELS.indexOf(p.quality) + (this.frameMs > 45 ? 2 : 1))]); }
+    if (this.slowFrames > 75 && p.quality !== LEVELS.at(-1)) { this.slowFrames = -60; p.setQuality(LEVELS[Math.min(LEVELS.length - 1, LEVELS.indexOf(p.quality) + (this.frameMs > 45 ? 2 : 1))]); }
   }
 
   update(raw) {

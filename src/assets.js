@@ -1,6 +1,7 @@
 // Loads the scanned textures and models in assets/ before the world is built.
 // They are made from CC0 scans by tools/build_assets.py; see assets/CREDITS.md.
 import * as THREE from 'three';
+import { weak } from './device.js';
 
 export const T = {};  // textures by name
 export const M = {};  // geometries by name
@@ -9,14 +10,16 @@ export const MAN = {}; // the fisherman's parts, sculpted by tools/build_man.mjs
 const COLOUR = ['sprigs', 'frond', 'fern', 'shrub', 'anthurium', 'calathea', 'grass', 'litter', 'leafy', 'mud', 'sand', 'rock', 'pebbles', 'bark', 'palmbark', 'laterite', 'rocks', 'driftwood', 'roots'];
 const NORMAL = ['rock_n', 'bark_n', 'sand_n', 'litter_n', 'laterite_n', 'rocks_n', 'driftwood_n', 'roots_n'];
 const flips = new Set(['sprigs', 'frond']); // the rest come from glTF, whose v runs down the picture
+const cut = new Set(['sprigs', 'frond', 'fern', 'shrub', 'anthurium', 'calathea', 'grass', 'ripple']); // cut-out leaves would get dark edges from a canvas
+const halve = (img) => { const c = document.createElement('canvas'); c.width = img.width / 2; c.height = img.height / 2; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); return c; };
 
 export async function loadAssets(renderer, progress = () => {}) {
   const loader = new THREE.TextureLoader(), base = new URL('../assets/', import.meta.url).href, max = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  let done = 0; const all = COLOUR.length + NORMAL.length + 4, tick = (x) => { progress(++done / all); return x; };
+  const small = weak(renderer); let done = 0; const all = COLOUR.length + NORMAL.length + 4, tick = (x) => { progress(++done / all); return x; };
   const again = async (get) => { for (let i = 0; ; i++) try { return await get(); } catch (e) { if (i > 3) throw e; await new Promise((r) => setTimeout(r, 250 * 2 ** i)); } }; // a dropped connection is not the end
   const grab = (f, kind) => again(async () => { const r = await fetch(base + f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r[kind](); });
   const tex = async (name, file, srgb) => {
-    const t = await again(() => loader.loadAsync(base + file)); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = max; t.flipY = flips.has(name); t.needsUpdate = true; T[name] = t; tick();
+    const t = await again(() => loader.loadAsync(base + file)); if (small && !cut.has(name)) t.image = halve(t.image); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = max; t.flipY = flips.has(name); t.needsUpdate = true; T[name] = t; tick();
   };
   const models = async () => {
     const [man, buf] = await Promise.all([grab('models.json', 'json').then(tick), grab('models.bin', 'arrayBuffer').then(tick)]);

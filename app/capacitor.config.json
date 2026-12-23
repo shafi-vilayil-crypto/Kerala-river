@@ -1,0 +1,12 @@
+{
+  "appId": "com.ponman.game",
+  "appName": "Ponman",
+  "webDir": "www",
+  "backgroundColor": "#07131b",
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

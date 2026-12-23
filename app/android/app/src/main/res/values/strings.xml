@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ponman</string>
+    <string name="title_activity_main">Ponman</string>
+    <string name="package_name">com.ponman.game</string>
+    <string name="custom_url_scheme">com.ponman.game</string>
+</resources>

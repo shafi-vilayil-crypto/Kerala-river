@@ -8,7 +8,7 @@ import { surface, U } from './materials.js';
 import { terrainH, merge } from './world.js';
 import { BLOOM, zoneOf, zoneMid } from './rules.js';
 
-const PER = 1000, HERO = { high: 5.5, medium: 4, low: 2.2 }, NEAR = { high: 17, medium: 12, low: 8 }, FAR = 150, CELL = 1.2, C = (h) => new THREE.Color(h), key = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const PER = 1000, HERO = { high: 5.5, medium: 4, low: 2.2, least: 1.6 }, NEAR = { high: 17, medium: 12, low: 8, least: 6 }, FAR = 150, CELL = 1.2, C = (h) => new THREE.Color(h), key = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const TINT = [0xffffff, 0xe6f5d0, 0xd2e8b8, 0xf6ffdc, 0xeaf0c0], wide = (v) => Math.pow(Math.sin(Math.PI * Math.pow(v, 0.80)), 0.60) * (1 - 0.10 * v); // how wide a leaf is, from its stalk to its tip
 
 // Everything on the plant is painted once, on one sheet: a leaf with its curved veins, a petal, the petal

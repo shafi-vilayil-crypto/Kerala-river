@@ -8,6 +8,7 @@
 //   7. edge sharpening and colour grade   → screen   (no motion blur: the river and leaves stay crisp)
 import * as THREE from 'three';
 import { U, LINE } from './materials.js';
+import { APP, startLevel } from './device.js';
 
 const quadVert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const pass = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({ vertexShader: quadVert, fragmentShader, uniforms, depthTest: false, depthWrite: false, ...extra });
@@ -17,8 +18,9 @@ export const QUALITY = { // part of the screen's width drawn each frame (the res
   medium: { scale: 0.58, mirror: 0.44, plants: 0.8, samples: 2, shade: 8 },
   light: { scale: 0.50, mirror: 0.42, plants: 0.65, samples: 2, shade: 6 },
   low: { scale: 0.42, mirror: 0.40, plants: 0.5, samples: 0, shade: 0 },
+  least: { scale: 0.40, mirror: 0.30, plants: 0.35, samples: 0, shade: 0, most: 0.9e6 }, // only in the phone app: the canvas is smaller too
 };
-export const LEVELS = Object.keys(QUALITY);
+export const LEVELS = Object.keys(QUALITY).filter((k) => APP || k !== 'least');
 
 export class Pipeline {
   constructor(renderer, scene, camera, water) {
@@ -109,7 +111,7 @@ export class Pipeline {
         c = pow(max(c, 0.0), vec3(1.0 / 2.2)); c += (rnd(gl_FragCoord.xy + fract(uTime) * 91.0) - 0.5) * 0.005;
         gl_FragColor = vec4(c, 1.0);
       }`, { tFrame: { value: null }, tGlow: { value: null }, tShaft: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uUnder: U.uUnder, uTime: U.uTime, uLevel: U.uLevel, uLens: U.uLens, uInv: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uDark: { value: 0 }, uFade: { value: 0 }, uWarm: { value: 0.5 } });
-    this.setQuality('high');
+    this.setQuality(startLevel(renderer));
   }
 
   setQuality(name) {
@@ -119,7 +121,7 @@ export class Pipeline {
 
   fit() {
     const w = window.innerWidth, h = window.innerHeight;
-    const most = window.matchMedia && matchMedia('(pointer: coarse)').matches ? 2.1e6 : 3.3e6, full = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(most / Math.max(w * h, 1))); // the canvas keeps one size; only the picture behind it changes
+    const most = this.q.most || (window.matchMedia && matchMedia('(pointer: coarse)').matches ? 2.1e6 : 3.3e6), full = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(most / Math.max(w * h, 1))); // the canvas keeps one size; only the picture behind it changes
     if (this.cw !== w || this.ch !== h || this.cr !== full) { this.cw = w; this.ch = h; this.cr = full; this.renderer.setPixelRatio(full); this.renderer.setSize(w, h, false); } const k = full * Math.min(1, this.q.scale * Math.max(1, 1.25 / full)); this.resize(w * k, h * k); // small screens keep more of their pixels
   }
 

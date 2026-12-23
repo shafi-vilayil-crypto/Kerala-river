@@ -1,6 +1,7 @@
 // The line to the team server, and what happens without one: the game then plays on alone and
 // keeps its nest on this device.
 import { newCode, CODE, clean, points, weekNo, CHICK_POINTS, LITTER_POINTS, FREE_POINTS, newRiver, age, putBack, build, health, STEAL_POINTS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf } from './rules.js';
+import { SITE, SERVER } from './device.js';
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(`ponman.${k}`)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(`ponman.${k}`, JSON.stringify(v)); } catch { /* private window: nothing is kept */ } };
@@ -11,7 +12,7 @@ export const asked = (() => { const t = (new URLSearchParams(location.search).ge
 export const teams = () => { const old = read('team', null), all = read('teams', null) || (old ? [old] : []); return Array.isArray(all) ? all.filter((t) => t && CODE.test(t.code)) : []; };
 const remember = (t) => write('teams', [t, ...teams().filter((q) => q.code !== t.code)].slice(0, 6));
 // who is there: { name, on: names playing now, off: how many are not }, { error } if nobody ever was, null without a line
-export async function about(code, me) { try { const r = await fetch(`/api/team/${code}${me ? `?me=${me}` : ''}`); return r.ok ? await r.json() : null; } catch { return null; } }
+export async function about(code, me) { try { const r = await fetch(`${SERVER}/api/team/${code}${me ? `?me=${me}` : ''}`); return r.ok ? await r.json() : null; } catch { return null; } }
 
 export class Net {
   constructor(on) {
@@ -22,7 +23,7 @@ export class Net {
   get online() { return this.state === 'on'; }
   get guest() { return this.online && this.host !== this.me; }
   get together() { return this.online && this.roster.length > 1; }
-  get link() { return `${location.origin}${location.pathname}?t=${this.code}`; }
+  get link() { return `${SITE}?t=${this.code}`; }
 
   // Fly for a team: the one in the invite link, the one from last time, or a new one.
   start(name, team, code) {
@@ -30,7 +31,7 @@ export class Net {
     this.local = read('local', { week: weekNo(Date.now()), score: 0, seasons: 0 }); this.on.river(this.localRiver()); if (this.local.score && this.local.week === weekNo(Date.now())) this.on.score({ score: this.local.score, life: this.local.life, seasons: this.local.seasons, members: [['me', this.name, this.local.score]] }); this.open(); // until the server answers
   }
   open() {
-    if (this.stopped) return; this.state = 'opening'; let ws; try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room/${this.code}`); } catch { return this.lost(); }
+    if (this.stopped) return; this.state = 'opening'; let ws; try { ws = new WebSocket(`${SERVER.replace(/^http/, 'ws')}/api/room/${this.code}`); } catch { return this.lost(); }
     this.ws = ws; ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', key: this.key, name: this.name, team: this.team, make: this.fresh || this.known }));
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } this.take(m); };
     ws.onclose = (e) => { if (this.ws !== ws) return; if (e.code === 4001) { this.stopped = true; this.on.elsewhere(); } this.lost(); };
@@ -54,7 +55,7 @@ export class Net {
   }
   localRiver() { const now = Date.now(); return age(read('river', null) || newRiver(now), now); }
   async board() {
-    try { const r = await fetch(`/api/board?me=${this.teamId || read('teamId', '')}`); if (r.ok && r.headers.get('content-type')?.includes('json')) return await r.json(); } catch { /* no server */ }
+    try { const r = await fetch(`${SERVER}/api/board?me=${this.teamId || read('teamId', '')}`); if (r.ok && r.headers.get('content-type')?.includes('json')) return await r.json(); } catch { /* no server */ }
     const L = read('local', null); return { offline: true, week: weekNo(Date.now()), teams: L && L.score ? [{ id: 'me', name: this.team || 'Your nest', score: L.score, level: levelOf(L.life), seasons: L.seasons, river: Math.round(health(this.localRiver()) * 100), members: [[this.name || 'You', L.score]] }] : [], mine: null };
   }
 }

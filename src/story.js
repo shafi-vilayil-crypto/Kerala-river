@@ -19,7 +19,7 @@ const FLOOD = { time: 260, high: 2.25 };
 
 export class Story {
   constructor(game) { this.game = game; this.s = this.begin(); this.rain = 0; this.keepT = 0; this.shown = -1; this.lead = null; }
-  begin(season = 1) { return { v: 2, n: season, stage: 0, got: 0, gifts: {}, keeper: null, heat: 0, cold: 0, food: 0, eggs: 3, out: 0, t: 0, by: {}, rest: 0 }; }
+  begin(season = 1) { return { v: 2, seed: Math.floor(Math.random() * 1e6), n: season, stage: 0, got: 0, gifts: {}, keeper: null, heat: 0, cold: 0, food: 0, eggs: 3, out: 0, t: 0, by: {}, rest: 0 }; }
   get stage() { return STAGES[this.s.stage]; }
   marked(bed) { return !!(this.s.beds && this.s.beds[bed]); }
   get hatched() { return this.s.stage >= 3; }

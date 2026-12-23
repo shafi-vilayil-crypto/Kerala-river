@@ -75,7 +75,8 @@ and for about a minute the fish crowd at the top: *chakara*. Only a bird that si
 getting up, so let a friend keep watch. A catch with a lookout counts double.
 
 With the first rains, fish climb the paddy stream to lay their eggs (**ഊത്തകയറ്റം**, *ooththakayattam*), and a bamboo
-trap closes their way. Eight bites open it, from one bird or several. That pays 8 points and coins, and for two
+trap closes their way. Once in a shower, at a moment nobody can know, they all push against it for 11 to 21
+seconds. Only then can it be bitten open: eight bites, from one bird or several. Some showers have no such wave. That pays 8 points and coins, and for two
 days more fish live in your river.
 
 The amounts of litter and weeds, the farm and the stream are invented for the game. They are not a survey of the real Chaliyar.

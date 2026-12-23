@@ -86,7 +86,8 @@ worked out from the fish's number so that all friends see the same. The server g
 in the shallows also brings six hours of extra young fish.
 
 **The fish run.** In showers of the egg stage, and early in the chick stage, fish swim from the river up the stream.
-A trap stops them until the team has bitten it eight times (`gnaw`, then `open`). The server pays once in four
+A trap stops them. Once per shower, and in one shower of five not at all, they push against it for 11 to 21 seconds
+(`wave` in `src/farm.js`); only then do eight bites open it (`gnaw`, then `open`). Bites are lost when the wave ends. The server pays once in four
 minutes at most, and `fry` in the river's record adds fish for two days.
 
 ## The water

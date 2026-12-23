@@ -28,6 +28,14 @@ export function plan(now) {
   return t < back + F.walk ? { ...day, at: 1 - (t - back) / F.walk, going: -1 } : day;
 }
 
+// The one short wave in a shower when the fish push against the trap: seconds left of it, or 0. Nobody can know when it
+// comes. It follows from the season's own secret number and its clock, so all friends see the same. Showers: see weather() in story.js.
+const SHOWERS = { eggs: [32, 139.6], chicks: [44, 1e9] };
+export function wave(n, stage, t) {
+  const W = SHOWERS[stage], k = W ? Math.floor((t - W[0]) / W[1]) : -1; if (k < 0) return 0; const h = mix(n * 131 + stage.length * 17 + k * 7 + 3); if (h % R.none === 0) return 0;
+  const from = W[0] + k * W[1] + 3 + (h >>> 4) % R.late, till = from + R.short + (h >>> 11) % (R.long - R.short + 1); return t >= from && t < till ? till - t : 0;
+}
+
 class Owner extends Person {
   constructor(world) {
     super(); this.way = world.farm.way; this.sea = Math.atan2(-world.farm.side, 0); this.g = new THREE.Group(); world.scene.add(this.g); this.body(this.g, V(0, 0.30, 0), [0x7d543a, 0xd9d3c2, 0xcfc9b8, HAIR, 0xb5542e, 0x552820]); this.cum = [0]; for (let i = 1; i < this.way.length; i++) this.cum.push(this.cum[i - 1] + this.way[i].distanceTo(this.way[i - 1])); this.phase = 0; this.up = 0;
@@ -72,7 +80,8 @@ class Runner extends Fish {
   update(dt) {
     const f = this.farm, p = this.pos, lv = U.uLevel.value; this.t += dt;
     if (this.absent) { if (f.flow < 0.3 || (this.wait -= dt) > 0) return; this.absent = false; this.d = rand(-16, -10); this.bound = false; const q = spot(STREAM, this.d, bend(this.d) + this.side * 3); p.set(q.x, lv - rand(0.4, 1), q.z); }
-    const shut = f.shut && this.d < RUN.trap, stop = RUN.trap - 0.5 - Math.abs(this.side) * 2.6 - (this.id % 7) * 0.35; let go = this.go * (1 + 0.35 * Math.sin(this.t * 2 + this.id)); if (shut && this.d > stop) go = Math.sin(this.t * 1.6 + this.id) * 0.5 - (this.d - stop) * 0.8; this.d += go * dt;
+    const shut = f.shut && this.d < RUN.trap, stop = (f.push ? RUN.trap - 0.5 : Math.min(RUN.trap - 4, -5)) - Math.abs(this.side) * 2.6 - (this.id % 7) * 0.35; // they hang back until the wave comes
+     let go = this.go * (1 + 0.35 * Math.sin(this.t * 2 + this.id)); if (shut && this.d > stop) go = Math.sin(this.t * 1.6 + this.id) * 0.5 - (this.d - stop) * 0.8; this.d += go * dt;
     const d = this.d, wide = d < 0 ? lerp(1, 2.6, clamp(-d / 12, 0, 1)) : d > RUN.end - 3 ? 1.1 : 1.05, q = spot(STREAM, d, bend(d) + (this.side + Math.sin(this.t * 1.3 + this.id) * 0.18) * wide * (d > RUN.end + 0.4 ? 0.4 : 1)), bed = terrainH(q.x, q.z), old = p.clone(); let y;
     if (d > RUN.end + 0.6) { const u = ((d - RUN.end - 0.6) / 1.25) % 1; y = Math.max(bed + 0.06, lv - 0.1) + Math.sin(u * Math.PI) * 0.62; if (!this.air && Math.random() < 0.5) f.wet(q); this.air = true; } // up the fall in leaps
     else { this.air = false; y = clamp(lv - 0.16 - (this.id % 5) * 0.09, bed + 0.1, lv - 0.05); if (this.hop > 0 || (Math.random() < dt * (shut ? 0.16 : 0.05) && d > -5)) { this.hop = this.hop > 0 ? this.hop - dt : 0.5; if (this.hop > 0) y = lv + Math.sin(this.hop / 0.5 * Math.PI) * 0.45; else f.wet(q); } }
@@ -125,11 +134,11 @@ export class Farm {
       this.watching = play && this.atDoor(b); const stirs = this.alone && P.out < F.stirs; if (stirs && this.stir !== P.n) { this.stir = P.n; if (Math.hypot(b.pos.x - this.door.x, b.pos.z - this.door.z) < F.door + 3) { game.fx.cough(); setTimeout(() => game.fx.cough(), 1500); } if (this.watching) game.toast(game.net.together ? `He is getting up! Warn them: ${game.input.touchSeen ? 'Call, Be careful' : 'press 7'}` : 'He is getting up! He will be at the pond in a moment', '#ff9a8a'); }
     }
     if (this.runs) {
-      const first = st === 'eggs' || (st === 'chicks' && S.t < 130), rain = first && game.story.rain > 0.06; this.flow = approach(this.flow, rain ? 1 : 0, rain ? 0.5 : R.fades, dt); const on = this.on = this.flow > 0.3, done = S.ran === S.n || this.free === S.n; this.near = Math.abs(cam.z - STREAM.z) < 70; this.shut = on && !done; if (!on) { this.gnaws = 0; if (this.free !== S.n) this.free = 0; }
+      const first = st === 'eggs' || (st === 'chicks' && S.t < 130), rain = first && game.story.rain > 0.06; this.flow = approach(this.flow, rain ? 1 : 0, rain ? 0.5 : R.fades, dt); const on = this.on = this.flow > 0.3, done = S.ran === S.n || this.free === S.n; this.near = Math.abs(cam.z - STREAM.z) < 70; this.shut = on && !done; const was = this.push; this.push = this.shut ? wave((S.seed || 0) + S.n, st, S.t) : 0; if (play && !was && this.push && b.pos.distanceTo(this.cord) < 90) { game.fx.plop(); game.toast('They are pushing at the trap! Bite it now, they will not wait', '#9be7ff'); } if (was && !this.push && !done) { this.gnaws = 0; if (play && b.pos.distanceTo(this.cord) < 90) game.toast('They have turned back. Maybe with the next rain', '#ffd27a'); } if (!on) { this.gnaws = 0; if (this.free !== S.n) this.free = 0; }
       this.trap.visible = this.near && (this.shut || (done && this.flow > 0.05)); this.open = approach(this.open, this.shut ? 0 : 1, 2.2, dt); this.gate.rotation.z = -STREAM.side * this.open * 1.42; this.gate.position.y = -0.9 - this.open * 0.12;
       this.fall.visible = this.near && this.flow > 0.02; this.fall.material.opacity = Math.min(1, this.flow * 1.3); this.fall.material.color.setScalar(day); if (this.near && this.flow > 0.3 && Math.random() < dt * 16) { game.particles.spray(this.foot.x + rand(-0.3, 0.3), lv + 0.04, this.foot.z + rand(-0.6, 0.6), 0.9, 3, 0.7); if (Math.random() < 0.12) game.water.splash(this.foot.x, this.foot.z, 0.14); }
       if (play && on && this.said !== S.n * 10 + S.stage && game.time > 4) { this.said = S.n * 10 + S.stage; this.stock(game.creatures); if (!game.lesson('run')) game.toast(`ഊത്തകയറ്റം! The fish are climbing the paddy stream${done ? '' : ', and a trap is in their way'}`, '#9be7ff'); game.journal.see('run'); }
-      this.cool -= dt; if (this.shut && play && !b.netted && this.cool <= 0 && b.pos.distanceTo(this.cord) < R.reach) { this.cool = R.bite; game.story.act('gnaw'); }
+      this.cool -= dt; if (this.shut && play && !b.netted && this.cool <= 0 && b.pos.distanceTo(this.cord) < R.reach) { this.cool = R.bite; if (this.push) game.story.act('gnaw'); else if (this.time > (this.looseT || 0)) { this.looseT = this.time + 8; game.toast('The cord hangs loose. It gives way only while the fish push. Be ready!', '#ffd27a'); } }
     }
   }
   // pointers for updateMarkers
@@ -139,6 +148,6 @@ export class Farm {
       if (this.watching) out.push({ at: this.door.clone().setY(this.door.y + 2.3), kind: P.at === 1 && P.out < F.stirs ? 'crab' : 'bin', color: P.at === 1 && P.out >= F.stirs ? green : red, label: P.at === 1 ? (P.out < F.stirs ? 'He is getting up!' : 'He is eating. Keep watching the door') : P.going > 0 ? 'He is coming in to eat' : P.going < 0 ? 'He is on his way to the pond' : 'He is still at the pond. Wait' });
       else if (d < 46 && !b.inWater && !b.carrying) { const w = this.watcher; out.push({ at: V(this.feedAt.x, lv + 0.3, this.feedAt.z), kind: 'prawn', color: P.at === 1 ? green : red, label: P.at === 1 ? (w ? `Chakara! ${w.name || 'A friend'} is watching the door` : 'Chakara! But nobody watches the door') : P.going > 0 ? 'He is leaving…' : P.going < 0 ? 'He is coming back!' : P.feed ? 'He is feeding the fish' : 'Fish farm · he will shoot if he sees you' }); }
     }
-    if (this.runs && this.on) { const d = b.pos.distanceTo(this.cord); if (this.shut && d < 150) out.push({ at: this.cord.clone().setY(this.cord.y + 0.25), kind: 'prawn', color: '#9be7ff', label: d < 16 ? `Bite the trap open ${this.gnaws} of ${R.bites}` : `Fish run, trapped ${Math.round(d)} m` }); else if (!this.shut && d > 12 && d < 70 && !b.carrying) out.push({ at: this.cord.clone(), kind: 'prawn', color: '#9be7ff', label: `Fish run ${Math.round(d)} m` }); }
+    if (this.runs && this.on) { const d = b.pos.distanceTo(this.cord); if (this.shut && d < 150) out.push({ at: this.cord.clone().setY(this.cord.y + 0.25), kind: 'prawn', color: '#9be7ff', label: this.push ? (d < 16 ? `Bite! ${this.gnaws} of ${R.bites} · ${Math.ceil(this.push)} s` : `Fish at the trap, now! ${Math.round(d)} m`) : `Fish are gathering${d < 16 ? '. Wait…' : ` ${Math.round(d)} m`}` }); else if (!this.shut && d > 12 && d < 70 && !b.carrying) out.push({ at: this.cord.clone(), kind: 'prawn', color: '#9be7ff', label: `Fish run ${Math.round(d)} m` }); }
   }
 }

@@ -55,7 +55,7 @@ const LESSONS = {
   light: ['Light on the water again', 'With the weeds gone, air returns and the fish grow strong. Keep the water clean and they stay away longer.'],
   board: ['ഇവിടെ മീൻ പിടിക്കാൻ പാടില്ല', '“No fishing here.” Luckily, a kingfisher cannot read. But the owner has a slingshot, and shoots if he sees you here. Wait until he goes in to eat, and let a friend watch from the house door, behind his back.'],
   chakara: ['ചാകര! Chakara!', 'He has fed the fish and gone in. They crowd at the top, easy to catch, but not for long. From the house door you can hear him getting up.'],
-  run: ['ഊത്തകയറ്റം, the fish run', 'With the first rains, fish climb the paddy stream to lay their eggs. Someone has closed it with a bamboo trap. Sit on it and bite it open!'],
+  run: ['ഊത്തകയറ്റം, the fish run', 'With the first rains, fish climb the paddy stream to lay their eggs. Someone has closed it with a trap. Once in a shower, for a few seconds, they all push against it. Be there, and bite!'],
   spawn: ['They are through!', 'Thousands of eggs will hatch in the paddy. For two days there are more fish in your river. Kerala forbids blocking the run, for this reason.'],
   escaped: ['The fish farm is under water', 'Its fish are in the river now. After the flood of 2018, foreign farm fish were found in Kerala’s rivers in just this way.'],
   first: ['You picked up litter', 'Take it back to people: a green bin stands at every landing, road and house. That stretch of river will heal a little.'],

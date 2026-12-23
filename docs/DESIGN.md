@@ -67,6 +67,14 @@ flaps get it out, and a weaker bird needs more of them. The split picture is one
 stoops. Close by it is committed to its line, so a sharp turn at the right moment escapes; so does dropping low
 or landing. Flying straight on does not.
 
+**The fish thief.** Every minute or two the same eagle circles over a stretch of the river. A bird without a fish can
+pass under it in peace. With a fish in the bill, coming within 34 m may start a chase (three times in four): it closes in
+behind you for about three seconds, strikes, and swings round for two more tries. It loses you after a second close to a trunk, under water (afloat does
+not count) or in the nest. If it hits, the fish is gone and 20% strength with it.
+
+**Pain you can see.** Any real blow (`pain()` in `src/main.js`) knocks feathers loose, which rock down and float away,
+and turns the edges of the picture red for one second. A harder blow gives more of both.
+
 **Danger from people.** Fishermen (`src/fishers.js`) can be robbed when they look away, and have a slingshot. Net traps
 hold a bird until a friend bites it free. The points of that flight are at stake, never the coins.
 

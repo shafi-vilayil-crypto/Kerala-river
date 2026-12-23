@@ -64,8 +64,12 @@ export class Room extends DurableObject {
     const a = ws.deserializeAttachment() || {};
     if (m.t === 'hi') return a.pid ? undefined : this.join(ws, m, now);
     if (!a.pid || !this.team) return;
+    // A host whose phone fell asleep goes silent without a word, and then nobody counts what the others feed. After ten
+    // seconds another bird takes over; the first sound from the sleeper wakes it again.
+    this.heard = this.heard || new Map(); this.heard.set(ws, now); if (a.dozed && m.t !== 'away') { ws.serializeAttachment({ ...a, away: false, dozed: false }); this.tell(this.roster()); if (m.t === 's' || m.t === 'w') return; /* what it slept with is old news */ }
+    else { const top = this.birds()[0]; if (top && top.ws !== ws && !top.a.away && !a.away) { if (!this.heard.has(top.ws)) this.heard.set(top.ws, now); else if (now - this.heard.get(top.ws) > 1e4) { top.ws.serializeAttachment({ ...top.a, away: true, dozed: true }); this.tell(this.roster()); } } }
     if (m.t === 'p') { if (Array.isArray(m.p) && m.p.length <= 10 && m.p.every(Number.isFinite)) this.tell({ t: 'p', i: a.pid, p: m.p }, ws); return; }
-    if (m.t === 'away') { ws.serializeAttachment({ ...a, away: !!m.v }); this.tell(this.roster()); return; } // a hidden tab stands still, so somebody else must be host
+    if (m.t === 'away') { ws.serializeAttachment({ ...a, away: !!m.v, dozed: false }); this.tell(this.roster()); return; } // a hidden tab stands still, so somebody else must be host
     const isHost = this.birds()[0]?.ws === ws;
     if (m.t === 'w') { if (isHost) this.tell({ t: 'w', f: m.f, h: m.h, c: m.c }, ws); return; } // the animals, from the host
     if (m.t === 's') { if (isHost && m.s && typeof m.s === 'object') { this.team.season = m.s; this.tell({ t: 's', s: m.s }, ws); if (m.keep) await this.save(); } return; }
@@ -92,7 +96,7 @@ export class Room extends DurableObject {
     if (on.length - (twin ? 1 : 0) >= TEAM_MAX) { ws.send(JSON.stringify({ t: 'no', why: 'full' })); return ws.close(1000, 'full'); }
     let me = T.members[key]; const last = me ? me.last : now;
     if (!me) { const old = Object.entries(T.members).sort((p, q) => p[1].last - q[1].last); if (old.length >= 24) delete T.members[old[0][0]]; me = T.members[key] = { pid: crypto.randomUUID().slice(0, 6), name: '', score: 0, last: now }; }
-    me.name = clean(m.name, 16, 'Ponman'); if (now - last > 6e5) me.run = 0; me.last = now; /* ten minutes away is a new flight */ this.seq = (this.seq || 0) + 1; ws.serializeAttachment({ pid: me.pid, name: me.name, at: now, seq: this.seq, key });
+    me.name = clean(m.name, 16, 'Ponman'); if (now - last > 6e5) me.run = 0; me.last = now; /* ten minutes away is a new flight */ this.seq = (this.seq || 0) + 1; ws.serializeAttachment({ pid: me.pid, name: me.name, at: twin ? twin.a.at : now, seq: this.seq, key }); // a line that broke and came back keeps its place, so the host stays the host
     const score = this.score(); await this.save(); await this.ctx.storage.setAlarm(now + 120 * 864e5); // a nest nobody visits for four months is cleared away
     ws.send(JSON.stringify({ t: 'ok', me: me.pid, team: T.name, season: T.season, news: T.diary.filter((d) => d[0] > last).map((d) => d[1]).slice(-5) }));
     this.tell(this.roster()); this.tell(score); this.tell(this.river());
@@ -124,7 +128,7 @@ export class Room extends DurableObject {
     const T = this.team, s = this.score(); await board(this.env).put({ id: T.id, name: T.name, week: T.week, score: T.score, seasons: T.seasons, life: T.life, river: Math.round(health(this.river().r) * 100), members: s.members.filter((m) => m[2] > 0).map((m) => [m[1], m[2]]).slice(0, 6) });
   }
 
-  async gone(ws) { const a = ws.deserializeAttachment(); this.rate.delete(ws); if (!a || !a.pid) return; const me = this.team?.members[a.key]; ws.serializeAttachment({}); if (me) { me.last = Date.now(); await this.save(); } this.tell(this.roster(ws), ws); }
+  async gone(ws) { const a = ws.deserializeAttachment(); this.rate.delete(ws); this.heard?.delete(ws); if (!a || !a.pid) return; const me = this.team?.members[a.key]; ws.serializeAttachment({}); if (me) { me.last = Date.now(); await this.save(); } this.tell(this.roster(ws), ws); }
   async webSocketClose(ws) { await this.gone(ws); }
   async webSocketError(ws) { await this.gone(ws); }
   async alarm() { if (this.birds().length) return this.ctx.storage.setAlarm(Date.now() + 864e5); await this.ctx.storage.deleteAll(); this.team = null; }

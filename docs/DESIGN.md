@@ -104,6 +104,20 @@ no message is needed and all friends agree; `cast(P, i)` does the same for the t
 landed), the eagle can be dodged with a hard turn, and the crows punish staying. A net costs 20% strength and the fish,
 the eagle 32%, a crow 7%. While it lasts, height gives no safety from the eagle, only water and a perch do.
 
+**A season only moves forward.** After a broken line the copy that is further on wins (`Story.ahead`), so eggs that hatched
+stay hatched. Snakes or cold can take every egg; then she lays again for one more fine fish. Crabs never get the last
+young one: the mate throws them off, and the fright only makes it hungry. What was fed to the young is never lost.
+
+**Inside the nest** (`src/nestlife.js`). The view turns freely round the chamber and never leaves its walls; the entrance
+is really open, so the river shows. In the doorway a bird keeps watch and can jab at raiders, but warms nothing. On the
+eggs it now and then rises, reaches over one with the bill and rolls it back under the breast, as real kingfishers do;
+turned eggs warm a little better (at most once in 11 seconds). The mate comes in when called, shares the warmth for a
+minute, also while everybody is out, then rests (`HEAT.mate`, `HEAT.rest`). Friends at home see each other. Once in a
+while there is a small trouble: a sneeze, a mate who wants the warm side, a young one that bites a tail.
+
+**A silent host.** If the host sends nothing for ten seconds (a phone that fell asleep), the server lets the next bird
+lead, so what is fed and warmed always counts. The sleeper leads again after its first word, from the newest season.
+
 **Rain.** `src/rainsound.js` makes rain one drop at a time: dull taps on leaves, small round plops on the river, and a
 hush from the forest far away. Among the trees you hear leaves, over the river you hear water. In light rain single drops
 stand out; in heavy rain they melt together; afterwards the trees drip for about a minute. Quiet light rain comes and goes
@@ -126,7 +140,7 @@ pads and frogs bob with them.
 Gift, nest, eggs, chicks, flood (`STAGES` in `src/story.js`). Each stage asks for something different: skill, then
 gathering, then patience and taking turns, then plenty of fish, then calm flying in a storm. The host's browser keeps
 the heat of the eggs (`HEAT`) and the hunger of the young (`HUNGER`); below 40% heat the eggs stop growing, and after 25
-seconds stone cold one is lost. Hungry young stop growing and then shrink back, but never starve. Real kingfishers line
+seconds stone cold one is lost. Every fish makes the young grow, more if they were well fed, and nothing fed is ever lost. Real kingfishers line
 nothing: they lay on bare earth and fish bones, and the game says so. Both parents really do take turns on the eggs.
 
 **The keeper.** The first to bring three fine fish keeps the family (`s.keeper`) and earns 2 more per fish, twig and

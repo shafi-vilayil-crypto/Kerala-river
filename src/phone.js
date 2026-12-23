@@ -27,6 +27,7 @@ export class Phone {
     $('fullButton').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.fill(); });
     $('game').addEventListener('pointerdown', () => this.show(null)); $('menu').addEventListener('click', () => this.show(null)); for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { this.icon('full', filled() ? 'exit' : 'full'); this.wide.replaceChildren(icon(filled() ? 'exit' : 'full'), filled() ? 'Leave full screen' : 'Full screen'); setTimeout(() => game.resize(), 80); });
     $('eatButton').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); game.input.pressed.eat = true; });
+    for (const [id, k] of [['doorButton', 'sit'], ['turnButton', 'eat'], ['mateButton', 'letgo']]) $(id).addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); game.input.pressed[k] = true; });
     $('dropButton').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); game.input.pressed.letgo = true; });
     if (installed()) document.body.classList.add('installed'); fit();
   }

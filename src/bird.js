@@ -345,7 +345,7 @@ export class Bird {
     const at = (t) => ({ lift: Math.sin(t) * 0.78 * this.beatK + 0.10 + glide * 0.05, hand: Math.sin(t - 1.0) * 0.75 * this.beatK - 0.12 * glide, twist: -Math.cos(t) * 0.5 * this.beatK });
     const now = at(this.wingT), step = Math.min(rate * 0.0052, 0.14), brake = this.perched ? 0.06 : this.tucked ? 0.08 : this.inWater ? 0.5 : 0.35 + 0.5 * clamp(this.vel.y * 0.12 + (this.lastFlap < 0.3 ? 0.3 : 0), 0, 1) + Math.abs(this.roll) * 0.4;
     this.spread = approach(this.spread || 0.3, brake, 6, dt);
-    const upright = !this.perched ? 0 : (this.perched.kind === 'nest' ? 0.5 : 1) * (this.walking === 1 ? 0.86 : 1); this.sitK = approach(this.sitK, upright, this.perched ? 7 : 14, dt);
+    const upright = !this.perched ? 0 : (this.perched.kind === 'nest' ? this.nestSit ?? 0.5 : 1) * (this.walking === 1 ? 0.86 : 1); this.sitK = approach(this.sitK, upright, this.perched ? 7 : 14, dt);
     this.open = approach(this.open || 0, this.fishMesh ? 0.10 : 0, 14, dt);
     if (this.swallow) { if (this.swallow.done) { this.swallow.t += dt; this.pitch = -0.95 * (1 - smoothstep(1.75, 2.1, this.swallow.t)); if (this.swallow.t > 2.2) this.swallow = null; } else this.gulping(dt, this.gulpFx); }
     this.look.pose({ ...now, sweep: 0.02 + glide * 0.05, fold: this.fold, smear: smoothstep(9, 22, rate) * (this.inWater ? 0.4 : 0.9), was: [0, 1, 2, 3, 4, 5].map((i) => at(this.wingT - step * i)), spread: this.spread, tip: -0.03 + this.spread * 0.12, sit: this.sitK, open: this.open });

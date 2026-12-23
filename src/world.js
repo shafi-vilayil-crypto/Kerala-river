@@ -204,12 +204,13 @@ export class World {
 
     // tunnel, then a round chamber lit by one crack in the roof
     const soil = (extra) => surface({ color: 0x7a5534, detail: 0.95, scale: 7, bump: 0.045, envMapIntensity: 0, side: THREE.BackSide, ...extra });
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(n.r * 1.05, n.r * 0.95, 1.0, 24, 6, true), soil()); tube.rotation.z = Math.PI / 2; tube.position.set(n.x - 0.42, n.y, n.z); this.scene.add(tube);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(n.r * 1.05, n.r * 0.95, 1.0, 72, 6, true), soil()); tube.rotation.z = Math.PI / 2; tube.position.set(n.x - 0.42, n.y, n.z); this.scene.add(tube);
     const cg = new THREE.SphereGeometry(1, 48, 32), q = cg.attributes.position;
     for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = 1 + noise2(x * 22 + 3, z * 22 + y * 14) * 0.05; q.setXYZ(i, x * 0.95 * k, Math.max(y * 0.72 * k, -0.40), z * 1.1 * k); }
+    { const id = cg.index.array, keep = []; for (let i = 0; i < id.length; i += 3) { const t = [id[i], id[i + 1], id[i + 2]]; if (!t.every((v) => q.getX(v) > 0.6 && Math.hypot(q.getY(v) + 0.02, q.getZ(v)) < n.r * 1.08)) keep.push(...t); } cg.setIndex(keep); } // the way out
     cg.computeVertexNormals();
     this.chamber = V(n.x - 1.75, n.y + 0.02, n.z);
-    const ch = new THREE.Mesh(cg, soil()); ch.position.copy(this.chamber); this.scene.add(ch);
+    const ch = new THREE.Mesh(cg, soil()); ch.position.copy(this.chamber); this.scene.add(ch); const lip = new THREE.Mesh(new THREE.TorusGeometry(n.r * 1.08, 0.085, 12, 40), soil({ side: THREE.FrontSide })); lip.rotation.y = Math.PI / 2; lip.position.set(n.x - 0.90, n.y, n.z); this.scene.add(lip);
     this.shaft = new THREE.SpotLight(0xffe2b4, 0, 4, 0.75, 0.9, 1.2); this.shaft.position.set(this.chamber.x + 0.1, this.chamber.y + 0.66, n.z + 0.1); this.shaft.castShadow = true; this.shaft.shadow.mapSize.set(1024, 1024); this.shaft.shadow.camera.near = 0.05; this.shaft.shadow.bias = -0.002; this.shaft.shadow.radius = 3; this.shaft.target.position.set(this.chamber.x - 0.12, this.chamber.y - 0.4, n.z - 0.05); this.scene.add(this.shaft, this.shaft.target);
     this.fill = new THREE.PointLight(0xffc890, 0, 2.6, 1.4); this.fill.position.set(this.chamber.x + 0.5, this.chamber.y + 0.25, n.z + 0.6); this.glow = new THREE.PointLight(0xffb070, 0, 2.4, 1.2); this.glow.position.set(this.chamber.x - 0.1, this.chamber.y + 0.4, n.z - 0.35); this.scene.add(this.fill, this.glow);
     const crack = new THREE.Mesh(new THREE.CircleGeometry(0.17, 9), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.15, 0.75) })); crack.scale.y = 0.45; crack.rotation.x = Math.PI / 2; crack.position.set(this.chamber.x + 0.05, this.chamber.y + 0.655, n.z - 0.15); this.scene.add(crack);
@@ -226,7 +227,7 @@ export class World {
     this.chickGroup = new THREE.Group();
     for (let i = 0; i < 3; i++) {
       const spot = V(this.chamber.x - 0.34 + (i % 2) * 0.12, this.chamber.y - 0.31, n.z - 0.2 + i * 0.19);
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), eggMat); e.scale.set(1, 1, 1.22); e.rotation.y = i; e.position.copy(spot); this.scene.add(e); this.eggMeshes.push(e);
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.041, 24, 16), eggMat); e.scale.set(1, 1, 1.2); e.castShadow = e.receiveShadow = true; e.userData.turn = [0.4, -0.5, 1.5][i]; e.userData.spot = V(this.chamber.x + [-0.225, -0.225, -0.302][i], this.chamber.y - 0.352, n.z + [-0.046, 0.046, 0.004][i]); e.rotation.y = e.userData.turn; e.position.copy(e.userData.spot); this.scene.add(e); this.eggMeshes.push(e);
       const c = this.makeChick(rng); c.position.copy(spot).add(V(0, 0.02, 0)); c.rotation.y = Math.PI / 2 - 0.55 - (i - 1) * 0.22; c.userData.y = c.position.y; this.chickGroup.add(c);
     }
     this.scene.add(this.chickGroup);

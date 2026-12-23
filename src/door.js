@@ -1,4 +1,4 @@
-// The front door: who you are and which team you fly for. It works from the first second, long before the
+// The front door: who you are and which Realm you fly for. It works from the first second, long before the
 // forest has loaded: friends see who is playing, press the button, and are let in as soon as the river is ready.
 // Names come from other people, so they only ever go in through textContent.
 import { TEAM_MAX } from './rules.js';
@@ -21,16 +21,16 @@ class Door {
   shut(t) { return !!t && !!t.now && ((t.invited && t.now.error === 'none') || (t.now.on || []).length >= TEAM_MAX); } // no way in
 
   tell(t) {
-    const a = t.now; if (a === undefined) return 'Looking who is there…'; if (a === null) return 'No connection to the team right now'; if (a.error) return t.invited ? 'This invite link no longer works' : 'Your nest is waiting';
+    const a = t.now; if (a === undefined) return 'Looking who is there…'; if (a === null) return 'No connection to the Realm right now'; if (a.error) return t.invited ? 'This invite link no longer works' : 'Your nest is waiting';
     const on = a.on || [], off = a.off ? `${a.off} offline` : ''; if (on.length >= TEAM_MAX) return `${list(on)} are playing. All ${TEAM_MAX} places are taken right now`;
     return [on.length ? `${list(on)} ${on.length > 1 ? 'are' : 'is'} playing now` : 'Nobody is flying right now', off].filter(Boolean).join(' · ');
   }
   draw() {
     const t = this.team, box = $('teams'), focus = document.activeElement?.dataset?.team; box.hidden = !this.teams.length;
     const card = (code, name, small, cls = '') => { const b = el('button', cls); b.type = 'button'; b.dataset.team = code; b.setAttribute('aria-pressed', code === this.pick); b.append(el('b', '', name), el('small', '', small)); b.disabled = !!this.choice; b.addEventListener('click', () => { this.pick = code; this.draw(); if (code === NEW) $('teamName').focus(); }); return b; };
-    box.replaceChildren(...this.teams.map((q) => { const b = card(q.code, q.name || 'Your friends’ team', this.tell(q), (q.now?.on || []).length ? 'live' : ''); if (q.invited) b.prepend(el('em', '', 'You are invited')); return b; }), card(NEW, 'Start a new team', 'Name your own nest and invite friends'));
+    box.replaceChildren(...this.teams.map((q) => { const b = card(q.code, q.name || 'Your friends’ Realm', this.tell(q), (q.now?.on || []).length ? 'live' : ''); if (q.invited) b.prepend(el('em', '', 'You are invited')); return b; }), card(NEW, 'Start a new Realm', 'Name your own family and invite friends'));
     if (focus) box.querySelector(`[data-team="${focus}"]`)?.focus();
-    $('teamRow').hidden = !!t; const on = t?.now?.on || [], alone = t && t.now && !t.now.error && !on.length; $('doorTell').hidden = !alone; $('doorTell').textContent = 'Fly on your own for now. What you catch counts for the team, and your friends see you when they come.';
+    $('teamRow').hidden = !!t; const on = t?.now?.on || [], alone = t && t.now && !t.now.error && !on.length; $('doorTell').hidden = !alone; $('doorTell').textContent = 'Fly on your own for now. What you catch counts for the Realm, and your friends see you when they come.';
     const b = $('startButton'); b.disabled = !!this.choice || this.shut(t);
     b.textContent = this.choice ? (this.share < 1 ? `You are in. Growing the forest… ${Math.round(this.share * 100)}%` : 'You are in. Almost there…') : !t ? 'Start flying' : on.length && !this.shut(t) ? `Play with ${on.length > 2 ? `${on[0]} and ${on.length - 1} more` : list(on)}` : 'Enter the team';
     $('loading').hidden = !!this.game || !!this.choice; $('loading').firstElementChild.style.width = `${Math.round(this.share * 100)}%`;

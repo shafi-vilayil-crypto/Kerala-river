@@ -55,7 +55,7 @@ export class Litter {
     this.touch(dt, me, game);
   }
   touch(dt, b, game) {
-    const held = b.carrying && b.carrying.litter; if (held) { const bin = this.nearestBin(b.pos); if (bin.p.distanceTo(b.pos) < 2.6) game.binned(bin); return; } if (game.state !== 'play' || b.blackout > 0) return;
+    if (b.carrying && b.carrying.stuff) return; const held = b.carrying && b.carrying.litter; if (held) { const bin = this.nearestBin(b.pos); if (bin.p.distanceTo(b.pos) < 2.6) game.binned(bin); return; } if (game.state !== 'play' || b.blackout > 0) return;
     for (const q of this.items) {
       if (!q.on || Math.abs(q.p.z - b.pos.z) > 1.5) continue; const d = q.p.distanceTo(b.pos); if (d > (q.kind === 'bag' ? 0.62 : 0.8)) continue;
       if (q.kind === 'bag' && b.inWater && b.speed > 6 && !(b.tangleCool > 0)) { game.tangled(q); return; }

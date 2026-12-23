@@ -1,6 +1,6 @@
 // The line to the team server, and what happens without one: the game then plays on alone and
 // keeps its nest on this device.
-import { newCode, CODE, clean, points, weekNo, CHICK_POINTS, LITTER_POINTS, FREE_POINTS, newRiver, age, putBack, build, health, STEAL_POINTS } from './rules.js';
+import { newCode, CODE, clean, points, weekNo, CHICK_POINTS, LITTER_POINTS, FREE_POINTS, newRiver, age, putBack, build, health, STEAL_POINTS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf } from './rules.js';
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(`ponman.${k}`)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(`ponman.${k}`, JSON.stringify(v)); } catch { /* private window: nothing is kept */ } };
@@ -27,7 +27,7 @@ export class Net {
   // Fly for a team: the one in the invite link, the one from last time, or a new one.
   start(name, team, code) {
     this.name = clean(name, 16, 'Ponman'); write('name', this.name); this.fresh = !code; this.code = code || newCode(); this.known = teams().some((t) => t.code === this.code); this.invited = code && code === asked && !this.known ? code : null; this.team = clean(team, 22, `${this.name}'s nest`); this.stopped = false;
-    this.local = read('local', { week: weekNo(Date.now()), score: 0, seasons: 0 }); this.on.river(this.localRiver()); if (this.local.score && this.local.week === weekNo(Date.now())) this.on.score({ score: this.local.score, seasons: this.local.seasons, members: [['me', this.name, this.local.score]] }); this.open(); // until the server answers
+    this.local = read('local', { week: weekNo(Date.now()), score: 0, seasons: 0 }); this.on.river(this.localRiver()); if (this.local.score && this.local.week === weekNo(Date.now())) this.on.score({ score: this.local.score, life: this.local.life, seasons: this.local.seasons, members: [['me', this.name, this.local.score]] }); this.open(); // until the server answers
   }
   open() {
     if (this.stopped) return; this.state = 'opening'; let ws; try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room/${this.code}`); } catch { return this.lost(); }
@@ -44,17 +44,17 @@ export class Net {
     else if (m.t === 'no') { this.stopped = true; this.on.refused(m.why); }
     else if (m.t === 'who') { const before = this.host; this.roster = m.on; this.host = m.host; this.on.roster(m.on, before); }
     else if (m.t === 'score') { this.teamId = m.id; write('teamId', m.id); this.on.score(m); }
-    else if (m.t === 'river') { if (m.r && Array.isArray(m.r.clean)) this.on.river(m.r); } else if (m.t === 'p') this.on.pose(m.i, m.p); else if (m.t === 'w') this.on.animals(m); else if (m.t === 's') this.on.season(m.s); else if (m.t === 'say') this.on.say(m.i, m.k, m.at); else if (m.t === 'v') this.on.voice(m.i, m.d); else if (m.t === 'lost') this.on.lost(m.n); else if (m.t === 'a') this.on.act(m.i, m.a, m.d || {});
+    else if (m.t === 'river') { if (m.r && Array.isArray(m.r.clean)) this.on.river(m.r); } else if (m.t === 'p') this.on.pose(m.i, m.p); else if (m.t === 'w') this.on.animals(m); else if (m.t === 's') this.on.season(m.s); else if (m.t === 'say') this.on.say(m.i, m.k, m.at); else if (m.t === 'v') this.on.voice(m.i, m.d); else if (m.t === 'lost') this.on.lost(m.n); else if (m.t === 'bonus') this.on.bonus(m.n, m.to); else if (m.t === 'level') this.on.level(m.n); else if (m.t === 'a') this.on.act(m.i, m.a, m.d || {});
   }
   send(m) { if (this.online && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
   act(a, d = {}) {
     if (this.online) return this.send({ t: 'a', a, d });
-    const L = this.local, w = weekNo(Date.now()); if (L.week !== w) { L.week = w; L.score = 0; } const now = Date.now(), R = this.localRiver(); let got = 0; if (a === 'feed') { got = points(d.k, false, now, d.sick, d.weak); if (d.stolen && this.hot) got += STEAL_POINTS; this.hot = false; } if (a === 'steal') this.hot = true; if (a === 'free') got = FREE_POINTS; if (a === 'safe') got = CHICK_POINTS; if (a === 'litter') { putBack(R, d.z, now); got = LITTER_POINTS; } else R.purse += got; if (a === 'work') build(R, d.w, d.z, now); L.score += got; this.run = (this.run || 0) + got; if (a === 'lost') { const n = Math.min(this.run, L.score); L.score -= n; this.run = 0; this.on.lost(n); } write('river', R); this.on.river(R); if (a === 'season') L.seasons++;
-    write('local', L); this.on.score({ score: L.score, seasons: L.seasons, members: [['me', this.name, L.score]] });
+    const L = this.local, w = weekNo(Date.now()); if (L.week !== w) { L.week = w; L.score = 0; } const now = Date.now(), R = this.localRiver(); let got = 0; if (a === 'feed') { got = d.young && !d.weak ? 0 : points(d.k, false, now, d.sick || d.ripe, d.weak); if (d.stolen && this.hot) got += STEAL_POINTS; if (d.kp && got) got += KEEPER_POINTS; this.hot = false; } if (a === 'build') got = BUILD_POINTS + (d.kp ? KEEPER_POINTS : 0); if (a === 'warm') got = WARM_POINTS + (d.kp ? KEEPER_POINTS : 0); if (a === 'step') this.on.bonus(got = STEP_POINTS[d.to] || 0, d.to); if (a === 'season') this.on.bonus(got = SEASON_POINTS, 5); if (a === 'steal') this.hot = true; if (a === 'free') got = FREE_POINTS; if (a === 'spawn' && now - (this.spawnAt || 0) > SPAWN_REST) { this.spawnAt = now; got = SPAWN_POINTS; hatch(R, now); } if (a === 'safe') got = CHICK_POINTS; if (a === 'litter') { putBack(R, d.z, now); got = LITTER_POINTS; } else R.purse += got; if (a === 'work') build(R, d.w, d.z, now); L.score += got; const lv = levelOf(L.life = L.life ?? L.seasons * 80 + L.score - got); L.life += got; if (levelOf(L.life) > lv) this.on.level(levelOf(L.life)); this.run = (this.run || 0) + got; if (a === 'small' || (a === 'feed' && d.young && !d.weak)) { const n = Math.min(SMALL_COST, L.score); L.score -= n; this.run = Math.max(0, this.run - n); } if (a === 'lost') { const n = Math.min(this.run, L.score); L.score -= n; this.run = 0; this.on.lost(n); } write('river', R); this.on.river(R); if (a === 'season') L.seasons++;
+    write('local', L); this.on.score({ score: L.score, life: L.life, seasons: L.seasons, members: [['me', this.name, L.score]] });
   }
   localRiver() { const now = Date.now(); return age(read('river', null) || newRiver(now), now); }
   async board() {
     try { const r = await fetch(`/api/board?me=${this.teamId || read('teamId', '')}`); if (r.ok && r.headers.get('content-type')?.includes('json')) return await r.json(); } catch { /* no server */ }
-    const L = read('local', null); return { offline: true, week: weekNo(Date.now()), teams: L && L.score ? [{ id: 'me', name: this.team || 'Your nest', score: L.score, seasons: L.seasons, river: Math.round(health(this.localRiver()) * 100), members: [[this.name || 'You', L.score]] }] : [], mine: null };
+    const L = read('local', null); return { offline: true, week: weekNo(Date.now()), teams: L && L.score ? [{ id: 'me', name: this.team || 'Your nest', score: L.score, level: levelOf(L.life), seasons: L.seasons, river: Math.round(health(this.localRiver()) * 100), members: [[this.name || 'You', L.score]] }] : [], mine: null };
   }
 }

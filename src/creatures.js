@@ -25,7 +25,8 @@ export const FISH = { // look: back, flank, belly. shy: how far off it notices a
 };
 
 for (const k of KINDS) FISH[k].value = VALUE[k];
-let nextId = 1; const WELL = new THREE.Color(1, 1, 1), PALE = new THREE.Color(0.62, 0.55, 0.36);
+let nextId = 1; const WELL = new THREE.Color(1, 1, 1), PALE = new THREE.Color(0.62, 0.55, 0.36), ROSY = new THREE.Color(1.35, 0.86, 0.58), SILVER = new THREE.Color(1.25, 1.35, 1.4);
+const BREEDS = ['karimeen', 'manjakoori', 'varaal'], RIPE = 0.13, YOUNG = 0.17; // how many are full of eggs, and how many are still small
 
 export class Fish {
   constructor(kind, x, y, z, school) {
@@ -34,6 +35,8 @@ export class Fish {
     this.pos = new THREE.Vector3(x, y, z); this.vel = new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).setLength(s.speed * 0.5);
     this.phase = rand(TAU); this.panic = 0; this.t = rand(10); this.lane = rand(-0.9, 0.9);
   }
+  // 'ripe' full of eggs, 'young' too small to have bred, or ''. It follows from the number, so all friends see the same.
+  get age() { if (!BREEDS.includes(this.kind) || this.weak) return ''; const u = (this.id * 0.569840291) % 1; return u < RIPE ? 'ripe' : u < RIPE + YOUNG ? 'young' : ''; }
   update(dt, bird, water, game) {
     this.t += dt;
     const p = this.pos, v = this.vel;
@@ -200,18 +203,19 @@ export class Creatures {
       target.copy(f.pos).add(f.vel.lengthSq() > 0.0001 ? f.vel : tmp.set(0, 0, 1)); if (counts[f.kind] >= m.instanceMatrix.count) continue;
       d.lookAt(target);
       d.rotation.y += Math.sin(f.t * 12) * 0.08;
+      const age = f.age; if (age === 'ripe') d.scale.set(1.5, 1.14, 1.06); else d.scale.setScalar(age === 'young' ? 0.52 : 1);
       d.updateMatrix();
-      m.setColorAt(counts[f.kind], f.weak ? PALE : WELL); m.setMatrixAt(counts[f.kind]++, d.matrix);
+      m.setColorAt(counts[f.kind], f.weak ? PALE : age === 'ripe' ? ROSY : age === 'young' ? SILVER : WELL); m.setMatrixAt(counts[f.kind]++, d.matrix);
     }
     for (const k of Object.keys(this.inst)) { this.inst[k].count = counts[k]; this.inst[k].instanceMatrix.needsUpdate = true; if (this.inst[k].instanceColor) this.inst[k].instanceColor.needsUpdate = true; }
   }
 
-  give(bird, kind) { const F = FISH[kind]; bird.carry(new THREE.Mesh(this.held[kind], this.mat), { kind, value: F.value, name: F.name, big: !!F.big, alive: 0 }); }
+  give(bird, kind, age = '') { const F = FISH[kind], m = new THREE.Mesh(this.held[kind], this.mat); if (age === 'ripe') m.scale.set(1.4, 1.12, 1.05); if (age === 'young') m.scale.setScalar(0.6); bird.carry(m, { kind, value: F.value, name: F.name, big: !!F.big, alive: 0, ripe: age === 'ripe', young: age === 'young' }); }
 
   // A kingfisher locks on in the last metres of a dive: bend the stoop a little toward the fish it is aimed at.
   aim(bird, dt) {
     if (!bird.tucked || bird.carrying || bird.speed < 4) return; const v = bird.vel, sp = v.length(); let best = null, miss = 1.7;
-    for (const f of this.fish) { if (f.absent || Math.abs(f.pos.z - bird.pos.z) > 9) continue; tmp.subVectors(f.pos, bird.pos); const along = tmp.dot(v) / sp; if (along < 0.2 || along > 9) continue; const off = Math.sqrt(Math.max(tmp.lengthSq() - along * along, 0)); if (off < miss) { miss = off; best = f; } }
+    for (const f of this.fish) { if (f.absent || Math.abs(f.pos.z - bird.pos.z) > 9) continue; tmp.subVectors(f.pos, bird.pos); const along = tmp.dot(v) / sp; if (along < 0.2 || along > 9) continue; const off = Math.sqrt(Math.max(tmp.lengthSq() - along * along, 0)); if (off < miss && f.age !== 'young') { miss = off; best = f; } } // it never aims for the small ones
     if (!best) return; tmp.subVectors(best.pos, bird.pos).addScaledVector(best.vel, 0.12).normalize().multiplyScalar(sp); v.lerp(tmp, 1 - Math.exp(-(bird.inWater ? 7 : 4) * dt)).setLength(sp); bird.yaw = Math.atan2(v.x, v.z);
   }
 
@@ -222,7 +226,7 @@ export class Creatures {
       const f = this.fish[i]; if (f.absent || Math.min(f.pos.distanceTo(beak), f.pos.distanceTo(bird.pos)) > CONFIG.bird.catchRadius + f.r || f.loose > game.time) continue;
       const planned = game.net.together && (f.tame ? game.farm.planned(f) : f.driver && f.driver !== game.net.me && game.time - f.drivenAt < 6); // a friend drove it to you
       if (f.big && !planned && !(bird.entry >= 21)) { f.loose = game.time + 2; f.panic = 1; bird.vel.multiplyScalar(0.3); game.fx.thud(); game.toast(game.net.together ? 'Too strong alone! Let a friend drive it toward you' : 'Too strong! Dive faster, from higher up', '#ffd27a'); return; }
-      this.fish.splice(i, 1); this.give(bird, f.kind); if (f.value >= CONFIG.struggle.from && !f.tame) bird.carrying.alive = CONFIG.struggle.seconds; bird.carrying.planned = !!planned; const dirt = game.litter.clean(f.pos.z); bird.carrying.weak = !!f.weak; if (f.weak) bird.carrying.alive = 0; bird.carrying.sick = !f.weak && !f.tame && Math.random() < (0.5 - dirt) * 0.7;
+      this.fish.splice(i, 1); this.give(bird, f.kind, f.age); if (f.value >= CONFIG.struggle.from && !f.tame && !f.age) bird.carrying.alive = CONFIG.struggle.seconds; bird.carrying.planned = !!planned; const dirt = game.litter.clean(f.pos.z); bird.carrying.weak = !!f.weak; if (f.weak) bird.carrying.alive = 0; bird.carrying.sick = !f.weak && !f.tame && !f.age && Math.random() < (0.5 - dirt) * 0.7;
       for (let k = 0; k < 6; k++) game.particles.bubble(bird.pos.x, bird.pos.y, bird.pos.z);
       game.caught(f, planned); return;
     }

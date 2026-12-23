@@ -1,9 +1,9 @@
 // Ponman's little server, for Cloudflare Workers.
-//   Room   one per team: up to four birds, who passes messages for whom, the shared nest and the score
+//   Room   one per Realm (called `team` in the code): up to four birds, who passes messages for whom, the shared nest and the score
 //   Board  one for everybody: this week's teams
 // The game itself runs in the browsers. One of them (the host) looks after the nest and the animals.
 import { DurableObject } from 'cloudflare:workers';
-import { TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS } from '../src/rules.js';
+import { TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const board = (env) => env.BOARD.get(env.BOARD.idFromName('world'));
@@ -29,7 +29,7 @@ export class Room extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.rate = new Map(); ctx.blockConcurrencyWhile(async () => { this.team = (await ctx.storage.get('team')) || null; }); }
   about(me) { // for the front door: who else is playing, and how many are not
     if (!this.team) return { error: 'none' }; const on = this.birds().filter((b) => b.a.pid !== me), here = new Set(on.map((b) => b.a.pid));
-    return { name: this.team.name, on: on.map((b) => b.a.name).slice(0, TEAM_MAX), off: Object.values(this.team.members).filter((m) => m.pid !== me && !here.has(m.pid)).length };
+    return { name: this.team.name, level: levelOf(this.life()), on: on.map((b) => b.a.name).slice(0, TEAM_MAX), off: Object.values(this.team.members).filter((m) => m.pid !== me && !here.has(m.pid)).length };
   }
   birds() { return this.ctx.getWebSockets().map((ws) => ({ ws, a: ws.deserializeAttachment() })).filter((b) => b.a && b.a.pid).sort((p, q) => !!p.a.away - !!q.a.away || p.a.at - q.a.at || p.a.seq - q.a.seq); }
   save() { return this.ctx.storage.put('team', this.team); }
@@ -37,7 +37,12 @@ export class Room extends DurableObject {
   fetch() { const [mine, theirs] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(theirs); theirs.serializeAttachment({}); return new Response(null, { status: 101, webSocket: mine }); }
   tell(msg, except) { const s = JSON.stringify(msg); for (const { ws } of this.birds()) if (ws !== except) try { ws.send(s); } catch { /* it is closing */ } }
   roster(skip) { const b = this.birds().filter((x) => x.ws !== skip); return { t: 'who', host: b[0]?.a.pid || null, on: b.map((x) => [x.a.pid, x.a.name]) }; }
-  score() { const T = this.team, w = weekNo(Date.now()); if (T.week !== w) { T.week = w; T.score = 0; for (const m of Object.values(T.members)) m.score = 0; } return { t: 'score', score: T.score, seasons: T.seasons, id: T.id, members: Object.entries(T.members).map(([, m]) => [m.pid, m.name, m.score]).sort((a, b) => b[2] - a[2]).slice(0, 8) }; }
+  // every point the Realm ever earned; older ones start from what is known of them
+  life() { const T = this.team; return T.life ?? (T.life = T.seasons * 80 + T.score); }
+  rise(n) { const T = this.team, was = levelOf(this.life()); T.life += n; const is = levelOf(T.life); if (is > was) { this.note(`${T.name} reached level ${is}: ${levelName(is)}`); this.tell({ t: 'level', n: is }); } }
+  // a level of the season is done: the same for every bird that is flying
+  async all(n, to) { const T = this.team, ms = this.birds().map((b) => T.members[b.a.key]).filter(Boolean); for (const m of ms) { m.score += n; T.score += n; } this.river(); T.river.purse += n; this.rise(n * ms.length); this.tell({ t: 'bonus', n, to }); await this.save(); this.tell(this.score()); this.tell(this.river()); await this.post(); }
+  score() { this.life(); const T = this.team, w = weekNo(Date.now()); if (T.week !== w) { T.week = w; T.score = 0; for (const m of Object.values(T.members)) m.score = 0; } return { t: 'score', score: T.score, life: T.life, seasons: T.seasons, id: T.id, members: Object.entries(T.members).map(([, m]) => [m.pid, m.name, m.score]).sort((a, b) => b[2] - a[2]).slice(0, 8) }; }
   river() { const r = this.team.river || (this.team.river = newRiver(Date.now())); return { t: 'river', r: age(r, Date.now()) }; }
   note(text) { this.team.diary = [...this.team.diary, [Date.now(), text]].slice(-12); }
 
@@ -82,10 +87,15 @@ export class Room extends DurableObject {
 
   // Points are only ever given here.
   async count(a, act, d, now, isHost) {
-    const T = this.team, me = T.members[a.key]; if (!me) return; let got = 0; this.score();
-    if (act === 'feed' && !d.weak && KINDS.includes(d.k) && now - (me.fedAt || 0) > 2500) { me.fedAt = now; const team = this.birds().length > 1; got = points(d.k, !!d.planned && team, now, !!d.sick) + (d.stolen && now - (me.hot || 0) < 6e5 ? STEAL_POINTS : 0); if (d.stolen) me.hot = 0; this.river(); T.river.purse += got; T.food = (T.food || 0) + 1; if (d.k === 'kuyil') this.note(`${me.name} brought home a kuyil!`); else if (T.food % 6 === 0) this.note(`${me.name} has been feeding the nest`); }
-    if (act === 'safe' && (T.food || 0) >= 6 && (T.safe || 0) < 3) { T.safe = (T.safe || 0) + 1; got = CHICK_POINTS; this.river(); T.river.purse += got; this.note(`${me.name} led a young one out of the flood`); }
-    if (act === 'season' && isHost && (T.food || 0) >= 6) { T.food = 0; T.safe = 0; T.seasons++; this.note(`Season ${T.seasons} is complete`); }
+    const T = this.team, me = T.members[a.key]; if (!me) return; let got = 0; this.score(); const S = T.season && typeof T.season === 'object' ? T.season : {}, extra = S.stage >= 1 && S.keeper === me.pid ? KEEPER_POINTS : 0;
+    if (act === 'small' || (act === 'feed' && d.young && !d.weak)) { const n = Math.min(SMALL_COST, me.score, T.score); if (!n) return; me.score -= n; T.score -= n; me.run = Math.max(0, (me.run || 0) - n); await this.save(); this.tell(this.score()); return this.post(); } // too small to be eaten: your own points, never your friends'
+    if (act === 'spawn' && now - (me.spawnAt || 0) > SPAWN_REST) { me.spawnAt = now; this.river(); hatch(T.river, now); T.river.purse += got = SPAWN_POINTS; T.spawned = (T.spawned || 0) + 1; if (T.spawned % 3 === 1) this.note(`${me.name} set a fish full of eggs free in the shallows`); }
+    if (act === 'feed' && !d.weak && KINDS.includes(d.k) && now - (me.fedAt || 0) > 2500) { me.fedAt = now; const team = this.birds().length > 1; got = points(d.k, !!d.planned && team, now, !!d.sick || !!d.ripe) + (d.stolen && now - (me.hot || 0) < 6e5 ? STEAL_POINTS : 0) + extra; if (d.stolen) me.hot = 0; this.river(); T.river.purse += got; T.food = (T.food || 0) + 1; if (d.k === 'kuyil') this.note(`${me.name} brought home a kuyil!`); else if (T.food % 6 === 0) this.note(`${me.name} has been feeding the nest`); }
+    if (act === 'safe' && (T.food || 0) >= 5 && (T.safe || 0) < 3) { T.safe = (T.safe || 0) + 1; got = CHICK_POINTS; this.river(); T.river.purse += got; this.note(`${me.name} led a young one out of the flood`); }
+    if (act === 'build' && S.stage === 1 && now - (me.builtAt || 0) > 2500 && (T.built || 0) < 12) { me.builtAt = now; T.built = (T.built || 0) + 1; this.river(); T.river.purse += got = BUILD_POINTS + extra; }
+    if (act === 'warm' && S.stage === 2 && now - (me.warmAt || 0) > 25e3) { me.warmAt = now; this.river(); T.river.purse += got = WARM_POINTS + extra; }
+    if (act === 'step') { if (!isHost || !Number.isInteger(d.to) || d.to <= (T.step || 0) || d.to >= STEP_POINTS.length || now - (T.stepAt || 0) < 2e4) return; T.step = d.to; T.stepAt = now; return this.all(STEP_POINTS[d.to], d.to); }
+    if (act === 'season' && isHost && (T.food || 0) >= 5) { T.food = T.safe = T.step = T.built = 0; T.stepAt = now; T.seasons++; this.note(`Season ${T.seasons} is complete`); return this.all(SEASON_POINTS, 5); }
     if (act === 'litter' && Number.isInteger(d.z) && d.z >= 0 && d.z < ZONES && now - (me.litterAt || 0) > 2500) { me.litterAt = now; this.river(); putBack(T.river, d.z, now); got = LITTER_POINTS; if (T.river.picked % 10 === 0) this.note(`${T.river.picked} pieces of litter are out of the river`); }
     if (act === 'free' && now - (me.freeAt || 0) > 6000) { me.freeAt = now; this.river(); T.river.purse += got = FREE_POINTS; }
     if (act === 'steal' && now - (me.stoleAt || 0) > 45e3) me.stoleAt = me.hot = now; // the extra points come when the fish is brought home
@@ -95,10 +105,10 @@ export class Room extends DurableObject {
     if (act === 'lost') { d.n = Math.max(0, Math.min(me.run || 0, me.score, T.score)); me.run = 0; me.trapAt = 0; me.score -= d.n; T.score -= d.n; await this.save(); this.tell(this.score()); return this.post(); } // the points of this flight, no more; the coins stay with the river
     if (act === 'work') { this.river(); if (!build(T.river, String(d.w), d.z, now)) return; this.note(`${me.name}: ${WORKS[d.w].name}`); await this.save(); this.tell(this.river()); return this.post(); }
     if (!got && act !== 'season') return;
-    me.score += got; T.score += got; me.run = (me.run || 0) + got; me.last = now; await this.save(); this.tell(this.score()); this.tell(this.river()); await this.post();
+    me.score += got; T.score += got; this.rise(got); me.run = (me.run || 0) + got; me.last = now; await this.save(); this.tell(this.score()); this.tell(this.river()); await this.post();
   }
   async post() {
-    const T = this.team, s = this.score(); await board(this.env).put({ id: T.id, name: T.name, week: T.week, score: T.score, seasons: T.seasons, river: Math.round(health(this.river().r) * 100), members: s.members.filter((m) => m[2] > 0).map((m) => [m[1], m[2]]).slice(0, 6) });
+    const T = this.team, s = this.score(); await board(this.env).put({ id: T.id, name: T.name, week: T.week, score: T.score, seasons: T.seasons, life: T.life, river: Math.round(health(this.river().r) * 100), members: s.members.filter((m) => m[2] > 0).map((m) => [m[1], m[2]]).slice(0, 6) });
   }
 
   async gone(ws) { const a = ws.deserializeAttachment(); this.rate.delete(ws); if (!a || !a.pid) return; const me = this.team?.members[a.key]; ws.serializeAttachment({}); if (me) { me.last = Date.now(); await this.save(); } this.tell(this.roster(ws), ws); }
@@ -108,12 +118,13 @@ export class Room extends DurableObject {
 }
 
 export class Board extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS teams (id TEXT, week INTEGER, name TEXT, score INTEGER, seasons INTEGER, river INTEGER, members TEXT, at INTEGER, PRIMARY KEY (id, week)); CREATE INDEX IF NOT EXISTS best ON teams (week, score DESC)'); }
-  put(t) { this.sql.exec('INSERT INTO teams VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (id, week) DO UPDATE SET name=excluded.name, score=excluded.score, seasons=excluded.seasons, river=excluded.river, members=excluded.members, at=excluded.at', t.id, t.week, t.name, t.score, t.seasons, t.river, JSON.stringify(t.members), Date.now()); if (Math.random() < 0.01) this.sql.exec('DELETE FROM teams WHERE week < ?', t.week - 8); }
+  constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS teams (id TEXT, week INTEGER, name TEXT, score INTEGER, seasons INTEGER, river INTEGER, members TEXT, at INTEGER, PRIMARY KEY (id, week)); CREATE INDEX IF NOT EXISTS best ON teams (week, score DESC); CREATE TABLE IF NOT EXISTS realms (id TEXT PRIMARY KEY, name TEXT, life INTEGER, seasons INTEGER, at INTEGER); CREATE INDEX IF NOT EXISTS oldest ON realms (life DESC)'); }
+  put(t) { this.sql.exec('INSERT INTO realms VALUES (?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET name=excluded.name, life=excluded.life, seasons=excluded.seasons, at=excluded.at', t.id, t.name, t.life, t.seasons, Date.now()); this.sql.exec('INSERT INTO teams VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (id, week) DO UPDATE SET name=excluded.name, score=excluded.score, seasons=excluded.seasons, river=excluded.river, members=excluded.members, at=excluded.at', t.id, t.week, t.name, t.score, t.seasons, t.river, JSON.stringify(t.members), Date.now()); if (Math.random() < 0.01) { this.sql.exec('DELETE FROM teams WHERE week < ?', t.week - 8); this.sql.exec('DELETE FROM realms WHERE at < ?', Date.now() - 120 * 864e5); } }
   top(me) {
-    const week = weekNo(Date.now()), row = (r) => ({ id: r.id, name: r.name, score: r.score, seasons: r.seasons, river: r.river, members: JSON.parse(r.members) });
-    const teams = this.sql.exec('SELECT * FROM teams WHERE week = ? AND score > 0 ORDER BY score DESC, at LIMIT 24', week).toArray().map(row), mine = me ? this.sql.exec('SELECT * FROM teams WHERE week = ? AND id = ?', week, me).toArray()[0] : null;
+    const week = weekNo(Date.now()), row = (r) => ({ id: r.id, name: r.name, score: r.score, seasons: r.seasons, river: r.river, level: levelOf(r.life ?? r.seasons * 80 + r.score), members: JSON.parse(r.members) }), FROM = 'SELECT teams.*, realms.life FROM teams LEFT JOIN realms ON realms.id = teams.id';
+    const teams = this.sql.exec(`${FROM} WHERE week = ? AND score > 0 ORDER BY score DESC, teams.at LIMIT 24`, week).toArray().map(row), mine = me ? this.sql.exec(`${FROM} WHERE week = ? AND teams.id = ?`, week, me).toArray()[0] : null;
     const last = this.sql.exec('SELECT name, score FROM teams WHERE week = ? AND score > 0 ORDER BY score DESC, at LIMIT 1', week - 1).toArray()[0] || null;
-    return { week, teams, last, mine: mine ? { ...row(mine), rank: this.sql.exec('SELECT COUNT(*) AS n FROM teams WHERE week = ? AND score > ?', week, mine.score).one().n + 1 } : null };
+    const realms = this.sql.exec('SELECT id, name, life, seasons FROM realms WHERE life > 0 ORDER BY life DESC, at LIMIT 10').toArray().map((r) => ({ id: r.id, name: r.name, level: levelOf(r.life), seasons: r.seasons }));
+    return { week, teams, realms, last, mine: mine ? { ...row(mine), rank: this.sql.exec('SELECT COUNT(*) AS n FROM teams WHERE week = ? AND score > ?', week, mine.score).one().n + 1 } : null };
   }
 }

@@ -1,16 +1,22 @@
-// One pool of points for spray, mist, bubbles and stirred-up mud. Drawn on layer 1, after the water.
+// One pool of points for spray, mist, bubbles, stirred-up mud and hearts. Drawn on layer 1, after the water.
 import * as THREE from 'three';
 import { rand } from './util.js';
 import { U } from './materials.js';
 
-const N = 3200, DROP = 0, BUBBLE = 1, MUD = 2, MIST = 3;
+const N = 3200, DROP = 0, BUBBLE = 1, MUD = 2, MIST = 3, HEART = 4;
 const vert = `
   attribute vec4 aInfo; uniform float uPx; varying vec4 vI; // aInfo: type, size, alpha, seed
   void main(){ vI = aInfo; vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = clamp(aInfo.y * uPx / max(-m.z, 0.05), 1.0, 420.0); }`;
 const frag = `
   uniform vec3 uSkyBot, uSunCol; uniform float uDay, uUnder; varying vec4 vI;
   void main(){
-    vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p); if (r > 1.0) discard;
+    vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p);
+    if (vI.x > 3.5) { // a heart, soft at the rim, lit from the upper left
+      vec2 h = vec2(p.x + 0.12 * sin(vI.w * 40.0) * p.y, 0.12 - p.y) * 1.32; float q = dot(h, h) - 0.72, e = q * q * q - h.x * h.x * h.y * h.y * h.y * 1.6; float in_ = smoothstep(0.03, -0.05, e); if (in_ < 0.01) discard;
+      vec3 rose = mix(vec3(0.72, 0.02, 0.07), vec3(0.95, 0.12, 0.22), fract(vI.w * 7.0)) * (0.45 + 0.45 * uDay); rose += vec3(0.9, 0.7, 0.7) * smoothstep(0.34, 0.0, length(p - vec2(-0.36, -0.36))) * 0.4;
+      gl_FragColor = vec4(rose, in_ * vI.z); return;
+    }
+    if (r > 1.0) discard;
     vec3 lit = uSkyBot * 0.75 + uSunCol * 0.45; vec3 c; float a;
     if (vI.x < 0.5) { a = smoothstep(1.0, 0.55, r) * (0.45 + 0.55 * r); c = lit * (0.55 + 1.7 * smoothstep(0.45, 0.0, length(p - vec2(-0.3, -0.35)))); }
     else if (vI.x < 1.5) { a = 0.16 + 0.75 * smoothstep(0.62, 0.92, r) * smoothstep(1.0, 0.94, r) + smoothstep(0.28, 0.1, length(p - vec2(-0.32, -0.4))); c = vec3(0.62, 0.95, 0.92) * (0.35 + uDay * 0.75); }
@@ -51,6 +57,7 @@ export class Particles {
   }
   drop(x, y, z, vx, vy, vz) { for (let i = 0; i < 3; i++) this.emit(DROP, x + rand(-0.03, 0.03), y + rand(-0.03, 0.03), z + rand(-0.03, 0.03), vx * rand(0.7, 1.2), vy * rand(0.7, 1.2), vz * rand(0.7, 1.2), rand(0.4, 1.2), rand(0.002, 0.007), 0.8); }
   bubble(x, y, z) { for (let i = 0; i < 5; i++) this.emit(BUBBLE, x + rand(-0.04, 0.04), y, z + rand(-0.04, 0.04), rand(-0.15, 0.15), rand(0.3, 0.9), rand(-0.15, 0.15), rand(0.8, 2.6), rand(0.003, 0.012), 0.8); }
+  hearts(x, y, z, n = 1) { for (let i = 0; i < n; i++) this.emit(HEART, x + rand(-0.06, 0.06), y + rand(-0.02, 0.06), z + rand(-0.07, 0.07), rand(-0.3, 0.3), rand(0.12, 0.45), rand(-0.34, 0.34), rand(1.8, 3.2), rand(0.03, 0.085), 0); }
   mud(x, y, z, n) { for (let i = 0; i < n; i++) this.emit(MUD, x, y, z, rand(-0.7, 0.7), rand(0.1, 0.8), rand(-0.7, 0.7), rand(1, 2.2), rand(0.25, 0.6), 0.8); }
 
   update(dt, water) {
@@ -59,6 +66,7 @@ export class Particles {
       if (this.life[i] <= 0) continue;
       this.life[i] -= dt; const a = i * 3, b = i * 4, t = info[b], k = this.life[i] / this.max[i];
       if (t === DROP) v[a + 1] -= 11 * dt;
+      else if (t === HEART) { const d = 1 / (1 + 1.6 * dt); v[a] = v[a] * d + Math.sin(this.life[i] * 4 + i) * 0.22 * dt; v[a + 1] = v[a + 1] * d + 0.42 * dt; v[a + 2] = v[a + 2] * d + Math.cos(this.life[i] * 3.4 + i) * 0.22 * dt; info[b + 1] = this.size[i] * Math.min(1, (1 - k) * 7) * (1 + 0.08 * Math.sin(this.life[i] * 9)); info[b + 2] = Math.min(1, k * 2.5) * 0.95; }
       else if (t === BUBBLE) { const d = 1 / (1 + 3.5 * dt); v[a] = v[a] * d + Math.sin(this.life[i] * 9 + i) * 0.5 * dt; v[a + 1] = v[a + 1] * d + 2.6 * dt; v[a + 2] *= d; }
       else { const d = 1 / (1 + (t === MIST ? 3 : 1.5) * dt); v[a] *= d; v[a + 1] = v[a + 1] * d - (t === MIST ? 1.5 * dt : 0); v[a + 2] *= d; info[b + 1] = this.size[i] * (1 + (1 - k) * 1.6); info[b + 2] = k * (t === MIST ? 0.5 : 0.8); }
       p[a] += v[a] * dt; p[a + 1] += v[a + 1] * dt; p[a + 2] += v[a + 2] * dt;

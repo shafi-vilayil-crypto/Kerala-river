@@ -4,6 +4,7 @@ import { zoneOf } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const PATHS = { // drawn on a 24 × 24 grid
+  nest: 'M3 11c0 5 4 8 9 8s9-3 9-8M2.500 11h19M5 14.500l14 1M6 17.500 18 13M9.500 11c0-3 1-4.500 2.500-4.500s2.500 1.500 2.500 4.500', sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400',
   heart: 'M12 20C5 15 3 11.5 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 11.5 19 15 12 20Z', fish: 'M3 12c3-5 9-6 13-2l5-3v10l-5-3c-4 4-10 3-13-2ZM7.5 11.2v.1', egg: 'M12 3c4 0 6.5 6 6.5 10a6.5 6.5 0 0 1-13 0C5.5 9 8 3 12 3Z', wave: 'M2 9c3-3 5-3 7 0s4 3 6.500 0 4.500-3 6.500 0M2 16c3-3 5-3 7 0s4 3 6.500 0 4.500-3 6.500 0',
   bolt: 'M13 2 5 13h6l-1 9 8-12h-6l1-8Z',
   star: 'M12 3l2.700 5.800 6.300.7-4.700 4.300 1.300 6.200-5.600-3.200L6.400 20l1.300-6.200L3 9.500l6.300-.7Z', coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9Z', drop: 'M12 3c4 5 6.500 8 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 11 8 8 12 3Z',
@@ -22,7 +23,7 @@ export class Phone {
     this.game = game; this.small = matchMedia('(pointer: coarse), (max-width: 620px), (max-height: 480px)'); const fit = () => { document.body.classList.toggle('small', this.small.matches); this.show(null); }; this.small.addEventListener('change', fit);
     this.chips = {}; for (const [k, i, open, word] of [['stage', 'heart', 'panel', ''], ['kids', 'egg', 'panel', 'Young'], ['score', 'star', 'panel', 'Points'], ['coins', 'coin', 'panel', 'Coins'], ['river', 'drop', 'panel', 'Clean river'], ['power', 'bolt', 'panel', 'Strength']]) this.add('chips', k, i, () => this.show(open), word);
     for (const [k, i] of [['river', 'wave'], ['invite', 'invite'], ['board', 'cup'], ['journal', 'book'], ['settings', 'dials']]) $('menu').querySelector(`[data-open=${k}]`).prepend(icon(i)); { const b = this.wide = document.createElement('button'); b.type = 'button'; b.className = 'wide'; b.append(icon('full'), 'Full screen'); b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); this.fill(); }); $('menu').append(b); }
-    this.add('tools', 'crew', 'people', () => this.show('crew')); this.add('tools', 'full', 'full', () => this.fill()); this.add('tools', 'menu', 'menu', () => this.show('menu')); this.chips.crew.b.setAttribute('aria-label', 'Your team'); this.chips.menu.b.setAttribute('aria-label', 'Menu'); this.chips.full.b.setAttribute('aria-label', 'Full screen');
+    this.add('tools', 'crew', 'people', () => this.show('crew')); this.add('tools', 'full', 'full', () => this.fill()); this.add('tools', 'menu', 'menu', () => this.show('menu')); this.chips.crew.b.setAttribute('aria-label', 'Your Realm'); this.chips.menu.b.setAttribute('aria-label', 'Menu'); this.chips.full.b.setAttribute('aria-label', 'Full screen');
     $('fullButton').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.fill(); });
     $('game').addEventListener('pointerdown', () => this.show(null)); $('menu').addEventListener('click', () => this.show(null)); for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { this.icon('full', filled() ? 'exit' : 'full'); this.wide.replaceChildren(icon(filled() ? 'exit' : 'full'), filled() ? 'Leave full screen' : 'Full screen'); setTimeout(() => game.resize(), 80); });
     $('eatButton').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); game.input.pressed.eat = true; });
@@ -40,8 +41,8 @@ export class Phone {
     try { await (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen()); await screen.orientation?.lock?.('landscape'); } catch { /* some browsers will not turn the screen; fine */ }
   }
   update(game) {
-    const st = game.story.stage, s = game.story.s, flood = st.id === 'flood', got = flood ? s.out : s.got, need = flood ? s.eggs : st.need, R = game.litter.river;
-    this.icon('stage', st.id === 'gift' ? 'heart' : flood ? 'wave' : 'fish'); this.set('stage', `${Math.min(got, need)}/${need}`, `${st.name}: ${got} of ${need} ${st.unit}`); this.word('stage', st.name); this.word('kids', st.id === 'eggs' ? 'Eggs' : 'Young'); this.set('kids', st.id === 'gift' ? null : `${s.eggs}`, `${s.eggs} in the nest`); this.set('score', `${game.team.score}`, `${game.team.score} points this week`);
+    const st = game.story.stage, s = game.story.s, flood = st.id === 'flood', how = game.story.tell(), R = game.litter.river;
+    this.icon('stage', st.id === 'gift' ? 'heart' : st.id === 'nest' ? 'nest' : st.id === 'eggs' ? 'sun' : flood ? 'wave' : 'fish'); this.set('stage', how.chip, `${st.name}: ${how.text}`); this.chips.stage.b.classList.toggle('warn', !!how.warn); this.word('stage', st.name); this.word('kids', st.id === 'eggs' ? 'Eggs' : 'Young'); this.set('kids', st.id === 'gift' || st.id === 'nest' ? null : `${s.eggs}`, `${s.eggs} in the nest`); this.set('score', `${game.team.score}`, `${game.team.score} points this week`);
     this.set('coins', R ? `${R.purse}` : '0', `${R ? R.purse : 0} coins`); const k = R ? Math.round(R.clean[zoneOf(game.bird.pos.z)] * 100) : 0; this.set('river', `${k}%`, `The river here is ${k} percent clean`); this.set('power', game.bird.wound > 0.03 ? `${Math.round(100 - game.bird.wound * 100)}%` : null, 'Your strength'); this.set('crew', `${game.flock.length}`);
   }
 }

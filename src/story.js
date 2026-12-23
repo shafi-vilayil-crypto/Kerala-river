@@ -1,42 +1,63 @@
-// One monsoon season, over and over, for one team: win a mate, guard the eggs, feed the brood, and
+// One monsoon season, over and over, for one Realm: win a mate, build, warm the eggs, feed the brood, and
 // lead the young out before the river takes the nest. One browser (the host) keeps it; the others
 // are told. Losing is never the end: kingfishers simply lay again.
 import { clamp, approach, lerp, rand } from './util.js';
 import { U } from './materials.js';
-import { VALUE, RUN_POINTS } from './rules.js';
+import { VALUE, RUN_POINTS, BUILD_POINTS, WARM_POINTS, KEEPER_POINTS, grand } from './rules.js';
 
 const SAFE = 16; // metres from the nest
 export const STAGES = [
-  { id: 'gift', name: 'Win a mate', need: 3, unit: 'gifts', tell: 'Bring three fish to your mate. She waits on the stick below the nest hole.' },
-  { id: 'eggs', name: 'Guard the eggs', need: 4, unit: 'meals', tell: 'Three eggs! Rat snakes cross the grass for them. Peck a snake twice: far out it bites back, at the wall it may dart for the eggs.' },
-  { id: 'chicks', name: 'Feed the young', need: 24, unit: 'points', tell: 'They have hatched, and they are hungry. Big fish fill them faster. Crabs swim over and climb up: meet them on the water, or at the wall.' },
+  { id: 'gift', name: 'Win a mate', need: 3, unit: 'fine fish', tell: 'Bring your mate three fine fish, worth 3 or more. She waits on the stick below the nest hole. The first of you to do it keeps the family this season.' },
+  { id: 'nest', name: 'Build the nest', need: 8, unit: 'pieces', tell: 'Gather twigs and leaves, under the trees and on the water. Fly slowly through one to take it, then bring it into the nest.' },
+  { id: 'eggs', name: 'Keep the eggs warm', need: 200, unit: 'warm', tell: 'Three eggs! Sit with them often, in turns. Eggs left cold too long will not hatch. And watch the grass for snakes.' },
+  { id: 'chicks', name: 'Feed the angry young', need: 24, unit: 'points', tell: 'They are hungry, and hungry means angry! Keep the fish coming, or they stop growing. Crabs swim over for them: meet them on the water, or at the wall.' },
   { id: 'flood', name: 'The river is rising', need: 3, unit: 'led out', tell: 'Go into the nest, then fly out slowly. A young one will follow you to a safe perch.' },
 ];
+const HEAT = { full: 7, cool: 95, live: 0.4, cold: 25, fish: 0.2 }; // seconds to warm them through, seconds to lose it all, how warm they must be to grow, seconds stone cold before one is lost
+const HUNGER = { lasts: 80, angry: 0.35, shrink: 8 }; // seconds a full meal lasts
 const FLOOD = { time: 260, high: 2.25 };
 
 export class Story {
   constructor(game) { this.game = game; this.s = this.begin(); this.rain = 0; this.keepT = 0; this.shown = -1; this.lead = null; }
-  begin(season = 1) { return { n: season, stage: 0, got: 0, eggs: 3, out: 0, t: 0, by: {}, rest: 0 }; }
+  begin(season = 1) { return { v: 2, n: season, stage: 0, got: 0, gifts: {}, keeper: null, heat: 0, cold: 0, food: 0, eggs: 3, out: 0, t: 0, by: {}, rest: 0 }; }
   get stage() { return STAGES[this.s.stage]; }
   marked(bed) { return !!(this.s.beds && this.s.beds[bed]); }
-  get hatched() { return this.s.stage >= 2; }
+  get hatched() { return this.s.stage >= 3; }
+  get keeping() { return this.s.stage >= 1 && this.s.keeper === this.game.net.me; } // you keep the family
+  get angry() { return this.stage.id === 'chicks' && this.s.food < HUNGER.angry; }
   get left() { return Math.max(this.s.eggs - this.s.out - (this.lead ? 1 : 0), 0); } // still in the nest
-  load(s) {
-    const ok = s && Number.isInteger(s.stage) && s.stage >= 0 && s.stage < 4; this.s = ok ? { ...this.begin(), ...s, eggs: clamp(s.eggs | 0, 0, 3), by: s.by || {} } : this.begin(); if (this.s.eggs === 0) this.s.eggs = 3; this.shown = this.s.stage;
+  load(s) { this.s = this.fit(s); this.shown = this.s.stage; }
+  fit(s) { // a season from the server, a friend or this device, made whole
+    if (!(s && Number.isInteger(s.stage) && s.stage >= 0 && s.stage < 5)) return this.begin();
+    if (s.v !== 2) { const by = Object.entries(s.by || {}).sort((a, b) => b[1] - a[1])[0]; s = { ...s, v: 2, stage: Math.min(4, s.stage && s.stage + 1), got: s.stage === 2 ? s.got : 0, heat: 0.8, food: 0.7, built: s.stage > 0, keeper: s.stage && by ? by[0] : null, gifts: {} }; } // from before there was a nest to build
+    return { ...this.begin(), ...s, eggs: clamp(s.eggs | 0, 0, 3) || 3, by: s.by || {}, gifts: s.gifts || {} };
+  }
+  // a new Realm takes over the season this browser began alone
+  mine(me) { const s = this.s, sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0); s.by = sum(s.by) ? { [me]: sum(s.by) } : {}; s.gifts = sum(s.gifts) ? { [me]: Math.max(...Object.values(s.gifts)) } : {}; if (s.keeper) s.keeper = me; }
+  // how it stands, for the panel and the small buttons: a line, a few letters, and how full the bar is
+  tell() {
+    const s = this.s, st = this.stage, g = this.game, pc = (v) => `${Math.round(clamp(v, 0, 1) * 100)}%`;
+    if (st.id === 'gift') { const me = s.gifts[g.net.me] || 0, best = Object.entries(s.gifts).filter(([id]) => id !== g.net.me).sort((a, b) => b[1] - a[1])[0]; return { text: best ? `You ${me} · ${g.nameOf(best[0])} ${best[1]} of ${st.need}` : `${me} / ${st.need} ${st.unit}`, chip: `${me}/${st.need}`, full: me / st.need }; }
+    if (st.id === 'eggs') return { text: `Heat ${pc(s.heat)} · hatching ${pc(s.got / st.need)}`, chip: pc(s.heat), full: s.got / st.need, warn: s.heat < HEAT.live };
+    if (st.id === 'chicks') return { text: `${Math.min(Math.round(s.got), st.need)} / ${st.need} · ${this.angry ? 'hungry!' : 'fed'}`, chip: `${Math.min(Math.round(s.got), st.need)}/${st.need}`, full: s.got / st.need, warn: this.angry };
+    const got = st.id === 'flood' ? s.out : s.got, need = st.id === 'flood' ? s.eggs : st.need; return { text: `${Math.min(got, need)} / ${need} ${st.unit}`, chip: `${Math.min(got, need)}/${need}`, full: got / need };
   }
   share(keep) { const g = this.game; if (!g.net.guest) { g.net.send({ t: 's', s: this.s, keep }); if (keep) g.keepSeason(this.s); } }
 
   // something a bird did, on this browser or a friend's
-  act(what, d = {}) { const g = this.game; g.net.act(what, d); this.happened(g.net.me, what, d, true); }
+  act(what, d = {}) { const g = this.game; if (this.keeping) d.kp = 1; g.net.act(what, d); this.happened(g.net.me, what, d, true); }
   happened(who, what, d, mine = false) {
     const g = this.game, name = mine ? 'You' : g.nameOf(who), s = this.s;
     if (what === 'feed') g.fed(who, d, mine);
     else if (what === 'out') { this.lead = { who, t: 0 }; g.young.begin(g.world.nest); g.toast(mine ? 'A young one is following. Fly gently!' : `${name} is leading a young one out`, '#ffe08a'); g.fx.chirps(); }
     else if (what === 'back') { this.lead = null; g.young.end(); g.toast(mine ? 'Too fast! It turned back to the nest' : 'The young one turned back', '#ffd27a'); }
     else if (what === 'safe') { this.lead = null; g.young.end(); g.toast(mine ? 'First flight! It is safe with you  +15' : `${name} brought a young one to safety  +15`, '#9be7ff'); g.fx.win(); g.cheer(); }
+    else if (what === 'twig') g.twigs.pick(d.id);
+    else if (what === 'build') { g.fx.clack(); g.toast(mine ? `You lay it in place. +${BUILD_POINTS + (d.kp ? KEEPER_POINTS : 0)}` : `${name} brought a ${d.k === 'leaf' ? 'leaf' : 'twig'} for the nest`, '#b6f09c'); }
+    else if (what === 'warm') g.toast(mine ? `The eggs are warm under you. +${WARM_POINTS + (d.kp ? KEEPER_POINTS : 0)}` : `${name} is keeping the eggs warm`, '#ffd9a0');
     else if (what === 'crab' && !mine) g.toast(`${name} struck a crab!`, '#ffe08a');
     else if (what === 'snake' && !mine) g.toast(`${name} pecked the snake!`, '#ffe08a');
-    else if (what === 'mark') g.toast(mine ? 'Chemmeen! The place is marked for your team' : `${name} found chemmeen, and marked the place`, '#9be7ff');
+    else if (what === 'mark') g.toast(mine ? 'Chemmeen! The place is marked for your Realm' : `${name} found chemmeen, and marked the place`, '#9be7ff');
     else if (what === 'prawn') { g.deep.take(d.b, d.i); if (!mine) g.toast(`${name} brought up a chemmeen!`, '#ffe08a'); }
     else if (what === 'hurt' && !mine) g.toast(`${name} is hurt. A fish left on the bridge would help`, '#ffd27a');
     else if (what === 'shelve') g.toast(mine ? 'You leave it on the bridge for a friend' : `${name} left a ${(g.fishName(d.k) || 'fish').toLowerCase()} on the bridge`, '#b6f09c');
@@ -50,25 +71,36 @@ export class Story {
     if (g.net.guest) return; // the host does the sums
     if (what === 'open') { s.ran = s.n; return this.share(true); }
     if (what === 'mark') { s.beds = { ...(s.beds || {}), [d.b]: who }; return this.share(true); }
-    if (what === 'shelve') { s.shelf = [...(s.shelf || []), [d.k, d.w ? 1 : 0]].slice(0, 5); return this.share(true); }
-    if (what === 'unshelve') { const L = [...(s.shelf || [])], i = L.findIndex((q) => q[0] === d.k); if (i >= 0) L.splice(i, 1); s.shelf = L; return this.share(true); }
-    if (what === 'feed' && d.weak) { if (this.stage.id !== 'flood') s.got = Math.max(0, s.got - 1); return this.share(true); } // she counts it against you
-    if (what === 'feed') { s.by[who] = (s.by[who] || 0) + 1; const st = this.stage; if (st.id === 'flood') return; s.got += st.id === 'chicks' ? VALUE[d.k] || 1 : 1; if (s.got >= st.need) this.next(); this.share(true); }
+    if (what === 'shelve') { s.shelf = [...(s.shelf || []), [d.k, clamp(Number(d.w) || 0, 0, 3)]].slice(0, 5); return this.share(true); }
+    if (what === 'unshelve') { const L = [...(s.shelf || [])], at = L.findIndex((q) => q[0] === d.k && q[1] === d.w), i = at < 0 ? L.findIndex((q) => q[0] === d.k) : at; if (i >= 0) L.splice(i, 1); s.shelf = L; return this.share(true); }
+    if (what === 'build') { if (this.stage.id === 'nest' && ++s.got >= this.stage.need) this.next(); return this.share(true); }
+    if (what === 'feed' && d.young && !d.weak) return; // too small to fill anybody
+    if (what === 'feed') {
+      const st = this.stage.id; if (d.weak) { if (st === 'gift') s.gifts[who] = Math.max(0, (s.gifts[who] || 0) - 1); else if (st === 'chicks') s.got = Math.max(0, s.got - 1); return this.share(true); } // she counts it against you
+      s.by[who] = (s.by[who] || 0) + 1;
+      if (st === 'gift' && grand(d)) { s.gifts[who] = (s.gifts[who] || 0) + 1; if (s.gifts[who] >= this.stage.need) { s.keeper = who; this.next(); } }
+      if (st === 'eggs') { s.heat = Math.min(1, s.heat + HEAT.fish); s.got += 8; } // a fed mate sits tighter
+      if (st === 'chicks') { const v = VALUE[d.k] || 1; s.food = Math.min(1, s.food + 0.25 + v * 0.1); s.got += v; if (s.got >= this.stage.need) this.next(); }
+      return this.share(true);
+    }
     if (what === 'safe') { s.out++; if (s.out >= s.eggs) this.finish(); this.share(true); }
     if (what === 'snake' && !mine) { const q = g.creatures.snakes.list[d.i]; if (q) g.creatures.snakes.hit(q, g); }
     if (what === 'crab' || what === 'peck') { const c = g.creatures.crabs.list[d.i]; if (c && c.raider && who !== g.net.me) g.creatures.crabs.hit(c, g); }
   }
-  next() { const s = this.s; s.stage++; s.got = 0; s.t = 0; this.crabT = 14; }
-  loseEgg() {
-    const s = this.s; if (s.stage < 1 || s.stage > 2) return; s.eggs--; this.game.fx.eggLost(); this.game.shake = 0.8; this.game.toast(s.stage === 1 ? 'The snake swallowed an egg!' : 'A crab took a young one!', '#ff9a8a');
-    if (s.eggs <= 0) { Object.assign(s, { stage: 0, got: 1, eggs: 3, t: 0 }); this.game.toast('The nest is quiet. But the rains have only begun, and she is still here.', '#ffe0b0'); }
+  next() {
+    const s = this.s; if (this.stage.id === 'nest') s.built = true; s.stage += s.stage === 0 && s.built ? 2 : 1; s.got = 0; s.t = 0; s.cold = 0; this.crabT = 14;
+    if (this.stage.id === 'eggs') s.heat = 0.85; if (this.stage.id === 'chicks') s.food = 0.7; this.game.net.act('step', { to: s.stage });
+  }
+  loseEgg(cold) {
+    const s = this.s, st = this.stage.id; if (st !== 'eggs' && st !== 'chicks') return; s.eggs--; this.game.fx.eggLost(); this.game.shake = 0.8; this.game.toast(cold ? 'An egg went cold. It will not hatch' : st === 'eggs' ? 'The snake swallowed an egg!' : 'A crab took a young one!', '#ff9a8a'); if (cold) this.game.net.send({ t: 'a', a: 'cold', d: {} });
+    if (s.eggs <= 0) { Object.assign(s, { stage: 0, got: 0, eggs: 3, t: 0, gifts: s.keeper ? { [s.keeper]: 2 } : {}, keeper: null }); this.game.toast('The nest is quiet. But the rains have only begun, and she is still here.', '#ffe0b0'); }
     this.share(true);
   }
   finish() { const s = this.s, g = this.game; g.net.act('season', { young: s.out }); g.seasonDone({ n: s.n, young: s.out, by: { ...s.by } }); g.net.send({ t: 'a', a: 'done', d: { n: s.n, young: s.out, by: s.by } }); const n = s.n + 1, shelf = s.shelf || []; Object.keys(s).forEach((k) => delete s[k]); Object.assign(s, this.begin(n), { rest: 45, shelf }); this.share(true); }
 
   // the river's height and the rain follow from the stage, so nobody needs to send them
   weather(dt) {
-    const s = this.s, k = clamp(s.t / FLOOD.time, 0, 1), st = this.stage.id, shower = st === 'eggs' ? clamp(Math.sin(s.t * 0.045 - 1) * 1.6 - 0.5, 0, 0.55) : st === 'chicks' ? clamp(Math.sin(s.t * 0.035 - 1.2) * 1.8 - 0.4, 0, 0.8) : 0;
+    const s = this.s, k = clamp(s.t / FLOOD.time, 0, 1), st = this.stage.id, shower = st === 'nest' || st === 'eggs' ? clamp(Math.sin(s.t * 0.045 - 1) * 1.6 - 0.5, 0, 0.55) : st === 'chicks' ? clamp(Math.sin(s.t * 0.035 - 1.2) * 1.8 - 0.4, 0, 0.8) : 0;
     this.rain = approach(this.rain, st === 'flood' ? lerp(0.75, 1, k) : shower, 0.35, dt); U.uRain.value = this.rain; const target = st === 'flood' ? 0.35 + (FLOOD.high - 0.35) * k : st === 'chicks' ? 0.3 * clamp(s.got / this.stage.need, 0, 1) : 0;
     U.uLevel.value = approach(U.uLevel.value, target, st === 'flood' ? 0.5 : 0.12, dt);
   }
@@ -84,8 +116,19 @@ export class Story {
         if (mine && this.lead.t > 1.5) { if (!ok) this.act('back'); else if (b.perched && b.perched.kind !== 'nest' && far > SAFE && g.young.lag < 1.2 && b.pos.y > U.uLevel.value + 0.5) this.act('safe'); }
       }
     }
+    if (s.keeper !== this.keeperSeen) { const first = this.keeperSeen === undefined; this.keeperSeen = s.keeper; if (s.keeper && s.stage >= 1 && !first) g.toast(s.keeper === g.net.me ? `You keep the family this season: +${KEEPER_POINTS} for every fish, twig and warm visit` : `${g.nameOf(s.keeper)} keeps the family this season. Help them!`, '#ffd9a0'); g.hud.team(g); }
+    // sitting on the eggs
+    const home = b.perched && b.perched.kind === 'nest'; if (!home || st !== 'eggs') { this.sat = 0; } else { if (!this.sat) this.found = s.heat; this.sat += dt; if (this.sat > 3 && this.sat - dt <= 3 && this.found < 0.8 && g.wall - (this.warmT ?? -99) > 26) { this.warmT = g.wall; this.act('warm'); } }
+    const cry = this.angry ? 2 : st === 'eggs' && s.heat < HEAT.live ? 1 : 0; if (cry !== this.cry) { this.cry = cry; if (cry && g.state !== 'title') { g.toast(cry === 2 ? 'The young are hungry, and very angry!' : 'The eggs are getting cold! Someone must sit with them', '#ff9a8a'); g.fx.alarm(); } }
+    if (cry === 2 && b.pos.distanceTo(g.world.nest) < 30 && (this.cryT = (this.cryT || 0) - dt) <= 0) { this.cryT = home ? 1.1 : 2.6; g.fx.chirps(); }
     if (g.net.guest) return;
     // ---- only the host from here
+    if (st === 'eggs') {
+      const n = g.flock.filter((q) => q.perched && q.perched.kind === 'nest').length; s.heat = clamp(s.heat + (n ? dt / HEAT.full * (1 + (n - 1) * 0.4) : -dt / HEAT.cool * (1 + this.rain * 0.6)), 0, 1); if (s.heat > HEAT.live) s.got += dt;
+      s.cold = s.heat > 0 ? 0 : s.cold + dt; if (s.cold > HEAT.cold) { s.cold = 0; s.heat = 0.25; this.loseEgg(true); } else if (s.got >= this.stage.need) { this.next(); this.share(true); }
+    }
+    if (st === 'chicks') { s.food = Math.max(0, s.food - dt / HUNGER.lasts); if (s.food === 0) s.got = Math.max(0, s.got - dt / HUNGER.shrink); }
+    if (s.keeper && s.stage >= 1 && !g.flock.some((q) => q.id === s.keeper)) { if ((this.gone = (this.gone || 0) + dt) > 60) { this.gone = 0; s.keeper = g.flock.map((q) => q.id).sort((p, q) => (s.by[q] || 0) - (s.by[p] || 0))[0]; this.share(true); } } else this.gone = 0; // the family cannot wait for someone who flew home
     const foe = st === 'eggs' ? g.creatures.snakes : g.creatures.crabs, on = st === 'eggs' || st === 'chicks'; // snakes for eggs, crabs for the young
     this.crabT = (this.crabT ?? 14) - dt;
     if (on && s.rest <= 0 && this.crabT <= 0) { const n = Math.min(1 + Math.floor(g.flock.length / 2) + (st === 'chicks' && Math.random() < 0.4 ? 1 : 0), st === 'eggs' ? 2 : 3); if (foe.climbers.length < n && foe.raid(1)) g.raidNews(st === 'eggs' ? 'snake' : 'crab'); this.crabT = foe.climbers.length < n ? rand(4, 9) : rand(34, 55); }

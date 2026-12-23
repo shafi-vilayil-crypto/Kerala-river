@@ -10,6 +10,7 @@ export class Input {
     this.down = {}; this.pressed = {}; this.held = {}; this.tap = false; this.touchSeen = false; this.look = { x: 0, y: 0 };
     window.addEventListener('keydown', (e) => {
       const a = KEYMAP[e.code]; if (!a || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea')) return; // typing a name is not flying
+      if (e.key === 'Shift' && this.mayHold) return; // sitting, Shift turns the view; in the air it dives
       if (!this.down[a]) this.pressed[a] = true;
       this.down[a] = true;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -26,21 +27,21 @@ export class Input {
     }
     const first = (e) => { if (e.pointerType !== 'mouse') { this.touchSeen = true; touch.style.display = 'flex'; } };
     window.addEventListener('pointerdown', first, { passive: true });
-    // Looking around: the mouse just moves, a finger drags. Only over the picture itself, not the buttons.
-    // A click on the picture holds the mouse, as in other 3-D games, so the view can turn round and round; Esc lets it go.
-    const at = new Map(), canvas = document.getElementById('game'), cap = (v) => Math.max(-160, Math.min(160, v)); this.zoom = 0; this.mouse = false; let apart = 0;
+    // Looking around: hold the mouse button and drag, or hold Ctrl or Shift and just move the mouse. A finger drags.
+    // Only over the picture itself, not the buttons. The mouse alone never turns the view.
+    const at = new Map(), canvas = document.getElementById('game'), cap = (v) => Math.max(-160, Math.min(160, v)); this.zoom = 0; let apart = 0, drag = false;
+    const grip = (on) => { if (drag !== on) { drag = on; canvas.classList.toggle('turning', on); } };
     window.addEventListener('pointermove', (e) => {
-      if (this.locked) { this.look.x += cap(e.movementX); this.look.y += cap(e.movementY); return; } const was = at.get(e.pointerId); at.set(e.pointerId, [e.clientX, e.clientY]); if (!was || e.target !== canvas) return;
-      if (e.pointerType === 'mouse') this.mouse = true; else if (at.size > 1) { const [p, q] = [...at.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (apart) this.zoom += (apart - d) / 160; apart = d; return; } // two fingers: nearer or further
-      this.look.x += e.clientX - was[0]; this.look.y += e.clientY - was[1];
+      const was = at.get(e.pointerId), mouse = e.pointerType === 'mouse'; at.set(e.pointerId, [e.clientX, e.clientY]); if (mouse && drag && !(e.buttons & 1)) grip(false); if (!was || e.target !== canvas) return;
+      if (mouse) { if (!drag && !e.ctrlKey && !e.shiftKey) return; } else if (at.size > 1) { const [p, q] = [...at.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (apart) this.zoom += (apart - d) / 160; apart = d; return; } // two fingers: nearer or further
+      this.look.x += cap(e.clientX - was[0]); this.look.y += cap(e.clientY - was[1]);
     }, { passive: true });
+    canvas.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button || !this.mayHold) return; grip(true); try { canvas.setPointerCapture(e.pointerId); } catch { /* it still turns inside the window */ } }); // held outside the window too
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, () => grip(false)); window.addEventListener('blur', () => grip(false)); canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // on a Mac, Ctrl and a click is a right click
     window.addEventListener('pointerdown', (e) => { apart = 0; at.set(e.pointerId, [e.clientX, e.clientY]); }, { passive: true }); for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, (e) => { apart = 0; if (e.pointerType !== 'mouse') at.delete(e.pointerId); }, { passive: true }); document.addEventListener('pointerleave', () => at.clear());
-    canvas.addEventListener('click', (e) => { if (e.pointerType && e.pointerType !== 'mouse' || !this.mayHold || this.locked || !canvas.requestPointerLock) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* the view still turns with the plain mouse */ } });
     canvas.addEventListener('wheel', (e) => { if (!this.mayHold) return; e.preventDefault(); this.zoom += Math.max(-60, Math.min(60, e.deltaY)) / 220; }, { passive: false });
     document.getElementById('overlay').addEventListener('click', (e) => { if (!e.target.closest('form, a, button, input, label')) this.tap = true; });
   }
-  get locked() { return document.pointerLockElement === document.getElementById('game'); }
-  letGo() { if (this.locked) document.exitPointerLock(); }
   is(a) { return !!(this.down[a] || this.held[a]); }
   any() { return ['left', 'right', 'up', 'flap', 'dive'].some((a) => this.is(a)); }
   once(a) { return !!this.pressed[a]; }

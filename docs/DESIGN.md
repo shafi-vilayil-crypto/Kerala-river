@@ -50,7 +50,7 @@ feather shake that throws the rest off.
 
 **Perching.** Everything a kingfisher could sit on is a *rail* (`src/perches.js`): a line through a
 branch, a boat's edge, a net pole or a bridge railing. Fly slowly onto one, or press E for the marked
-spot. Sitting, you look around with the mouse or a finger, walk along the rail to its very tip, and
+spot. Sitting, you look around by dragging with the mouse or a finger, walk along the rail to its very tip, and
 take off the way you are looking. To make something new sittable, call `rail(world, points)`.
 
 **The nest under threat.** While there are eggs, rat snakes cross the grass behind the bank and come down the
@@ -81,6 +81,10 @@ level and one of three ages: seedlings, green, ripe. `src/rice.js` draws every p
 grains at your feet to three broad blades far off. The plots' water is not a mirror: its shader works out how much
 rice a reflected ray must pass and mixes leaves into the sky.
 
+**Eggs and young.** `Fish.age` in `src/creatures.js` makes some fish `ripe` (round and rosy) and some `young` (half size),
+worked out from the fish's number so that all friends see the same. The server gives and takes the points; each release
+in the shallows also brings six hours of extra young fish.
+
 **The fish run.** In showers of the egg stage, and early in the chick stage, fish swim from the river up the stream.
 A trap stops them until the team has bitten it eight times (`gnaw`, then `open`). The server pays once in four
 minutes at most, and `fry` in the river's record adds fish for two days.
@@ -94,8 +98,20 @@ pads and frogs bob with them.
 
 ## The season
 
-Gift, eggs, chicks, flood. Each stage asks for something different: skill, then guarding, then plenty of fish,
-then calm flying in a storm. Losing every egg does not end the game; you court again. The reason to come back is
+Gift, nest, eggs, chicks, flood (`STAGES` in `src/story.js`). Each stage asks for something different: skill, then
+gathering, then patience and taking turns, then plenty of fish, then calm flying in a storm. The host's browser keeps
+the heat of the eggs (`HEAT`) and the hunger of the young (`HUNGER`); below 40% heat the eggs stop growing, and after 25
+seconds stone cold one is lost. Hungry young stop growing and then shrink back, but never starve. Real kingfishers line
+nothing: they lay on bare earth and fish bones, and the game says so. Both parents really do take turns on the eggs.
+
+**The keeper.** The first to bring three fine fish keeps the family (`s.keeper`) and earns 2 more per fish, twig and
+warm visit. If the keeper is gone for a minute, the bird that has brought most takes over.
+
+**The Realm's level** (`levelOf` in `src/rules.js`) follows from every point ever earned, `team.life` on the server. It
+never goes down, even when points are lost. The weekly board is for now; the level is what a family leaves behind.
+In the code a Realm is still called `team`.
+
+ Losing every egg does not end the game; you court again. The reason to come back is
 the nest, not a punishment for leaving it. There are no streaks to lose.
 
 ## Why teams work

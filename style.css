@@ -146,3 +146,10 @@ body:not(.small) #voiceButton, body:not(.small) #callButton { display: flex; ali
 #teams .live small { opacity: 1; color: #b6f09c; } #teams .live small::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #6fe07a; margin-right: 6px; }
 #loading { height: 3px; border-radius: 2px; background: rgba(255,255,255,0.16); overflow: hidden; } #loading i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.3s; } #card input.ask { border-color: #ffd27a; outline: 2px solid #ffd27a; }
 #crew small { display: block; font-size: 11.5px; opacity: 0.7; margin-top: 3px; }
+
+/* the Realm: its level, and what needs you now */
+#crew small.lv { margin: -2px 0 4px; opacity: 0.8; } .cell .top small.lv { white-space: nowrap; margin: 0; padding: 1px 7px; border-radius: 9px; background: rgba(122,74,34,0.16); color: #6d3f1c; font-size: 11.5px; }
+#got.warn, #chips button.warn, #chips button.warn span { color: #ff9a8a !important; }
+#page-board h3 { grid-column: 1 / -1; margin: 14px 0 4px; font-size: 15px; } #page-board p { grid-column: 1 / -1; } .legacy { grid-column: 1 / -1; display: flex; gap: 10px; align-items: baseline; padding: 5px 10px; font-size: 14px; } .legacy em { font-style: normal; opacity: 0.6; width: 1.6em; text-align: right; } .legacy b { flex: 1; overflow-wrap: anywhere; } .legacy.mine { background: rgba(127,227,255,0.14); border-radius: 8px; }
+/* the view turns while it is held */
+.playing #game { cursor: grab; } .playing #game.turning { cursor: grabbing; }

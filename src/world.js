@@ -7,6 +7,7 @@ import { U, NOISE, HAZE, surface } from './materials.js';
 import { waveH } from './water.js';
 import { buildFlora, updateFields, scatter, Field, limb } from './flora.js';
 import { chickDown } from './plumage.js';
+import { twigGeometry, leafGeometry } from './twigs.js';
 import { T, M } from './assets.js';
 import { buildShore } from './shore.js';
 import { buildHouseboat } from './kerala.js';
@@ -214,9 +215,14 @@ export class World {
     const crack = new THREE.Mesh(new THREE.CircleGeometry(0.17, 9), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.15, 0.75) })); crack.scale.y = 0.45; crack.rotation.x = Math.PI / 2; crack.position.set(this.chamber.x + 0.05, this.chamber.y + 0.655, n.z - 0.15); this.scene.add(crack);
     const straw = [];
     for (let i = 0; i < 420; i++) { const a = rng() * TAU, r = Math.sqrt(rng()) * 0.8, g = new THREE.CylinderGeometry(0.0008, 0.0017, 0.05 + rng() * 0.15, 5); straw.push({ geo: g, color: new THREE.Color([0x9a8458, 0x6d5a3a, 0x4a3a26, 0xb9b2a2][Math.floor(rng() * 4)]), matrix: new THREE.Matrix4().compose(V(this.chamber.x - 0.15 + Math.cos(a) * r, this.chamber.y - 0.385 + rng() * 0.03, n.z + Math.sin(a) * r), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2 + (rng() - 0.5) * 0.4, 0, rng() * TAU)), V(1, 1, 1)) }); }
-    this.scene.add(new THREE.Mesh(merge(straw), surface({ vertexColors: true, envMapIntensity: 0 })));
+    this.straw = new THREE.Mesh(merge(straw), surface({ vertexColors: true, envMapIntensity: 0 })); this.scene.add(this.straw);
+    // the twigs and leaves the Realm brings: a ring round the eggs that grows piece by piece
+    this.ring = []; for (let i = 0; i < 8; i++) {
+      const parts = []; for (let k = 0; k < 9; k++) { const leaf = k % 3 === 2, a = (i * 3 % 8 + rng()) / 8 * TAU, r = leaf ? 0.24 + rng() * 0.16 : 0.36 + rng() * 0.07, g = leaf ? leafGeometry([0x6a4e22, 0x55602c, 0x77592c][Math.floor(rng() * 3)], 0.17, 0.034) : twigGeometry(rng); parts.push({ geo: g, matrix: new THREE.Matrix4().compose(V(this.chamber.x - 0.26 + Math.cos(a) * r * 0.86, this.chamber.y - 0.375 + (leaf ? 0.004 : 0.012 + rng() * 0.045), n.z + Math.sin(a) * r), new THREE.Quaternion().setFromEuler(new THREE.Euler((rng() - 0.5) * 0.3, -a + (rng() - 0.5) * 0.7, (rng() - 0.5) * 0.3)), V(1, 1, 1)) }); }
+      const m = new THREE.Mesh(merge(parts), surface({ vertexColors: true, envMapIntensity: 0, side: THREE.DoubleSide, detail: 0.3, scale: 30 })); m.castShadow = m.receiveShadow = true; this.scene.add(m); this.ring.push(m);
+    }
 
-    this.eggMeshes = []; const eggMat = surface({ color: 0xf6f0e4, detail: 0.05, roughness: 0.45, envMapIntensity: 0.05 });
+    this.eggMeshes = []; const eggMat = this.eggMat = surface({ color: 0xf6f0e4, detail: 0.05, roughness: 0.45, envMapIntensity: 0.05 });
     this.chickGroup = new THREE.Group();
     for (let i = 0; i < 3; i++) {
       const spot = V(this.chamber.x - 0.34 + (i % 2) * 0.12, this.chamber.y - 0.31, n.z - 0.2 + i * 0.19);
@@ -331,11 +337,12 @@ export class World {
     this.flyGlow.value = clamp((0.42 - P.day) / 0.2, 0, 1) * (1 - 0.8 * R); this.fireflies.visible = this.flyGlow.value > 0.01;
     updateFields(this, camera, share); this.updateLotus(this.time); updateNets(this);
 
+    this.ring.forEach((m, i) => { m.visible = i < (this.built ?? 8); }); this.eggMat.color.setRGB(...(this.heat ?? 1) > 0.4 ? [0.92, 0.86, 0.76] : [0.72, 0.80, 0.88]); this.eggMat.emissive.setRGB(0.055, 0.02, 0.004).multiplyScalar(clamp(this.heat ?? 1, 0, 1));
     const hatched = this.hatched, grow = lerp(0.8, 1.3, this.grown); this.rain.update();
     this.chickGroup.visible = hatched; this.eggMeshes.forEach((e, i) => { e.visible = !hatched && i < this.eggs; });
     this.chickGroup.children.forEach((c, i) => {
-      c.visible = i < this.eggs; c.scale.setScalar(grow); const beg = 0.5 + 0.5 * Math.sin(this.time * 7 + i * 2.1), u = c.userData;
-      c.position.y = u.y + beg * 0.012; u.head.rotation.x = -0.55 - beg * 0.25; for (const { j, s } of u.jaws) j.rotation.x = -s * (0.18 + beg * 0.32);
+      c.visible = i < this.eggs; c.scale.setScalar(grow); const mad = this.mad || 0, beg = (0.5 + 0.5 * Math.sin(this.time * 7 + i * 2.1)) * (1 - mad * 0.4) + mad * (0.5 + 0.5 * Math.sin(this.time * 19 + i * 1.3)), u = c.userData;
+      c.position.y = u.y + beg * 0.012; u.head.rotation.x = -0.55 - beg * 0.25; u.head.rotation.y = mad * Math.sin(this.time * 11 + i * 2) * 0.35; for (const { j, s } of u.jaws) j.rotation.x = -s * (0.18 + beg * 0.32);
     });
     return P;
   }

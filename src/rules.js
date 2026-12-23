@@ -18,6 +18,19 @@ export function today(now) { const d = dayNo(now), v = VISITS[mix(d * 7 + 3) % V
 export const STEAL_POINTS = 15, CUT_POINTS = 10; // and for biting a friend out of a net
 // Opening the trap across the stream, so that the breeding fish get through: points now, and more young fish in the river for two days.
 export const RUN_POINTS = 8, FRY_DAYS = 2;
+// A fish full of eggs, carried to the shallows and let go, pays well, and her young fill the river for some hours.
+// Brought home she is one meal like any other. A fish too small to have bred costs points when it is eaten.
+export const SPAWN_POINTS = 5, SPAWN_REST = 12e3, SMALL_COST = 3;
+// ---- the family and the Realm
+// The first bird to bring the mate three fine fish (worth 3 or more) keeps the family that season, and earns a little
+// more for all it does at the nest. Every level of the season pays everybody who is flying.
+export const GRAND = 3, KEEPER_POINTS = 2, BUILD_POINTS = 2, WARM_POINTS = 2, STEP_POINTS = [0, 5, 8, 12, 15], SEASON_POINTS = 25;
+export const grand = (d) => !d.weak && !d.young && !d.sick && !d.ripe && (VALUE[d.k] || 0) >= GRAND;
+// A Realm's level comes from every point it ever earned. It never goes down, whatever the weekly board says.
+export const levelFrom = (n) => 25 * n * (n - 1), levelOf = (life) => Math.max(1, Math.floor((1 + Math.sqrt(1 + Math.max(0, life || 0) * 4 / 25)) / 2 + 1e-9));
+const LEVELS = ['First perch', 'Small burrow', 'Warm nest', 'Safe bank', 'Shady bend', 'Ferry landing', 'River island', 'Clear stream', 'Wide water', 'Living river'];
+export const levelName = (n) => LEVELS[Math.min(n, LEVELS.length) - 1];
+export const hatch = (r, now) => { r.fry = Math.min(Math.max(r.fry || 0, now) + 6 * 36e5, now + FRY_DAYS * 864e5); };
 export const points = (kind, planned, now, sick, weak) => (weak ? 0 : sick ? 1 : (VALUE[kind] || 0) * (planned ? 2 : 1) + (today(now).fish === kind ? 2 : 0));
 
 // Rude words anywhere, or only as a whole word when they also sit inside ordinary names (Ishita, Kunnathur).

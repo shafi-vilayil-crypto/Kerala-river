@@ -18,9 +18,11 @@ Each one should be true, visible, and something players can turn around.
 - [ ] Trees on the bank: plant them, and there is shade, cooler water, perches and less mud
 - [ ] A dry season story after the monsoon one
 
-## Teams
+## Realms
+- [x] A lasting level for every Realm, and a keeper of the family each season
+- [ ] Something a Realm earns with its level (a carved name on the board, a second perch, another bird's colours)
 - [ ] A feather a friend can leave on your perch
-- [ ] A shared river for everyone, beside each team's own
+- [ ] A shared river for everyone, beside each Realm's own
 - [ ] Moving a bird to a new phone with a code
 
 ## Feel
@@ -30,7 +32,7 @@ Each one should be true, visible, and something players can turn around.
 
 ## The look, bit by bit
 In this order: each step is small and seen everywhere.
-- [ ] Soft shade where things meet: grass and ground, bird and branch, under roofs (ambient occlusion)
+- [x] Soft shade where things meet: grass and ground, bird and branch, under roofs (ambient occlusion)
 - [ ] Calmer, truer greens: every tree its own tone, dry and young leaves among the old
 - [ ] Sharper shadows close by, softer ones far away (two shadow pictures instead of one)
 - [ ] Softer feathers for the sitting bird, seen from close up

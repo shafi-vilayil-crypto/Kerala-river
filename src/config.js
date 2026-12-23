@@ -47,6 +47,7 @@ export const CONFIG = {
   fight: { near: 2, weak: 0.72, snake: 0.14, crab: 0.10, wall: { snake: 0.04, crab: 0.03 }, dart: 0.5 }, // raiders: out in the open (more than `near` metres from the bank's face) they bite back hard, and a bird this hurt cannot fight them there; at the wall they hardly bite, but may rush for the nest
   farm: { cycle: 300, sits: 140, short: 45, long: 76, walk: 9, skips: 5, stirs: 7, sees: 17, far: 26, door: 7, ground: 13, fish: 60 }, // the owner's round in seconds: how long he sits at least, his shortest and longest meal, the walk; one round in five he does not go; seconds of warning at the door; metres
   run: { bites: 8, bite: 0.7, reach: 1.7, fades: 0.035 }, // the bamboo trap in the stream: bites to open it, and how slowly the run ends after the rain
+  kiss: { gap: 0.64, loved: 60, speed: 1.12, breath: 0.7 }, // your mate kisses you for a chemmeen: `loved` seconds of faster wings and longer breath
   heal: { paral: 0.12, manjakoori: 0.2, karimeen: 0.3, varaal: 0.45, kuyil: 0.8, chemmeen: 0.7, thilapia: 0.3 }, // strength a hurt bird gets back from eating
   patience: 2.5,       // seconds of sitting still before the fish below show themselves
   day: { lengthSeconds: 840, nightSpeed: 3 },

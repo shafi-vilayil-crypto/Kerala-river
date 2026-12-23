@@ -95,6 +95,7 @@ export class AudioFx {
     setTimeout(() => { this.tone(3200, 0.07, 'sine', 0.09, 4200); }, delay);
   }
   catchFx() { this.tone(900, 0.07, 'square', 0.05, 1500); this.noise(0.1, 3000, 2, 0.05); }
+  kiss(n = 1) { this.noise(0.05, 2600, 4, 0.06); this.tone(1500 + n * 180, 0.06, 'sine', 0.07, 2600 + n * 200); [0, 120, 240].forEach((t, i) => setTimeout(() => this.tone([784, 988, 1175][i] * (1 + (n - 1) * 0.06), 0.5, 'sine', 0.035), 60 + t)); }
   feed() { this.chirp(0); this.chirp(90); this.chirp(180); this.tone(520, 0.25, 'triangle', 0.08, 780); }
   // a kingfisher's whistle: a thin, falling 'chee'
   whistle(k = 1) { [0, 130, 250].forEach((t, i) => setTimeout(() => this.tone((5200 - i * 260) * k, 0.12, 'sine', 0.06, (4300 - i * 200) * k), t)); }

@@ -101,7 +101,7 @@ export class Bird {
 
   update(dt, input, world, water, game) {
     const fx = game.fx, particles = game.particles;
-    this.time += dt; this.tangleCool = Math.max(0, (this.tangleCool || 0) - dt); this.tangle = Math.max(0, this.tangle - dt); this.flapCd -= dt; this.lastFlap += dt;
+    this.time += dt; this.loved = Math.max(0, (this.loved || 0) - dt); this.tangleCool = Math.max(0, (this.tangleCool || 0) - dt); this.tangle = Math.max(0, this.tangle - dt); this.flapCd -= dt; this.lastFlap += dt;
     if (this.blackout > 0) this.blackout -= dt;
     if (this.netted) { this.floating = false; game.fishers.hold(this, dt, input, game); this.animate(dt, true, 0); this.sync(); return; }
     if (this.float(dt, input, water, game)) { this.animate(dt, this.lastFlap < 0.3, 0); this.sync(); return; }
@@ -167,7 +167,7 @@ export class Bird {
         const k = 1 / (1 + B.airDrag * dt);
         this.vel.x *= k; this.vel.z *= k; this.vel.y *= 1 / (1 + B.airDrag * 1.4 * dt);
         const vh2 = this.hSpeed;
-        const top = B.cruiseMax * (1 - 0.4 * this.wound); if (vh2 > top) { this.vel.x *= top / vh2; this.vel.z *= top / vh2; }
+        const top = B.cruiseMax * (this.loved ? CONFIG.kiss.speed : 1) * (1 - 0.4 * this.wound); if (vh2 > top) { this.vel.x *= top / vh2; this.vel.z *= top / vh2; }
       } else {
         this.vel.y -= B.gravity * B.tuckGravityMul * (1 - 0.3 * this.wound) * dt; // a hurt bird cannot hold a full stoop
         this.vel.multiplyScalar(1 / (1 + B.tuckAirDrag * dt));
@@ -188,7 +188,7 @@ export class Bird {
       const choke = game.hyacinth.choke(this.pos.z); // roots to push through, and less air to last on
       this.vel.multiplyScalar(1 / (1 + (this.tucked ? B.tuckWaterDrag : B.waterDrag) * (1 + choke * 0.9) * dt));
       if (this.blackout <= 0) {
-        this.breath -= dt * (1 + choke * 1.3 + this.wound * 0.7);
+        this.breath -= dt * (this.loved ? CONFIG.kiss.breath : 1) * (1 + choke * 1.3 + this.wound * 0.7);
         if (this.breath <= 0) {
           this.breath = 0; this.blackout = B.blackoutSeconds; this.dropFish(); this.tucked = false;
           fx.gasp(); game.toast('Out of breath!', '#ffb199');
@@ -351,6 +351,7 @@ export class Bird {
     this.look.pose({ ...now, sweep: 0.02 + glide * 0.05, fold: this.fold, smear: smoothstep(9, 22, rate) * (this.inWater ? 0.4 : 0.9), was: [0, 1, 2, 3, 4, 5].map((i) => at(this.wingT - step * i)), spread: this.spread, tip: -0.03 + this.spread * 0.12, sit: this.sitK, open: this.open });
     this.look.feet.visible = this.perched != null;
     if (this.preen > 0) { this.preen -= dt; this.pitch = 0.35 + Math.sin(this.time * 9) * 0.10; this.roll = Math.sin(this.time * 0.9) * 0.35; }
+    if (this.kissK > 0) { this.pitch = (0.2 + (this.kissTip || 0)) * this.kissK; this.roll = 0.06 * this.kissK; this.preen = 0; }
     if (this.whack > 0) { this.whack -= dt; const t = this.whack * 11; this.pitch = Math.max(0, Math.sin(t)) * 0.75 - 0.15; this.roll = Math.sin(t * 0.5) * 0.3; } // beating a fish on the branch
   }
 

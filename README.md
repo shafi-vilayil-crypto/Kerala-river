@@ -2,8 +2,8 @@
 
 **Live one monsoon as a kingfisher on Kerala's Chaliyar River, alone or with up to three friends.**
 
-Wait on a branch. Watch the water. Dive. Win a mate with three fish, guard the eggs from snakes, feed
-the chicks and keep the crabs off them, and lead them out of the nest before the river rises. Bring back what people throw in the river
+Wait on a branch. Watch the water. Dive. Win a mate with three fine fish, build a nest of twigs and
+leaves, keep the eggs warm and safe from snakes, feed the angry young and keep the crabs off them, and lead them out of the nest before the river rises. Bring back what people throw in the river
 and it slowly fills with fish again.
 
 No build step. Vanilla JavaScript and three.js (from a CDN).
@@ -22,12 +22,12 @@ npm test           # checks the team server (needs npm run team in another windo
 | Flap | ↑, W or Space |
 | Tuck and dive | hold ↓, S or Shift |
 | Land on the marked spot: any branch, twig tip, palm, boat, net or railing | E, or glide onto it slowly |
-| While sitting: look around · walk · fly off where you look | click, then turn the mouse (Esc frees it, the wheel zooms), or drag a finger (two to zoom) · ← → ↑ or A D W · Space |
+| While sitting: look around · walk · fly off where you look | hold the mouse button and drag, or hold Shift or Ctrl and move the mouse (the wheel zooms), or drag a finger (two to zoom) · ← → ↑ or A D W · Space |
 | Afloat on the water: get out before the cold takes your strength | tap Space quickly |
 | Let go of what you carry | X |
 | Call to friends, in Malayalam | 1 fish here · 2 drive them to me · 3 guard the nest · 4 laugh · 5 come · 6 wait · 7 be careful · 8 brilliant |
-| Talk to your team | hold T (the first press explains it and turns it on). Tap the team's names to mute or turn off |
-| River · Teams · Journal · Invite | C · B · J · I |
+| Talk to your Realm | hold T (the first press explains it and turns it on). Tap the Realm's names to mute or turn off |
+| River · Realms · Journal · Invite | C · B · J · I |
 | View · picture quality · mute · rest · help | V · Q · M · P · H |
 | Settings: how loud the river, the birds and your friends are | O |
 | Phone or tablet | buttons appear on the first touch |
@@ -37,6 +37,11 @@ npm test           # checks the team server (needs npm run team in another windo
 - **Big fish fight.** Land on a perch and beat the fish until it is still, or it slips away.
 - **Plan it together.** A fish a friend drives toward you counts double.
 - **Watch the neighbours.** Herons, egrets and storks steal. Rat snakes cross the grass for the eggs and need two pecks. Crabs swim over for the young; fly into them.
+- **A Realm** is your family of kingfishers: one nest, and you and the friends who care for it. Every point it earns raises its level, and the level never goes down. The board of the week starts afresh every Monday.
+- **Who keeps the family?** The first to bring the mate three fine fish (worth 3 or more). The keeper earns 2 more for every fish, twig and warm visit; each finished stage pays every bird that is flying.
+- **Take turns on the eggs.** They cool in about a minute and a half, faster in rain. Left stone cold, one is lost.
+- **Bring her a chemmeen.** The big prawn is your mate's favourite: she kisses you, your wounds heal, and for a minute you fly faster and hold your breath longer.
+- **Leave the next generation.** Sit and watch first: a fish *full of eggs* pays 5 when you let her go in the shallows by the bank. A small young one costs 3 if you eat it or bring it home, and nothing if you let it go.
 - **Choose where to fight.** Far from the nest a raider bites back hard, but the brood is safe. At the wall it hardly hurts you, but it may rush for the nest.
 
 | Fish | Points |
@@ -55,7 +60,7 @@ The river has 14 stretches, each with its own litter. Dirty water holds fewer fi
 a plastic bag can tangle a diving bird. Pick up a piece and drop it at a green bin by a house, road or landing:
 2 points, 2 coins, and that stretch heals a little. Coins also come from fish, and pay for a village
 clean-up day, a net across a drain, or new reeds. New litter drifts in every day, so a river stays healthy
-only while someone looks after it. Each team has its own river.
+only while someone looks after it. Each Realm has its own river.
 
 Three stretches are choked by **water hyacinth** (kulavazha), which feeds on what drains into the river. Dives
 there are dark and short of breath, and many of the fish are starved of air. Bring one home and your mate
@@ -91,9 +96,10 @@ src/main.js       game loop and cameras   <- start here
 src/config.js     numbers that decide how it feels
 src/rules.js      points, prices and river health, shared by game and server
 src/net.js        team connection, and playing without one
-src/door.js       the first screen: your name, your teams, who is playing now
-src/story.js      the season: mate, eggs, chicks, flood
+src/door.js       the first screen: your name, your Realms, who is playing now
+src/story.js      the season: mate, nest, eggs, chicks, flood
 src/friends.js    other players, the mate, the young
+src/twigs.js      twigs and leaves for the nest
 src/litter.js     litter, bins, carrying and tangling
 src/hyacinth.js   the water weeds, and what they do to a dive
 src/farm.js       the fish farm, its owner, and the fish run   (src/dug.js digs them, src/pond.js builds them)

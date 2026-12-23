@@ -3,17 +3,20 @@
 
 import { Bird } from './bird.js';
 import { CONFIG } from './config.js';
-import { clamp, approach } from './util.js';
+import { clamp, approach, smoothstep, TAU } from './util.js';
+import * as THREE from 'three';
 import { KINDS } from './rules.js';
 import { KINDS as LITTER } from './litter.js';
+import { STUFF } from './twigs.js';
 
+const V3 = () => new THREE.Vector3(), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const r2 = (v) => Math.round(v * 100) / 100;
 export const COLORS = ['#ffd166', '#7fe3ff', '#ff9ec4', '#b6f09c'];
 
 // what one bird tells the others, ten times a second
 export function pack(b) {
   const p = b.perched, f = (b.tucked ? 1 : 0) | (b.inWater ? 2 : 0) | (p ? 4 : 0) | (p && p.kind === 'branch' ? 8 : 0) | (p && p.kind === 'nest' ? 16 : 0) | (b.lastFlap < 0.3 ? 32 : 0) | (b.swallow ? 64 : 0) | (b.wound > 0.25 ? 128 : 0) | (b.netted ? 256 : 0);
-  return [r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.vel.x), r2(b.vel.y), r2(b.vel.z), r2(b.yaw), f, !b.carrying ? -1 : b.carrying.litter ? 10 + LITTER.indexOf(b.carrying.kind) : KINDS.indexOf(b.carrying.kind)];
+  return [r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.vel.x), r2(b.vel.y), r2(b.vel.z), r2(b.yaw), f, !b.carrying ? -1 : b.carrying.stuff ? 20 + STUFF.indexOf(b.carrying.kind) : b.carrying.litter ? 10 + LITTER.indexOf(b.carrying.kind) : KINDS.indexOf(b.carrying.kind)];
 }
 
 export class Friend extends Bird {
@@ -25,7 +28,7 @@ export class Friend extends Bird {
     const wet = !!(f & 2); if (wet !== this.inWater && !jump) { const s = this.speed; game.water.splash(this.pos.x, this.pos.z, clamp(s / 22, 0.25, 1.2)); game.particles.spray(this.pos.x, 0, this.pos.z, s * 0.3 + 1, 26); if (this.pos.distanceTo(game.bird.pos) < 40) game.fx.splash(clamp(s / 30, 0.15, 0.6)); }
     this.inWater = wet; this.tucked = !!(f & 1); this.perched = f & 4 ? { kind: f & 16 ? 'nest' : f & 8 ? 'branch' : 'ground' } : null; if (f & 32) this.lastFlap = Math.min(this.lastFlap, 0.1);
     this.unwell = !!(f & 128); this.netted = f & 256 && !(this.deaf > game.fishers.time) ? this.netted || {} : null; if ((f & 64) && !this.gulped) { this.gulped = true; this.eat(); } if (!(f & 64)) this.gulped = false;
-    if (!this.gulped) { const waste = LITTER[p[8] - 10], kind = waste || KINDS[p[8]]; if ((this.carrying && this.carrying.kind) !== kind) { this.dropFish(); if (waste) this.carry(game.litter.held(waste), { kind, litter: true }); else if (kind) game.creatures.give(this, kind); } }
+    if (!this.gulped) { const waste = LITTER[p[8] - 10], stuff = STUFF[p[8] - 20], kind = waste || stuff || KINDS[p[8]]; if ((this.carrying && this.carrying.kind) !== kind) { this.dropFish(); if (stuff) this.carry(game.twigs.held(stuff), { kind, litter: true, stuff: true }); else if (waste) this.carry(game.litter.held(waste), { kind, litter: true }); else if (kind) game.creatures.give(this, kind); } }
     this.group.visible = !(f & 16) && Math.abs(this.pos.z - game.bird.pos.z) < 260; if (!this.group.visible) return; this.animate(dt, this.lastFlap < 0.3, this.turn); this.sync();
   }
   remove() { this.scene.remove(this.group); }
@@ -34,7 +37,25 @@ export class Friend extends Bird {
 // Your mate. She waits on the stick below the nest hole and calls when you come close.
 export class Mate extends Friend {
   constructor(scene, world) { super(scene, 'mate', 'Your mate'); this.home = world.mateAt.clone(); this.call = 0; this.joy = 0; this.cross = 0; this.pos.copy(this.home); this.pos.y += 0.12; this.perched = { kind: 'branch', at: this.home }; this.yaw = 1.2; }
+  // A kiss for a chemmeen: she hops close, and their bills touch three times. `bird` is whoever brought it.
+  love(bird) { this.kiss = { bird, t: bird.perched && bird.perched.kind === 'nest' ? -1.9 : -0.5, n: 0 }; this.cross = 0; }
+  kissing(dt, game) {
+    const K = this.kiss, b = K.bird, p = b.perched, c = game.world.chamber, inside = p && p.kind === 'nest', own = b === game.bird; K.t += dt;
+    if (!p || K.t > 3.6 || (inside && !own)) { this.kiss = null; b.kissK = this.kissK = 0; this.sitAt(this.home.x, this.home.y + 0.12, this.home.z); return false; }
+    const near = smoothstep(-0.5, 0.2, K.t) * (1 - smoothstep(3.1, 3.6, K.t)), lean = near * (0.5 + 0.5 * Math.cos((clamp(K.t, 0, 3) % 1) * TAU + Math.PI)); b.kissK = this.kissK = lean; this.kissTip = inside ? -0.3 : (this.pos.y - b.pos.y) / CONFIG.kiss.gap * 2; b.kissTip = -this.kissTip; // three slow touches; the lower one looks up
+    this.time += dt; this.group.visible = true; this.shakeOff = 0;
+    if (inside) { this.perched = { kind: 'nest' }; this.pos.set(c.x - 0.2, c.y - 0.215, c.z + 0.1); this.yaw = Math.PI / 2 + 0.22; }
+    else {
+      const s = Math.sign(b.pos.z - this.home.z) || 1, z = b.pos.z - s * CONFIG.kiss.gap, hop = Math.abs(z - this.home.z) > 0.03 ? Math.abs(Math.sin(near * Math.PI * 2)) * 0.03 * (near < 1 ? 1 : 0) : 0; this.sitAt(this.home.x, this.home.y + 0.12 + hop - (z - this.home.z) * 0.085 * near, this.home.z + (z - this.home.z) * near);
+      const to = Math.atan2(b.pos.x - this.pos.x, b.pos.z - this.pos.z), k = 1 - Math.exp(-9 * dt); this.yaw += wrap(to - this.yaw) * k; if (own) b.yaw += wrap(to + Math.PI - b.yaw) * k;
+    }
+    this.animate(dt, false, 0); this.sync();
+    const beat = K.n < 3 && K.t > K.n + 0.45; if (beat || (K.n && K.t < 3.2 && Math.random() < dt * 6)) { if (beat) K.n++; const at = V3().copy(this.headDir()).multiplyScalar(CONFIG.kiss.gap / 2).add(this.pos); if (inside) at.set(c.x + 0.06, c.y - 0.1, c.z + 0.02); else at.y += 0.12; game.particles.hearts(at.x, at.y, at.z, beat ? 2 + K.n : 1); if (beat && this.pos.distanceTo(game.bird.pos) < 40) game.fx.kiss(K.n); }
+    return true;
+  }
+  sitAt(x, y, z) { this.pos.set(x, y, z); this.perched = { kind: 'branch', at: this.home }; }
   update(dt, game, out) {
+    if (this.kiss && this.kissing(dt, game)) return;
     this.group.visible = out && Math.abs(game.bird.pos.z - this.pos.z) < 200; if (!this.group.visible) return; this.time += dt; this.call -= dt; this.joy = Math.max(0, this.joy - dt); const b = game.bird.pos, d = b.distanceTo(this.pos);
     let t = d < 30 ? Math.atan2(b.x - this.pos.x, b.z - this.pos.z) : 1.2 + Math.sin(this.time * 0.3) * 0.7; if (this.cross > 0) { this.cross -= dt; t = d < 30 ? t + Math.PI : t; if (this.call <= 0) { this.call = 2.2; game.fx.alarm(); } } t = clamp(Math.atan2(Math.sin(t - 1.57), Math.cos(t - 1.57)), -1.3, 1.3) + 1.57; this.yaw = approach(this.yaw, t, 3, dt);
     if (d < 26 && this.call <= 0 && this.cross <= 0) { this.call = 7 + Math.random() * 6; game.fx.whistle(1.12); this.joy = 0.6; }

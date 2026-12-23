@@ -1,12 +1,12 @@
 # Playing together
 
-A team is up to four birds sharing one nest, one river and one score. The invite link holds a 7-letter code.
+A Realm (`team` in the code) is a family of kingfishers sharing one nest, one river and one level; up to four fly at once. The invite link holds a 7-letter code.
 Anyone with the link can join, so it works like a house key. While you fly, the address of the page is that same link.
 
-**The front door** (`src/door.js`) works before the forest has loaded. It lists the team you are invited to and the
-teams this browser has flown for, with who is playing now and how many are offline, and asks again every six seconds.
+**The front door** (`src/door.js`) works before the forest has loaded. It lists the Realm you are invited to and the
+Realms this browser has flown for, with who is playing now and how many are offline, and asks again every six seconds.
 Press the button early and you are let in as soon as the river is ready. With nobody there you start on your own; the
-catch still counts for the team. Anyone who holds the link can see these names (`/api/team/CODE`).
+catch still counts for the Realm. Anyone who holds the link can see these names (`/api/team/CODE`).
 
 - **One player's browser runs the animals and the season** (the host). The others follow. If the host leaves or
   switches tab, the next bird takes over within a moment.

@@ -118,5 +118,5 @@ export class Rain {
 
 export function buildShore(world) {
   world.solids = []; const make = { roadBridge, hangingBridge, ghat, temple, mosque, football, factory, drain, home }; for (const p of PLACES) if (p.build) make[p.build](world, p.z, p); posts(world); buildIslet(world);
-  world.mateAt = V(world.nest.x + 0.62, 2.37, 0.1); world.perches.push({ pos: V(world.nest.x + 0.61, 2.29, 0.64), r: 0.95, kind: 'branch', mate: true }); world.board = new TeamBoard(world); world.rain = new Rain(world.scene);
+  world.mateAt = V(world.nest.x + 0.62, 2.336, 0.1); world.perches.push({ pos: V(world.nest.x + 0.61, 2.29, 0.64), r: 0.95, kind: 'branch', mate: true }); world.board = new TeamBoard(world); world.rain = new Rain(world.scene);
 }

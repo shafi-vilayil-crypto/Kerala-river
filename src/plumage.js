@@ -7,7 +7,7 @@ import { TAU, clamp, lerp, smoothstep, mulberry32 } from './util.js';
 import { merge } from './world.js';
 
 const col = (h) => new THREE.Color(h), V = (x, y, z) => new THREE.Vector3(x, y, z);
-const AZURE = col(0x14c8f2), GLINT = col(0x7df0ff), COBALT = col(0x0a78cc), TEAL = col(0x0b5f66), CROWN = col(0x06434c), RUST = col(0xc8560f), PALE = col(0xf4ead8), DARK = col(0x05262c), SMOKE = col(0x5a4c46);
+const AZURE = col(0x14c8f2), GLINT = col(0x7df0ff), COBALT = col(0x0a78cc), TEAL = col(0x0b5f66), CROWN = col(0x06434c), RUST = col(0xe0701c), PALE = col(0xf4ead8), DARK = col(0x05262c), SMOKE = col(0x5a4c46);
 
 // ---------------------------------------------------------------- the body as a smooth surface
 // z, half-width, half-height, centre height
@@ -25,11 +25,26 @@ function skin(an, z, lift = 0) {
   return { p: V(s * w, y + c * h, z).addScaledVector(n, lift), n };
 }
 
-// Sitting upright: everything behind the head swings down about the neck. k = 1 is fully upright.
-const NECK = V(0, 0.034, 0.128), SWING = 0.92;
+// Sitting: the head stays level and sinks into the shoulders, the back slopes down in one straight line to
+// the tail, and the breast fills out right under the bill. The body is laid along a curved spine, station by
+// station, so nothing kinks. k = 1 is a bird at rest on a branch.
+const LINE = 0.034, BEND = [0.182, 0.030], LEAN = 1.06, SPINE = [], SN = 600, SZ = [-0.34, 0.190];
+const lean = (z) => LEAN * smoothstep(BEND[0], BEND[1], z) - 0.10 * smoothstep(-0.06, -0.20, z);
+{ let y = LINE, z = SZ[1]; const dz = (SZ[1] - SZ[0]) / SN; for (let i = 0; i <= SN; i++) { const u = SZ[1] - i * dz, t = lean(u), l = dz * (1 - 0.16 * smoothstep(0.16, 0.12, u) * smoothstep(0.0, 0.05, u)); SPINE.push([z, y, t]); z -= Math.cos(t) * l; y -= Math.sin(t) * l; } }
+// The front line of the bird at rest, chin to vent, as (z, y) every 2 cm of body length: one full, even curve.
+const FRONT = [[0.190, 0.009], [0.181, -0.006], [0.176, -0.022], [0.1735, -0.040], [0.1725, -0.058], [0.171, -0.077], [0.168, -0.096], [0.162, -0.115], [0.153, -0.133], [0.140, -0.150], [0.124, -0.165], [0.107, -0.178], [0.089, -0.189], [0.071, -0.199], [0.054, -0.207], [0.038, -0.215], [0.022, -0.222], [0.007, -0.228], [-0.008, -0.233], [-0.022, -0.237]];
+function front(z) { // the point, and the way the skin faces there
+  const f = clamp((0.190 - z) / 0.02, 0, FRONT.length - 1.001), i = Math.floor(f), t = f - i, A = FRONT[Math.max(i - 1, 0)], B = FRONT[i], C = FRONT[i + 1], D = FRONT[Math.min(i + 2, FRONT.length - 1)];
+  const at = (q) => B[q] + 0.5 * t * (C[q] - A[q] + t * (2 * A[q] - 5 * B[q] + 4 * C[q] - D[q] + t * (3 * (B[q] - C[q]) + D[q] - A[q]))), d = (q) => lerp(C[q] - A[q], D[q] - B[q], t);
+  return [at(0), at(1), Math.atan2(-d(1), -d(0))];
+}
 export function sit(p, k, n = null) {
-  const t = SWING * k * smoothstep(0.135, -0.03, p.z), c = Math.cos(t), s = Math.sin(t), y = p.y - NECK.y, z = p.z - NECK.z; p.y = NECK.y + y * c + z * s; p.z = NECK.z + z * c - y * s;
-  if (n) { const a = n.y, b = n.z; n.y = a * c + b * s; n.z = b * c - a * s; } return t;
+  if (p.z >= SZ[1]) return 0;
+  const f = clamp((SZ[1] - p.z) / (SZ[1] - SZ[0]), 0, 1) * SN, i = Math.min(Math.floor(f), SN - 1), q = f - i, A = SPINE[i], B = SPINE[i + 1], t = lerp(A[2], B[2], q), c = Math.cos(t), s = Math.sin(t), sy = lerp(A[1], B[1], q), sz = lerp(A[0], B[0], q);
+  const [, h, yc] = section(clamp(p.z, Z0, Z1)), w = Math.max(0, (yc - p.y) / h), m = yc - LINE, v = p.y - LINE, fill = 1 + 0.20 * smoothstep(-0.19, 0.01, p.z) * smoothstep(0.17, 0.06, p.z); // w: how far round to the front, 0 at the flank, 1 at the breastbone
+  let y = sy + v * c, z = sz - v * s, a = t;
+  if (w > 0) { const F = front(p.z), g = smoothstep(0, 0.6, w), my = sy + m * c, mz = sz - m * s, on = smoothstep(-0.215, -0.185, p.z); y = lerp(y, my + (F[1] - my) * w, g * on); z = lerp(z, mz + (F[0] - mz) * w, g * on); a = lerp(t, F[2], g * on); }
+  p.set(p.x * lerp(1, fill, k), lerp(p.y, y, k), lerp(p.z, z, k)); if (n) { const ca = Math.cos(a), sa = Math.sin(a), ny = n.y, nz = n.z; n.y = ny * ca + nz * sa; n.z = nz * ca - ny * sa; } return t * k;
 }
 
 // ---------------------------------------------------------------- where each colour goes
@@ -41,7 +56,7 @@ function paint(an, z, rnd, out) {
     const lore = z > 0.186;
     out.lerp(RUST, smoothstep(1.16, 1.26, up + j) * smoothstep(0.142, 0.152, z + j * 0.05));
     out.lerp(PALE, smoothstep(1.02, 1.12, up + j) * (1 - smoothstep(0.142, 0.152, z + j * 0.05)) * (1 - smoothstep(1.9, 2.0, up)));
-    out.lerp(CROWN, smoothstep(1.72, 1.8, up + j) * (1 - smoothstep(2.12, 2.2, up + j)) * smoothstep(0.112, 0.13, z) * (1 - smoothstep(0.2, 0.215, z))); // moustache
+    out.lerp(tmp.copy(COBALT).lerp(TEAL, 0.25 + rnd * 0.5), smoothstep(1.72, 1.8, up + j) * (1 - smoothstep(2.12, 2.2, up + j)) * smoothstep(0.112, 0.13, z) * (1 - smoothstep(0.2, 0.215, z))); // moustache
     out.lerp(PALE, smoothstep(2.18, 2.28, up + j)); if (lore) out.lerp(DARK, (1 - smoothstep(0.10, 0.2, Math.abs(up - 1.38))) * 0.9);
   } else {
     out.copy(TEAL).lerp(COBALT, 0.2 * smoothstep(0, -0.1, z)); out.lerp(RUST, smoothstep(1.42, 1.56, up + j)); out.lerp(PALE, smoothstep(2.3, 2.6, up) * smoothstep(0.08, 0.112, z));
@@ -129,7 +144,7 @@ function wingFlat(rng) {
     const u = (i + rng() * 0.3) / n, x = lerp(0.004, 0.300, u), rnd = rng(), c = new THREE.Color(), base = TEAL.clone().lerp(r === 0 ? blueEdge : tealEdge, 0.25 + rnd * 0.45).multiplyScalar(0.85 + rnd * 0.3), spot = r > 0 && r < 4 && rng() < 0.85;
     F.add(at(x, z + 0.006 * Math.sin(u * 3), lerp(-1.62, -1.02, u * u), L * (0.9 + rnd * 0.2), W, y, 0.002), (s, q) => { c.copy(base).multiplyScalar(0.55 + 0.45 * smoothstep(0, 0.5, s)); if (spot) c.lerp(GLINT, smoothstep(0.62, 0.8, s) * (1 - Math.abs(q)) * 0.95); return c; }, 3, rnd);
   } });
-  for (const [n, L, z, y] of [[20, 0.052, 0.018, -0.010], [24, 0.034, 0.030, -0.0085]]) for (let i = 0; i < n; i++) { const u = i / n, rnd = rng(), c = RUST.clone().lerp(PALE, 0.25 + rnd * 0.2); F.add(at(lerp(0.004, 0.27, u), z, lerp(-1.6, -1.05, u * u), L, 0.02, y, -0.001), () => c, 3, rnd); } // rusty lining
+  for (const [n, L, z, y] of [[20, 0.052, 0.018, -0.010], [24, 0.034, 0.030, -0.0085]]) for (let i = 0; i < n; i++) { const u = i / n, rnd = rng(), c = RUST.clone().lerp(PALE, 0.08 + rnd * 0.16).multiplyScalar(0.8); F.add(at(lerp(0.004, 0.27, u), z, lerp(-1.6, -1.05, u * u), L, 0.02, y, -0.001), () => c, 3, rnd); } // rusty lining
   return F.build();
 }
 // The closed wing, laid along the flank.
@@ -138,7 +153,7 @@ function wingClosed(rng, side) {
   for (let i = 0; i < 7; i++) put(1.36 - i * 0.05, -0.012 - i * 0.004, 0.185 - i * 0.012, 0.024, 0.007 + i * 0.0006, -0.17, web(brown, ink, ink), 7);
   for (let i = 0; i < 9; i++) put(1.42 - i * 0.095, 0.022 - i * 0.004, 0.128 - i * 0.004, 0.026, 0.0115 + i * 0.0005, -0.08, web(tealEdge.clone().lerp(COBALT, rng() * 0.5), brown.clone().lerp(TEAL, 0.4), ink), 6);
   for (const [z, L, n, lift] of [[0.036, 0.052, 10, 0.0165], [0.050, 0.038, 11, 0.0185], [0.064, 0.028, 12, 0.0195], [0.077, 0.021, 13, 0.0185], [0.088, 0.016, 13, 0.0150], [0.097, 0.013, 12, 0.0095]]) for (let i = 0; i < n; i++) {
-    const rnd = rng(), c = new THREE.Color(), base = TEAL.clone().lerp(tealEdge, 0.2 + rnd * 0.5), an = lerp(0.52, 1.62, (i + 0.2 + rng() * 0.4) / n), spot = L < 0.045 && rng() < 0.8;
+    const rnd = rng(), c = new THREE.Color(), base = TEAL.clone().lerp(tealEdge, 0.2 + rnd * 0.5), an = lerp(0.50, 1.80, (i + 0.2 + rng() * 0.4) / n), spot = L < 0.045 && rng() < 0.8;
     put(an, z + (rng() - 0.5) * 0.006 - Math.abs(an - 1.05) * 0.018, L * (0.9 + rnd * 0.25), L * 0.5, lift * (1 - Math.pow(Math.abs(an - 1.05) / 0.75, 3) * 0.75), -0.06, (s, q) => { c.copy(base).multiplyScalar(0.55 + 0.45 * smoothstep(0, 0.5, s)); if (spot) c.lerp(GLINT, smoothstep(0.62, 0.82, s) * (1 - Math.abs(q)) * 0.95); return c; }, 3);
   }
   return F.build(true);
@@ -174,8 +189,8 @@ export class Plumage {
     this.tail = new THREE.Group(); group.add(this.tail); this.rect = new THREE.InstancedMesh(F.build(), cloth(stiff), 12); this.rect.castShadow = this.rect.receiveShadow = true; this.rect.frustumCulled = false; this.tail.add(this.rect);
 
     const horn = surface({ vertexColors: true, roughness: 0.32, detail: 0.12, scale: 70, bump: 0.0004, side: THREE.DoubleSide }), black = col(0x14110f);
-    cast(new THREE.Mesh(mandible(0.0535, 0.0465, 0.0098, 0.0100, 0.205, col(0x231a16), black, 1), horn));
-    this.jaw = new THREE.Group(); this.jaw.position.set(0, 0.044, 0.212); group.add(this.jaw); const lower = mandible(0.0002, 0.002, 0.0090, 0.0078, 0.196, col(0x8a3a1c), col(0x2a1712), -1); lower.translate(0, 0, -0.212); cast(new THREE.Mesh(lower, horn), this.jaw);
+    cast(new THREE.Mesh(mandible(0.0530, 0.0465, 0.0108, 0.0118, 0.205, col(0x231a16), black, 1), horn));
+    this.jaw = new THREE.Group(); this.jaw.position.set(0, 0.0485, 0.212); group.add(this.jaw); const lower = mandible(-0.0008, -0.0026, 0.0100, 0.0098, 0.196, col(0x8a3a1c), col(0x2a1712), -1); lower.translate(0, 0, -0.212); cast(new THREE.Mesh(lower, horn), this.jaw);
     const eye = surface({ color: 0x070403, roughness: 0.04, detail: 0, bump: 0, envMapIntensity: 2.2 }), lid = surface({ color: 0x1a1512, roughness: 0.6, detail: 0.2, scale: 90, bump: 0 });
     for (const s of [-1, 1]) {
       const { p, n } = skin(s * 1.27, 0.189, -0.0042), e = new THREE.Mesh(new THREE.SphereGeometry(0.0098, 24, 18), eye), r = new THREE.Mesh(new THREE.TorusGeometry(0.0092, 0.0016, 8, 26), lid);
@@ -212,10 +227,10 @@ export class Plumage {
       const q = w.g && o.was ? o.was[w.g - 1] : o; this.bend(w, q.lift, q.hand, q.twist, o.sweep + o.fold * 0.9, size); w.mat.userData.keep.value = o.smear; 
     }
     for (const m of this.sitting) m.morphTargetInfluences[0] = o.sit;
-    const p = V(0, 0.021, -0.150), t = sit(p, o.sit), d = new THREE.Object3D(); this.tail.position.copy(p); this.tail.rotation.x = o.tip - t;
+    const p = V(0, 0.021, -0.150), t = sit(p, o.sit), d = new THREE.Object3D(); this.tail.position.copy(p); this.tail.rotation.x = o.tip - t; this.tail.scale.z = 1 - 0.32 * o.sit;
     for (let i = 0; i < 12; i++) { const k = (i - 5.5) / 5.5, a = Math.abs(k); d.position.set(k * 0.012, -a * 0.004, 0); d.rotation.set(0, -k * (0.10 + o.spread * 0.62), -k * 0.22); d.scale.set(1 + o.spread * 0.25, 1, 1 - a * a * 0.08); d.updateMatrix(); this.rect.setMatrixAt(i, d.matrix); }
     this.rect.instanceMatrix.needsUpdate = true;
-    const f = V(0, -0.070, -0.012); sit(f, o.sit); this.feet.position.copy(f).add(V(0, -0.012, 0)); this.jaw.rotation.x = o.open;
+    const f = V(0, -0.056, -0.075); sit(f, o.sit); this.feet.position.copy(f).add(V(0, -0.012, 0)); this.foot = f; this.jaw.rotation.x = o.open;
   }
 }
 

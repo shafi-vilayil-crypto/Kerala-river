@@ -14,3 +14,8 @@ export async function lab() {
   window.flicker = (from, to, target, n = 24) => { const w = 480, h = 300, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, f = []; for (let i = 0; i < n + 12; i++) { G.wall += 1 / 60; G.update(1 / 60); B.group.visible = false; cam(from.clone().lerp(to, i / (n + 12)), target); G.draw(1 / 60); if (i < 12) continue; const a = new Uint8Array(w * h * 4); gl.readPixels((W - w) >> 1, (H - h) >> 1, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); f.push(a); } let s = 0, big = 0, c = 0; for (let i = 2; i < f.length; i++) for (let k = 0; k < w * h * 4; k += 4) { const d = Math.abs(f[i][k + 1] - 2 * f[i - 1][k + 1] + f[i - 2][k + 1]) / 2; s += d; if (d > 20) big++; c++; } B.group.visible = true; return [+(s / c).toFixed(2), +(big / c * 100).toFixed(2) + '%']; };
   return 'ready';
 }
+// the sitting bird from one side: a is the angle round it (0 = from the front), d the distance
+export function portrait(a, d = 1.25, lift = 0.05, dayT = 0.16) {
+  const G = window.G, B = G.bird; G.sit(); G.dayT = dayT; B.satFor = 9; tick(70); B.group.visible = true; const c = B.group.position.clone(); c.y -= 0.03; const y = B.yaw + a, p = c.clone().add(new V3(Math.sin(y) * d, lift, Math.cos(y) * d)); G.camera.fov = 32; G.camera.updateProjectionMatrix();
+  for (let i = 0; i < 26; i++) { cam(p, c); G.draw(1 / 60); }
+}

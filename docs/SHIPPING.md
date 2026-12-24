@@ -24,6 +24,8 @@ The account to publish to is named in `.env`, which is never put in the reposito
 - **Points can be faked.** The game runs in the players' browsers, so the server only limits how fast points come. Never give prizes for them.
 - **Watching:** the Cloudflare dashboard, Workers & Pages, `ponman`, Metrics. Numbers near the limits below mean the paid plan or a quieter day.
 
+- **A weak line:** if a file of the game does not arrive, the front door loads the page again by itself, up to four times, and remembers the name and the press on the button (`lost` in `src/door.js`).
+
 ## Limits of the free plan
 
 100,000 server requests and 13,000 GB-seconds of server time a day

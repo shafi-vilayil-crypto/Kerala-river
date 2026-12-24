@@ -491,5 +491,5 @@ class Game {
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: location.search.includes('debug') });
 loadAssets(renderer, (k) => door.progress(k))
-  .then(() => new Promise((r) => setTimeout(r, 30))).then(() => { window.game = new Game(renderer); door.open(window.game); })
-  .catch((e) => { console.error(e); door.broken('Something did not load. Please refresh the page.'); });
+  .then(() => new Promise((r) => setTimeout(r, 30)), (e) => { door.lost(); throw e; }).then(() => { window.game = new Game(renderer); door.open(window.game); })
+  .catch((e) => { console.error(e); door.broken('The river could not start on this device. Please refresh the page.'); });

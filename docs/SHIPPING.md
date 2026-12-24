@@ -26,6 +26,20 @@ The account to publish to is named in `.env`, which is never put in the reposito
 
 - **A weak line:** if a file of the game does not arrive, the front door loads the page again by itself, up to four times, and remembers the name and the press on the button (`lost` in `src/door.js`).
 
+## Stars and notes from players
+
+Players can give stars and write a note (menu, **Rate**; the game also asks once by itself after ten minutes of flying).
+
+```bash
+npm run notes          # the average, what people loved, and every note
+```
+
+They are kept in a small database, `ponman-notes`, which the first publish creates. No address of the game gives
+them out: only somebody logged in to the Cloudflare account can read them. Notes are text from strangers, so do not
+open links in them without care. Everybody is offered the same coffee button, however many stars they give.
+
+**The coffee button** shows once `COFFEE` in `src/config.js` holds the address of your page, and then publish.
+
 ## Limits of the free plan
 
 100,000 server requests and 13,000 GB-seconds of server time a day

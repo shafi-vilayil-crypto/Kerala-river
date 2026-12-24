@@ -1,5 +1,8 @@
 // Every tunable number in one place. Units: metres, seconds, radians.
 // World axes: y up, water surface at y = 0, the river runs along z. Its shape is in river.js.
+// The page where players can buy the maker a coffee, for example 'https://buymeacoffee.com/name'. Empty: no button.
+export const COFFEE = 'https://buymeacoffee.com/shafivilay1';
+
 export const CONFIG = {
   world: {
     depth: 9,           // deepest the river gets

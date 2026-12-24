@@ -48,7 +48,7 @@ const BAD = /f+u+c+k|cunt|n[i1]gg[ea]|b[i1]tch/i, BADWORD = /(^|[^a-z])(sh[i1]t|
 // A message in a friend's own words, made safe to show: one line, no invisible tricks, not too long. Letters of every
 // language stay whole, with the joiners that Malayalam and many emoji need.
 export const WORDS_MAX = 60;
-export function tidy(text) { return typeof text !== 'string' || text.length > 400 ? '' : [...text.replace(/[\p{Cc}\u2028\u2029\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu, ' ').replace(/(\p{M}{4})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()].slice(0, WORDS_MAX).join('').trim(); }
+export function tidy(text, most = WORDS_MAX) { return typeof text !== 'string' || text.length > Math.max(400, most * 2) ? '' : [...text.replace(/[\p{Cc}\u2028\u2029\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu, ' ').replace(/(\p{M}{4})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()].slice(0, most).join('').trim(); }
 export function clean(text, max, fallback) {
   const s = String(text ?? '').normalize('NFC').replace(/[\p{C}<>&"'`\\]/gu, '').replace(/https?:|www\.|[/@]|\.(?=[a-z]{2,})/gi, ' ').replace(/\s+/g, ' ').trim(), t = [...s].slice(0, max).join('').trim();
   return !t || BAD.test(t.replace(/[\s._-]/g, '')) || BADWORD.test(t) ? fallback : t;

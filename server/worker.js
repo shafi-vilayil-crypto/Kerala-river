@@ -6,6 +6,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { HIDDEN } from './hidden.js';
 import { PAD_CODE } from '../src/padlink.js';
+import { take } from './notes.js';
 import { TASK_POINTS, TASK_MOST, tidy, dare, crashCost, TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -19,7 +20,9 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url), [, api, what, code] = url.pathname.split('/');
     if (api !== 'api') return env.ASSETS.fetch(req);
-    const ip = req.headers.get('cf-connecting-ip'); if (req.method !== 'GET') return json({ error: 'method' }, 405);
+    const ip = req.headers.get('cf-connecting-ip');
+    if (what === 'note' && req.method === 'POST') { if (!sameHost(req.headers.get('origin'), url.host)) return json({ error: 'origin' }, 403); return json(...await take(req, env.NOTES, () => may(env.WRITES, ip))); }
+    if (req.method !== 'GET') return json({ error: 'method' }, 405);
     if (!(await may(what === 'room' || what === 'pad' ? env.OPENS : env.ASKS, ip))) return json({ error: 'slow down' }, 429);
     if (what === 'board') return json(await board(env).top(String(url.searchParams.get('me') || '').slice(0, 20)));
     if (what === 'pad') {

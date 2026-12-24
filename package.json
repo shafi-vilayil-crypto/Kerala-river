@@ -11,6 +11,7 @@
     "team": "sh tools/build.sh && npx wrangler dev --port 8787",
     "check": "node tools/check.mjs",
     "test": "node tools/test-server.mjs",
-    "ship": "sh tools/ship.sh"
+    "ship": "sh tools/ship.sh",
+    "notes": "node tools/notes.mjs"
   }
 }

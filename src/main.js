@@ -128,7 +128,8 @@ class Game {
   wires() {
     return {
       joined: (m) => { this.meet = true; const fresh = !m.season, ahead = this.story.joined(m.season, this.net.code); if (fresh) this.story.mine(m.me); this.news = m.news || []; this.hud.team(this); if (this.net.invited) this.toast(`You joined ${m.team}`, '#9be7ff'); this.refreshBoard(); this.voice.joined(this.net.me); if (fresh || ahead) this.story.share(true); if (this.news.length) this.hud.news(this.news); },
-      refused: (why) => { this.net.stopped = true; if (why === 'none') history.replaceState(null, '', location.pathname); this.toast(why === 'full' ? 'That Realm already has four birds in the air. Flying alone for now.' : 'That invite link no longer works. Flying alone for now.', '#ffd27a'); },
+      refused: (why) => { this.net.stopped = true; this.toast(why === 'out' ? 'You no longer belong to this Realm. Flying alone for now.' : why === 'pass' ? 'That Realm has a new invite link. Ask your friend for it. Flying alone for now.' : why === 'full' ? 'That Realm already has four birds in the air. Flying alone for now.' : 'That invite link no longer works. Flying alone for now.', '#ffd27a'); },
+      door: () => this.hud.door(),
       elsewhere: () => this.toast('You are flying in another tab, so this one flies alone', '#ffd27a'),
       alone: () => this.hud.team(this), offline: () => { setTimeout(() => this.newer(), 4000); this.roster([], this.net.host); this.toast('The line dropped. You can keep flying.', '#ffd27a'); this.creatures.becomeHost(); },
       roster: (on, before) => this.roster(on, before),

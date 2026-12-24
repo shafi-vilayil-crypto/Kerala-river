@@ -84,4 +84,11 @@ const owner=async()=>{ const pw=process.env.ADMIN_KEY, origin=`http://${base}`, 
   t('other wishes are refused',(await ask(pw,{do:'hide',id:"x' OR 1=1",v:true}))[0]===400&&(await ask(pw,{do:'drop'}))[0]===400); };
 await Promise.all([notes(),tales(),pads(),fine(),litter(),weeds(),risks(),run(),brood(),realm()]);
 await owner();
+// the door of a Realm: only its maker can change the link or take somebody out
+{ const c=newCode(), hi=(k,name,o={})=>{ const w=new WebSocket(`ws://${base}/api/room/${c}`), b={w,log:[]}; w.onopen=()=>w.send(JSON.stringify({t:'hi',key:key(k),name,team:'Door Test',...o})); w.onmessage=e=>{ if(typeof e.data==='string') b.log.push(JSON.parse(e.data)); }; w.onclose=e=>{b.closed=e.code}; b.got=(t)=>b.log.filter(m=>m.t===t).at(-1); b.send=(m)=>w.send(JSON.stringify(m)); return b; }, about=async(q='')=>(await (await fetch(`http://${base}/api/team/${c}${q}`)).json());
+  const boss=hi('a','Boss',{make:true}); await nap(500); const pal=hi('b','Pal'), bad=hi('c','Stranger'); await nap(600); t('the maker is known, the others are not makers',boss.got('ok')?.mine===true&&pal.got('ok')?.mine===false,[boss.got('ok'),pal.got('ok')]);
+  pal.send({t:'door',do:'new'}); await nap(300); t('a guest cannot change the link',!boss.got('pass')&&!pal.got('door'));
+  boss.send({t:'door',do:'out',who:bad.got('ok').me}); await nap(500); const p=boss.got('pass')?.p; t('somebody can be taken out',bad.closed===4003&&boss.got('door')?.folk.length===1&&boss.got('who').on.length===2,[bad.closed,boss.got('door')]); t('and the link is new for the friends who stay',!!p&&pal.got('pass')?.p===p);
+  const back=hi('c','Stranger',{make:true}), old=hi('d','Old link'); await nap(500); t('the old link lets nobody in',back.got('no')?.why==='pass'&&old.got('no')?.why==='pass'&&!old.got('ok'),[back.log,old.log]); t('nor does it tell who is there',(await about()).error==='none'&&(await about(`?p=${p}`)).name==='Door Test'&&(await about(`?me=${pal.got('ok').me}`)).name==='Door Test');
+  pal.w.close(); await nap(200); const pal2=hi('b','Pal'), neu=hi('e','New friend',{pass:p}); await nap(500); t('friends come back without it, and the new link works',!!pal2.got('ok')&&!!neu.got('ok'),[pal2.log,neu.log]); for(const x of [boss,pal2,neu]) x.w.close(); }
 console.log(ok,'ok',bad,'bad'); process.exit(bad ? 1 : 0);

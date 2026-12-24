@@ -7,6 +7,7 @@ import { levelOf, levelName, levelFrom, daysLeft, VALUE, WORKS, zoneOf, zoneMid,
 import { nearestPlace, UPPER, SPOTS } from './places.js';
 import { COLORS } from './friends.js';
 import { CALLS } from './calls.js';
+import { Net } from './net.js';
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -133,7 +134,7 @@ export class HUD {
   }
   page_stars() { $('page-stars').replaceChildren(this.game.stars.page()); this.show('stars', 'How was your flight?', '', ''); }
   page_full() { // iPhones have no full-screen button for games: the way round it is an icon on the home screen
-    const net = this.game.net, code = net.saved && net.saved.code; if (code) history.replaceState(null, '', `${location.pathname}?t=${code}`); const list = el('ol'); for (const t of ['Open this page in Safari.', 'Tap the Share button, the square with an arrow.', 'Choose “Add to Home Screen”, then Add.', 'Start Ponman from its new icon. It fills the whole screen.']) list.append(el('li', '', t));
+    const net = this.game.net, code = net.saved && net.saved.code; if (code) history.replaceState(null, '', net.online ? net.link : `${location.pathname}?t=${code}`); /* only while this page is open: hide() */ const list = el('ol'); for (const t of ['Open this page in Safari.', 'Tap the Share button, the square with an arrow.', 'Choose “Add to Home Screen”, then Add.', 'Start Ponman from its new icon. It fills the whole screen.']) list.append(el('li', '', t));
     $('page-full').replaceChildren(list, el('p', 'dim', code ? 'The icon opens your own Realm. Type your nickname there once more.' : 'It asks for your nickname once more there.')); this.show('full', 'Full screen', 'This phone allows it only from the home screen', 'Tap to close');
   }
   page_settings() {
@@ -148,9 +149,18 @@ export class HUD {
   }
   page_invite() {
     const g = this.game, box = $('page-invite'), on = g.net.online; if (!on) box.replaceChildren(el('p', '', 'The Realm server cannot be reached right now, so friends cannot join. Your own nest is kept on this device.'));
-    else { const i = el('input'), b = el('button', 'main', navigator.share ? 'Send to a friend' : 'Copy the link'), n = el('p', 'dim', 'Up to four birds can fly together. Anyone with this link can join, so share it only with friends. The address of this page is the same link.'); i.readOnly = true; i.value = g.net.link; i.setAttribute('aria-label', 'Invite link'); b.type = 'button'; b.addEventListener('click', async () => { try { if (navigator.share) await navigator.share({ title: 'Ponman', text: `Come and fly with ${g.net.team}`, url: g.net.link }); else { await navigator.clipboard.writeText(g.net.link); b.textContent = 'Copied'; } } catch { i.focus(); i.select(); } }); box.replaceChildren(i, b, n); }
+    else { const i = el('input'), b = el('button', 'main', navigator.share ? 'Send to a friend' : 'Copy the link'), n = el('p', 'dim', 'Up to four birds can fly together. Only somebody with this link can join, and it works until it is changed.'); i.readOnly = true; i.value = g.net.link; i.setAttribute('aria-label', 'Invite link'); b.type = 'button'; b.addEventListener('click', async () => { try { if (navigator.share) await navigator.share({ title: 'Ponman', text: `Come and fly with ${g.net.team}`, url: g.net.link }); else { await navigator.clipboard.writeText(g.net.link); b.textContent = 'Copied'; } } catch { i.focus(); i.select(); } }); box.replaceChildren(i, b, n, ...this.keeping()); if (g.net.mine && !g.net.folk) g.net.send({ t: 'door', do: 'see' }); }
     this.show('invite', 'Fly with friends', g.net.team || '', matchMedia('(pointer: coarse)').matches ? 'Tap outside to close' : 'I or tap outside to close');
   }
+  // The door of the Realm, for whoever made it: a new invite link, and who belongs here. Two presses for each.
+  door() { if (!$('page-invite').hidden && this.game.state === 'card') this.page_invite(); }
+  keeping() {
+    const net = this.game.net; if (!net.mine) return [el('p', 'dim', 'Only the bird that made this Realm can change the link or take somebody out.')];
+    const twice = (text, ask, tap) => { const b = el('button', 'quiet', text); let t = 0; b.type = 'button'; b.addEventListener('click', () => { if (t) { clearTimeout(t); b.disabled = true; return tap(); } b.textContent = ask; t = setTimeout(() => { t = 0; b.textContent = text; }, 4000); }); return b; };
+    const fresh = twice('Make a new link', 'Stop the old link? Press again', () => { net.send({ t: 'door', do: 'new' }); this.game.toast('The old link no longer works. Send friends the new one.', '#9be7ff'); }), folk = net.folk || [], list = el('div', 'folk');
+    for (const [id, name, , here] of folk) { const r = el('div'); r.append(el('span', '', name), el('small', 'dim', here ? 'flying now' : ''), twice('Remove', 'Remove? Press again', () => { net.send({ t: 'door', do: 'out', who: id }); this.game.toast(`${name} is out, and the invite link is new.`, '#9be7ff'); })); list.append(r); }
+    return [fresh, el('p', 'dim', 'A new link stops the old one. Friends who already belong to your Realm stay.'), ...(folk.length ? [el('h3', '', 'Who belongs to your Realm'), list] : [])];
+  }
   season(d, by, game) { const w = ['The nest is empty', 'One young kingfisher is on the wing', 'Two young kingfishers are on the wing', 'All three are on the wing'][d.young] || '', t = TALES[d.tale | 0] || TALES[0], next = TALES[((d.tale | 0) + 1) % TALES.length]; this.show('center', `Season ${d.n} complete`, `${t.over || w}${by ? `. Fish brought home: ${by}` : ''}`, `Next: ${next.name}${next.local ? `, ${next.local}` : ''}. ${next.open || 'The clouds are back, and she is calling again.'} Tap to go on`); if (game.state === 'play') game.state = 'card'; }
-  hide() { this.el.overlay.className = 'hidden'; document.body.classList.remove('carded'); }
+  hide() { if (this.game?.net.online) Net.clean(); this.el.overlay.className = 'hidden'; document.body.classList.remove('carded'); }
 }

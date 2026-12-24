@@ -8,10 +8,12 @@ export const keep = { read, write };
 
 // the team in the link that opened this page, and the teams this browser has flown for, latest first
 export const asked = (() => { const t = (new URLSearchParams(location.search).get('t') || '').toUpperCase(); return CODE.test(t) ? t : null; })();
+export const askedPass = (() => { const p = new URLSearchParams(location.search).get('p') || ''; return CODE.test(p) ? p : ''; })();
 export const teams = () => { const old = read('team', null), all = read('teams', null) || (old ? [old] : []); return Array.isArray(all) ? all.filter((t) => t && CODE.test(t.code)) : []; };
 const remember = (t) => write('teams', [t, ...teams().filter((q) => q.code !== t.code)].slice(0, 6));
+const forget = (code) => write('teams', teams().filter((q) => q.code !== code));
 // who is there: { name, on: names playing now, off: how many are not }, { error } if nobody ever was, null without a line
-export async function about(code, me) { try { const r = await fetch(`/api/team/${code}${me ? `?me=${me}` : ''}`); return r.ok ? await r.json() : null; } catch { return null; } }
+export async function about(code, me) { try { const r = await fetch(`/api/team/${code}?me=${me || ''}&p=${code === asked ? askedPass : ''}`); return r.ok ? await r.json() : null; } catch { return null; } }
 
 export class Net {
   constructor(on) {
@@ -22,27 +24,30 @@ export class Net {
   get online() { return this.state === 'on'; }
   get guest() { return this.online && this.host !== this.me; }
   get together() { return this.online && this.roster.length > 1; }
-  get link() { return `${location.origin}${location.pathname}?t=${this.code}`; }
+  get link() { return `${location.origin}${location.pathname}?t=${this.code}${this.pass ? `&p=${this.pass}` : ''}`; }
+  // The code never stays in the address: whoever copies the address of the page must not hand out the Realm with it.
+  static clean() { if (/[?&][tp]=/.test(location.search)) history.replaceState(null, '', location.pathname); }
 
   // Fly for a team: the one in the invite link, the one from last time, or a new one.
   start(name, team, code) {
-    this.name = clean(name, 16, `Ponman ${10 + Math.floor(Math.random() * 90)}`); write('name', this.name); this.fresh = !code; this.code = code || newCode(); this.known = teams().some((t) => t.code === this.code); this.invited = code && code === asked && !this.known ? code : null; this.team = clean(team, 22, `${this.name}’s nest`); this.stopped = false;
+    this.name = clean(name, 16, `Ponman ${10 + Math.floor(Math.random() * 90)}`); write('name', this.name); this.fresh = !code; this.code = code || newCode(); this.known = teams().some((t) => t.code === this.code); this.invited = code && code === asked && !this.known ? code : null; this.team = clean(team, 22, `${this.name}’s nest`); this.stopped = false; this.pass = ''; this.mine = false; this.folk = null;
     this.local = read('local', { week: weekNo(Date.now()), score: 0, seasons: 0 }); this.on.river(this.localRiver()); if (this.local.score && this.local.week === weekNo(Date.now())) this.on.score({ score: this.local.score, life: this.local.life, seasons: this.local.seasons, members: [['me', this.name, this.local.score]] }); this.open(); // until the server answers
   }
   open() {
     if (this.stopped) return; this.state = 'opening'; let ws; try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room/${this.code}`); } catch { return this.lost(); }
-    this.ws = ws; ws.binaryType = 'arraybuffer'; ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', key: this.key, name: this.name, team: this.team, make: this.fresh || this.known }));
+    this.ws = ws; ws.binaryType = 'arraybuffer'; ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', key: this.key, name: this.name, team: this.team, pass: this.code === asked ? askedPass : '', make: this.fresh || this.known }));
     ws.onmessage = (e) => { if (typeof e.data !== 'string') return this.sound(new Uint8Array(e.data)); let m; try { m = JSON.parse(e.data); } catch { return; } this.take(m); };
-    ws.onclose = (e) => { if (this.ws !== ws) return; if (e.code === 4001) { this.stopped = true; this.on.elsewhere(); } this.lost(); };
+    ws.onclose = (e) => { if (this.ws !== ws) return; if (e.code === 4001) { this.stopped = true; this.on.elsewhere(); } if (e.code === 4003) { this.stopped = true; forget(this.code); this.on.refused('out'); } this.lost(); };
   }
   lost() {
     const was = this.state === 'on'; this.state = 'off'; this.me = this.host = 'me'; this.roster = []; if (was) this.on.offline(); if (!was && this.tries === 0) this.on.alone(); this.tries++;
     if (!this.stopped && (this.everOn || this.tries < 3)) setTimeout(() => this.open(), Math.min(2000 * this.tries, 20000));
   }
   take(m) {
-    if (m.t === 'ok') { this.state = 'on'; this.everOn = true; this.tries = 0; this.fresh = false; this.me = m.me; this.team = m.team; this.known = true; this.saved = { code: this.code, name: m.team, me: m.me }; remember(this.saved); if (asked !== this.code || !location.search.includes(this.code)) history.replaceState(null, '', `${location.pathname}?t=${this.code}`); /* so a copied address is an invite too */ this.on.joined(m); }
-    else if (m.t === 'no') { this.stopped = true; this.on.refused(m.why); }
-    else if (m.t === 'who') { const before = this.host; this.roster = m.on; this.host = m.host; this.on.roster(m.on, before); }
+    if (m.t === 'ok') { this.state = 'on'; this.everOn = true; this.tries = 0; this.fresh = false; this.pass = m.pass || ''; this.mine = !!m.mine; this.me = m.me; this.team = m.team; this.known = true; this.saved = { code: this.code, name: m.team, me: m.me }; remember(this.saved); Net.clean(); this.on.joined(m); }
+    else if (m.t === 'pass') { this.pass = String(m.p); this.on.door(); } else if (m.t === 'door') { this.folk = Array.isArray(m.folk) ? m.folk : []; this.on.door(); }
+    else if (m.t === 'no') { this.stopped = true; if (m.why === 'pass') forget(this.code); Net.clean(); this.on.refused(m.why); }
+    else if (m.t === 'who') { const before = this.host; this.roster = m.on; this.host = m.host; this.folk = null; /* asked anew */ this.on.roster(m.on, before); this.on.door(); }
     else if (m.t === 'score') { this.teamId = m.id; write('teamId', m.id); this.on.score(m); }
     else if (m.t === 'river') { if (m.r && Array.isArray(m.r.clean)) this.on.river(m.r); } else if (m.t === 'p') this.on.pose(m.i, m.p); else if (m.t === 'w') this.on.animals(m); else if (m.t === 's') this.on.season(m.s); else if (m.t === 'say') this.on.say(m.i, m.k, m.at); else if (m.t === 'txt') this.on.words(m.i, m.x); else if (m.t === 'v') this.on.voice(m.i, m.d); else if (m.t === 'lost') this.on.lost(m.n); else if (m.t === 'skill') this.on.skill(m.n | 0); else if (m.t === 'bonus') this.on.bonus(m.n, m.to); else if (m.t === 'level') this.on.level(m.n); else if (m.t === 'a') this.on.act(m.i, m.a, m.d || {});
   }

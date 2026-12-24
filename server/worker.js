@@ -9,7 +9,7 @@ import { PAD_CODE } from '../src/padlink.js';
 import { take } from './notes.js';
 import { count } from './count.js';
 import { admin } from './admin.js';
-import { TASK_POINTS, TASK_MOST, tidy, dare, crashCost, TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
+import { newCode, TASK_POINTS, TASK_MOST, tidy, dare, crashCost, TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 // How often one internet address may do something in a minute. The address is only counted, never kept. An office or a
@@ -35,7 +35,7 @@ export default {
     }
     if (!CODE.test(code || '')) return json({ error: 'code' }, 404);
     const room = env.ROOM.get(env.ROOM.idFromName(code));
-    if (what === 'team') return json(await room.about(String(url.searchParams.get('me') || '').slice(0, 8)));
+    if (what === 'team') return json(await room.about(String(url.searchParams.get('me') || '').slice(0, 8), String(url.searchParams.get('p') || '').slice(0, 8)));
     if (what === 'room') {
       if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
       const from = req.headers.get('origin'); if (from && !sameHost(from, url.host)) return json({ error: 'origin' }, 403);
@@ -47,8 +47,18 @@ export default {
 
 export class Room extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.rate = new Map(); ctx.blockConcurrencyWhile(async () => { this.team = (await ctx.storage.get('team')) || null; }); }
-  about(me) { // for the front door: who else is playing, and how many are not
-    if (!this.team) return { error: 'none' }; const on = this.birds().filter((b) => b.a.pid !== me), here = new Set(on.map((b) => b.a.pid));
+  // Whoever made the Realm looks after its door. Once the invite link has been changed, newcomers need the new one
+  // (code and pass); birds that already belong here do not.
+  owner() { const T = this.team; return T.members[T.owner] ? T.owner : Object.keys(T.members)[0]; }
+  welcome(p) { return !this.team.pass || p === this.team.pass; }
+  async door(ws, a, m) {
+    const T = this.team; if (this.owner() !== a.key) return;
+    if (m.do === 'out') { const k = Object.keys(T.members).find((q) => T.members[q].pid === m.who); if (!k || k === a.key) return; delete T.members[k]; for (const b of this.birds()) if (b.a.key === k) { b.ws.serializeAttachment({}); b.ws.close(4003, 'out'); } }
+    if (m.do === 'out' || m.do === 'new') { T.pass = newCode(); await this.save(); this.tell({ t: 'pass', p: T.pass }); this.tell(this.roster()); this.tell(this.score()); await this.post(); }
+    const here = new Set(this.birds().map((b) => b.a.pid)); ws.send(JSON.stringify({ t: 'door', folk: Object.entries(T.members).filter(([k]) => k !== a.key).map(([, q]) => [q.pid, q.name, q.last, here.has(q.pid)]) }));
+  }
+  about(me, p) { // for the front door: who else is playing, and how many are not
+    if (!this.team || (!this.welcome(p) && !Object.values(this.team.members).some((m) => m.pid === me))) return { error: 'none' }; const on = this.birds().filter((b) => b.a.pid !== me), here = new Set(on.map((b) => b.a.pid));
     return { name: this.team.name, level: levelOf(this.life()), on: on.map((b) => b.a.name).slice(0, TEAM_MAX), off: Object.values(this.team.members).filter((m) => m.pid !== me && !here.has(m.pid)).length };
   }
   birds() { return this.ctx.getWebSockets().map((ws) => ({ ws, a: ws.deserializeAttachment() })).filter((b) => b.a && b.a.pid).sort((p, q) => !!p.a.away - !!q.a.away || p.a.at - q.a.at || p.a.seq - q.a.seq); }
@@ -95,6 +105,7 @@ export class Room extends DurableObject {
     if (m.t === 'w') { if (isHost) this.tell({ t: 'w', f: m.f, h: m.h, c: m.c }, ws); return; } // the animals, from the host
     if (m.t === 's') { if (isHost && m.s && typeof m.s === 'object') { this.team.season = m.s; this.tell({ t: 's', s: m.s }, ws); if (m.keep) await this.save(); } return; }
     if (m.t === 'say') { if (typeof m.k === 'string' && m.k.length < 12) this.tell({ t: 'say', i: a.pid, k: m.k, at: Array.isArray(m.at) ? m.at.slice(0, 3).map(Number) : null }, ws); return; }
+    if (m.t === 'door') return this.door(ws, a, m);
     if (m.t === 'txt') { // a friend's own words: to this Realm only, at most five in ten seconds, never kept
       const x = tidy(m.x), all = this.wrote || (this.wrote = new WeakMap()), w = (all.get(ws) || []).filter((t) => now - t < 1e4); if (!x || w.length >= 5) return; w.push(now); all.set(ws, w); this.tell({ t: 'txt', i: a.pid, x }, ws); return;
     }
@@ -113,16 +124,17 @@ export class Room extends DurableObject {
       if (!m.make) { ws.send(JSON.stringify({ t: 'no', why: 'none' })); return ws.close(1000, 'none'); }
       if (!(await may(this.env.MAKES, (ws.deserializeAttachment() || {}).ip))) return ws.close(1013, 'slow down');
       if (!this.team) /* two may knock at once */
-      this.team = { id: crypto.randomUUID().slice(0, 8), name: clean(m.team, 22, 'River friends'), members: {}, week: weekNo(now), score: 0, seasons: 0, season: null, diary: [], made: now };
+      this.team = { id: crypto.randomUUID().slice(0, 8), name: clean(m.team, 22, 'River friends'), owner: key, members: {}, week: weekNo(now), score: 0, seasons: 0, season: null, diary: [], made: now };
     }
+    if (!this.team.members[key] && Object.keys(this.team.members).length && !this.welcome(m.pass)) { ws.send(JSON.stringify({ t: 'no', why: 'pass' })); return ws.close(1000, 'pass'); }
     const T = this.team, on = this.birds(), twin = on.find((b) => T.members[key] && b.a.pid === T.members[key].pid);
     if (twin) { twin.ws.serializeAttachment({}); twin.ws.close(4001, 'opened somewhere else'); } // the same person in a second tab
     if (on.length - (twin ? 1 : 0) >= TEAM_MAX) { ws.send(JSON.stringify({ t: 'no', why: 'full' })); return ws.close(1000, 'full'); }
     let me = T.members[key]; const last = me ? me.last : now;
-    if (!me) { const old = Object.entries(T.members).sort((p, q) => p[1].last - q[1].last); if (old.length >= 24) delete T.members[old[0][0]]; me = T.members[key] = { pid: crypto.randomUUID().slice(0, 6), name: '', score: 0, last: now }; }
+    if (!me) { const boss = this.owner(), old = Object.entries(T.members).filter(([k]) => k !== boss).sort((p, q) => p[1].last - q[1].last); if (old.length >= 23) delete T.members[old[0][0]]; me = T.members[key] = { pid: crypto.randomUUID().slice(0, 6), name: '', score: 0, last: now }; }
     me.name = clean(m.name, 16, 'Ponman'); if (now - last > 6e5) me.run = 0; me.last = now; /* ten minutes away is a new flight */ this.seq = (this.seq || 0) + 1; ws.serializeAttachment({ pid: me.pid, name: me.name, at: twin ? twin.a.at : now, seq: this.seq, key }); // a line that broke and came back keeps its place, so the host stays the host
     const score = this.score(); await this.save(); await this.ctx.storage.setAlarm(now + 120 * 864e5); // a nest nobody visits for four months is cleared away
-    ws.send(JSON.stringify({ t: 'ok', me: me.pid, team: T.name, season: T.season, news: T.diary.filter((d) => d[0] > last).map((d) => d[1]).slice(-5) }));
+    ws.send(JSON.stringify({ t: 'ok', me: me.pid, pass: T.pass, mine: this.owner() === key, team: T.name, season: T.season, news: T.diary.filter((d) => d[0] > last).map((d) => d[1]).slice(-5) }));
     this.tell(this.roster()); this.tell(score); this.tell(this.river());
   }
 

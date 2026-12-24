@@ -1,7 +1,7 @@
 # Playing together
 
 A Realm (`team` in the code) is a family of kingfishers sharing one nest, one river and one level; up to four fly at once. The invite link holds a 7-letter code.
-Anyone with the link can join, so it works like a house key. While you fly, the address of the page is that same link.
+Only somebody with the link can join, so it works like a house key. The code is taken out of the page's address as soon as you fly, so a copied address gives nothing away. Whoever made the Realm can make a new link (the old one stops; a pass is added to the code) or remove somebody, on the Invite page.
 
 **The front door** (`src/door.js`) works before the forest has loaded. It lists the Realm you are invited to and the
 Realms this browser has flown for, with who is playing now and how many are offline, and asks again every six seconds.

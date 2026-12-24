@@ -12,6 +12,7 @@
     "check": "node tools/check.mjs",
     "test": "node tools/test-server.mjs",
     "ship": "sh tools/ship.sh",
-    "notes": "node tools/notes.mjs"
+    "notes": "node tools/notes.mjs",
+    "password": "sh tools/password.sh"
   }
 }

@@ -4,6 +4,7 @@
 import { TEAM_MAX } from './rules.js';
 import { keep, asked, teams, about } from './net.js';
 import { lock } from './lock.js';
+import { opened, loaded, flying } from './count.js';
 
 if (matchMedia('(pointer: coarse)').matches) lock('button, a, summary, label, #start', '#overlay, #padBox');
 
@@ -18,10 +19,10 @@ class Door {
   constructor() {
     const mine = teams(), known = mine.find((t) => t.code === asked); this.game = null; this.choice = null; this.share = 0;
     this.teams = [...(asked ? [{ code: asked, name: known?.name || '', me: known?.me, invited: !known }] : []), ...mine.filter((t) => t.code !== asked)].slice(0, 3); this.pick = this.teams[0]?.code || NEW;
-    $('myName').value = keep.read('name', ''); $('nameRealm').addEventListener('click', () => { this.named = true; this.draw(); $('teamName').focus(); }); $('inApp').hidden = !/LinkedInApp|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
+    $('myName').value ||= keep.read('name', ''); $('nameRealm').addEventListener('click', () => { this.named = true; this.draw(); $('teamName').focus(); }); $('inApp').hidden = !/LinkedInApp|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
     $('start').addEventListener('submit', (e) => { e.preventDefault(); this.press(); });
     $('river')?.addEventListener('error', () => this.lost()); // the game's own files
-    this.back(); this.draw(); this.ask(); this.timer = setInterval(() => { if (!document.hidden) this.ask(); }, 12000);
+    const early = window.early || {}; early.door = true; this.back(); this.draw(); if (early.pressed) this.press(); opened(); this.ask(); this.timer = setInterval(() => { if (!document.hidden) this.ask(); }, 12000);
   }
   get team() { return this.teams.find((t) => t.code === this.pick) || null; }
   async ask() { await Promise.all(this.teams.map(async (t) => { t.now = await about(t.code, t.me); if (t.now?.name) t.name = t.now.name; })); if (this.timer) this.draw(); }
@@ -47,8 +48,8 @@ class Door {
     const t = this.team, name = $('myName'); if (this.choice || this.shut(t)) return;
     document.activeElement?.blur(); this.choice = [name.value, t ? t.name : $('teamName').value, t ? t.code : null]; this.draw(); if (this.game) this.enter();
   }
-  open(game) { this.game = game; tries(0); if (this.choice) this.enter(); else this.draw(); } // the river is ready
-  enter() { clearInterval(this.timer); this.timer = 0; this.game.begin(...this.choice); }
+  open(game) { this.game = game; loaded(); tries(0); if (this.choice) this.enter(); else this.draw(); } // the river is ready
+  enter() { clearInterval(this.timer); this.timer = 0; flying(); this.game.begin(...this.choice); }
   broken(text) { if (this.gone) return; clearInterval(this.timer); this.timer = 0; const b = $('startButton'); b.disabled = true; b.textContent = text; $('loading').hidden = true; }
   // A file did not arrive: a weak line, a train, a tunnel. What did arrive is kept, so asking again is cheap. The page
   // comes back by itself a few times, remembers who pressed the button, and only then asks for a hand.
@@ -62,7 +63,7 @@ class Door {
   // back after such a reload: the name is still there, and whoever had pressed the button is let in without pressing again
   back() {
     let d = null; try { d = JSON.parse(sessionStorage.getItem('ponman.door')); sessionStorage.removeItem('ponman.door'); } catch { /* nothing kept */ } if (!d || !(Date.now() - d.at < 180000) || !Array.isArray(d.typed)) return;
-    $('myName').value = String(d.typed[0] ?? '').slice(0, 16); $('teamName').value = String(d.typed[1] ?? '').slice(0, 22); if (Array.isArray(d.choice) && d.choice.length === 3) { this.choice = d.choice; this.draw(); }
+    $('myName').value = String(d.typed[0] ?? '').slice(0, 16); $('teamName').value = String(d.typed[1] ?? '').slice(0, 22); if (Array.isArray(d.choice) && d.choice.length === 3) { this.choice = d.choice; this.draw(); } else if (d.pressed && window.early) window.early.pressed = true;
   }
 }
 export const door = new Door();

@@ -6,6 +6,7 @@ export const KINDS = Object.keys(VALUE);
 export const CHICK_POINTS = 15; // for every young bird led safely out of the flood
 const DAY = 864e5, IST = 5.5 * 36e5; // days and weeks turn at midnight in Kerala
 export const dayNo = (now) => Math.floor((now + IST) / DAY);
+export const dayOf = (now) => new Date(now + 198e5).toISOString().slice(0, 10); // the date in India
 export const weekNo = (now) => Math.floor((dayNo(now) + 3) / 7); // Monday to Sunday
 export const daysLeft = (now) => 7 - ((dayNo(now) + 3) % 7);
 const mix = (n) => { let t = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); t = Math.imul(t ^ (t >>> 12), 0x297a2d39); return (t ^ (t >>> 15)) >>> 0; };

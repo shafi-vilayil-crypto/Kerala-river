@@ -7,6 +7,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { HIDDEN } from './hidden.js';
 import { PAD_CODE } from '../src/padlink.js';
 import { take } from './notes.js';
+import { count } from './count.js';
+import { admin } from './admin.js';
 import { TASK_POINTS, TASK_MOST, tidy, dare, crashCost, TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -22,6 +24,8 @@ export default {
     if (api !== 'api') return env.ASSETS.fetch(req);
     const ip = req.headers.get('cf-connecting-ip');
     if (what === 'note' && req.method === 'POST') { if (!sameHost(req.headers.get('origin'), url.host)) return json({ error: 'origin' }, 403); return json(...await take(req, env.NOTES, () => may(env.WRITES, ip))); }
+    if (what === 'count' && req.method === 'POST') { if (!sameHost(req.headers.get('origin'), url.host)) return json({ error: 'origin' }, 403); return json(...await count(req, env.NOTES, () => may(env.COUNTS, ip))); }
+    if (what === 'admin' && !code && (req.method === 'GET' || req.method === 'POST')) { if (req.method === 'POST' && !sameHost(req.headers.get('origin'), url.host)) return json({ error: 'origin' }, 403); return json(...await admin(req, env, board(env), () => may(env.KEYS, ip))); }
     if (req.method !== 'GET') return json({ error: 'method' }, 405);
     if (!(await may(what === 'room' || what === 'pad' ? env.OPENS : env.ASKS, ip))) return json({ error: 'slow down' }, 429);
     if (what === 'board') return json(await board(env).top(String(url.searchParams.get('me') || '').slice(0, 20)));
@@ -70,7 +74,7 @@ export class Room extends DurableObject {
   // It is handed on with the speaker's id in front, and never kept.
   sound(ws, b) {
     if (b.length > 700) return ws.close(1009, 'too big'); const now = Date.now(), all = this.spoke || (this.spoke = new WeakMap()), r = all.get(ws) || { t: now, n: 0 }; if (now - r.t > 1000) { r.t = now; r.n = 0; } all.set(ws, r); if (++r.n > 40) { if (r.n > 200) ws.close(1008, 'too fast'); return; }
-    const a = ws.deserializeAttachment() || {}, n = b[0], from = 1 + n * 6; if (!a.pid || n < 1 || n > 3 || b.length <= from) return; const to = new Set(); for (let i = 0; i < n; i++) to.add(String.fromCharCode(...b.subarray(1 + i * 6, 7 + i * 6)));
+    const a = ws.deserializeAttachment() || {}, n = b[0], from = 1 + n * 6; if (!a.pid || !(n >= 1 && n <= 3) || b.length <= from) return; const to = new Set(); for (let i = 0; i < n; i++) to.add(String.fromCharCode(...b.subarray(1 + i * 6, 7 + i * 6)));
     const m = new Uint8Array(6 + b.length - from); for (let k = 0; k < 6; k++) m[k] = a.pid.charCodeAt(k); m.set(b.subarray(from), 6); for (const q of this.birds()) if (q.ws !== ws && to.has(q.a.pid)) try { q.ws.send(m); } catch { /* it is closing */ }
   }
 
@@ -179,13 +183,21 @@ export class Pad extends DurableObject {
 }
 
 export class Board extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS teams (id TEXT, week INTEGER, name TEXT, score INTEGER, seasons INTEGER, river INTEGER, members TEXT, at INTEGER, PRIMARY KEY (id, week)); CREATE INDEX IF NOT EXISTS best ON teams (week, score DESC); CREATE TABLE IF NOT EXISTS realms (id TEXT PRIMARY KEY, name TEXT, life INTEGER, seasons INTEGER, at INTEGER); CREATE INDEX IF NOT EXISTS oldest ON realms (life DESC)'); }
+  constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS teams (id TEXT, week INTEGER, name TEXT, score INTEGER, seasons INTEGER, river INTEGER, members TEXT, at INTEGER, PRIMARY KEY (id, week)); CREATE INDEX IF NOT EXISTS best ON teams (week, score DESC); CREATE TABLE IF NOT EXISTS realms (id TEXT PRIMARY KEY, name TEXT, life INTEGER, seasons INTEGER, at INTEGER); CREATE INDEX IF NOT EXISTS oldest ON realms (life DESC); CREATE TABLE IF NOT EXISTS hidden (id TEXT PRIMARY KEY)'); }
+  // Realms kept off the public board: by the owner's page, or for good in server/hidden.js
+  hidden() { return new Set([...HIDDEN, ...this.sql.exec('SELECT id FROM hidden').toArray().map((r) => r.id)]); }
+  hide(id, v) { this.sql.exec(v ? 'INSERT OR IGNORE INTO hidden VALUES (?)' : 'DELETE FROM hidden WHERE id = ?', id); }
+  office() { // for the owner's page
+    const now = Date.now(), week = weekNo(now), off = this.hidden(), since = (ms) => this.sql.exec('SELECT COUNT(*) AS n FROM realms WHERE at > ?', now - ms).one().n;
+    const list = this.sql.exec('SELECT realms.*, teams.score, teams.members FROM realms LEFT JOIN teams ON teams.id = realms.id AND teams.week = ? ORDER BY realms.at DESC LIMIT 200', week).toArray().map((r) => ({ id: r.id, name: r.name, level: levelOf(r.life), seasons: r.seasons, at: r.at, score: r.score || 0, members: JSON.parse(r.members || '[]').map((m) => m[0]), hidden: off.has(r.id), fixed: HIDDEN.includes(r.id) }));
+    return { realms: this.sql.exec('SELECT COUNT(*) AS n FROM realms').one().n, hour: since(36e5), day: since(864e5), week: since(7 * 864e5), list };
+  }
   put(t) { this.sql.exec('INSERT INTO realms VALUES (?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET name=excluded.name, life=excluded.life, seasons=excluded.seasons, at=excluded.at', t.id, t.name, t.life, t.seasons, Date.now()); this.sql.exec('INSERT INTO teams VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (id, week) DO UPDATE SET name=excluded.name, score=excluded.score, seasons=excluded.seasons, river=excluded.river, members=excluded.members, at=excluded.at', t.id, t.week, t.name, t.score, t.seasons, t.river, JSON.stringify(t.members), Date.now()); if (Math.random() < 0.01) { this.sql.exec('DELETE FROM teams WHERE week < ?', t.week - 8); this.sql.exec('DELETE FROM realms WHERE at < ?', Date.now() - 120 * 864e5); } }
   top(me) {
-    const week = weekNo(Date.now()), row = (r) => ({ id: r.id, name: r.name, score: r.score, seasons: r.seasons, river: r.river, level: levelOf(r.life ?? r.seasons * 80 + r.score), members: JSON.parse(r.members) }), FROM = 'SELECT teams.*, realms.life FROM teams LEFT JOIN realms ON realms.id = teams.id';
-    const teams = this.sql.exec(`${FROM} WHERE week = ? AND score > 0 ORDER BY score DESC, teams.at LIMIT ${24 + HIDDEN.length}`, week).toArray().filter((r) => !HIDDEN.includes(r.id)).slice(0, 24).map(row), mine = me ? this.sql.exec(`${FROM} WHERE week = ? AND teams.id = ?`, week, me).toArray()[0] : null;
-    const last = this.sql.exec('SELECT id, name, score FROM teams WHERE week = ? AND score > 0 ORDER BY score DESC, at LIMIT ?', week - 1, 1 + HIDDEN.length).toArray().filter((r) => !HIDDEN.includes(r.id)).map(({ name, score }) => ({ name, score }))[0] || null;
-    const realms = this.sql.exec('SELECT id, name, life, seasons FROM realms WHERE life > 0 ORDER BY life DESC, at LIMIT ?', 10 + HIDDEN.length).toArray().filter((r) => !HIDDEN.includes(r.id)).slice(0, 10).map((r) => ({ id: r.id, name: r.name, level: levelOf(r.life), seasons: r.seasons }));
+    const off = this.hidden(), week = weekNo(Date.now()), row = (r) => ({ id: r.id, name: r.name, score: r.score, seasons: r.seasons, river: r.river, level: levelOf(r.life ?? r.seasons * 80 + r.score), members: JSON.parse(r.members) }), FROM = 'SELECT teams.*, realms.life FROM teams LEFT JOIN realms ON realms.id = teams.id';
+    const teams = this.sql.exec(`${FROM} WHERE week = ? AND score > 0 ORDER BY score DESC, teams.at LIMIT ${24 + off.size}`, week).toArray().filter((r) => !off.has(r.id)).slice(0, 24).map(row), mine = me ? this.sql.exec(`${FROM} WHERE week = ? AND teams.id = ?`, week, me).toArray()[0] : null;
+    const last = this.sql.exec('SELECT id, name, score FROM teams WHERE week = ? AND score > 0 ORDER BY score DESC, at LIMIT ?', week - 1, 1 + off.size).toArray().filter((r) => !off.has(r.id)).map(({ name, score }) => ({ name, score }))[0] || null;
+    const realms = this.sql.exec('SELECT id, name, life, seasons FROM realms WHERE life > 0 ORDER BY life DESC, at LIMIT ?', 10 + off.size).toArray().filter((r) => !off.has(r.id)).slice(0, 10).map((r) => ({ id: r.id, name: r.name, level: levelOf(r.life), seasons: r.seasons }));
     return { week, teams, realms, last, mine: mine ? { ...row(mine), rank: this.sql.exec('SELECT COUNT(*) AS n FROM teams WHERE week = ? AND score > ?', week, mine.score).one().n + 1 } : null };
   }
 }

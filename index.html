@@ -12,6 +12,7 @@
   <meta property="og:url" content="https://ponman.kerala-river.workers.dev/" /><meta property="og:image" content="https://ponman.kerala-river.workers.dev/assets/share.jpg" />
   <meta property="og:image:width" content="1200" /><meta property="og:image:height" content="627" /><meta property="og:image:alt" content="A kingfisher above a river at sunset, with the name Ponman" /><meta name="twitter:card" content="summary_large_image" />
   <link rel="stylesheet" href="style.css" />
+  <script src="src/early.js"></script>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="assets/icon-192.png" /><link rel="apple-touch-icon" href="assets/icon-180.png" />
   <meta name="theme-color" content="#07131b" /><meta name="mobile-web-app-capable" content="yes" />
@@ -60,6 +61,7 @@
         <h1>PONMAN</h1>
         <h2>പൊന്മാൻ · Kingfisher of the Chaliyar</h2>
         <p id="cardText">Be a kingfisher on a real Kerala river. Dive for fish, win a mate and raise your young, alone or with up to three friends. Free, in your browser, no sign-up.</p>
+        <p id="news" role="status" hidden></p>
         <form id="start" autocomplete="off">
           <label>Your name<input id="myName" maxlength="16" placeholder="A nickname, or leave it empty" enterkeyhint="go" /></label>
           <div id="teams" role="group" aria-label="Your Realms" hidden></div>
@@ -128,13 +130,13 @@
         <div id="pages"><div id="page-board" hidden></div><div id="page-river" hidden></div><div id="page-journal" hidden></div><div id="page-invite" hidden></div><div id="page-voice" hidden></div><div id="page-settings" hidden></div><div id="page-full" hidden></div><div id="page-stars" hidden></div></div>
         <p id="cardAction"></p>
         <p id="credit">River map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Textures and scans: Poly Haven, CC0.</p>
-        <details id="privacy"><summary>What is kept about you</summary><p>No account, no ads, no cookies and no tracking. Your nickname, your Realm’s name and your points are kept on the game’s server, and names and points can be seen by everyone on the board. A Realm nobody visits for four months is deleted. If you send stars or a note, they are kept for about a year with the choices you tapped, how long you have flown, the version of the game and whether you use a phone or a computer; only the maker of the game reads them. Everything else stays in this browser. If you turn on Realm voice, your voice goes straight to your friends, or through our server when your networks do not allow that. It is never recorded or kept. Messages you write go through our server to the friends flying in your Realm and are not kept either. On a direct line their devices can see your internet address, as in any direct call. If you fly with your phone, it and your computer talk straight to each other, and nothing of that is kept. So use a nickname, and share your invite only with people you know.</p></details>
+        <details id="privacy"><summary>What is kept about you</summary><p>No account, no ads, no cookies and no tracking. We count how many people open the game each day, how many of them use a phone, how long the river takes to load and how many minutes are flown: only sums, with nothing about you. Your nickname, your Realm’s name and your points are kept on the game’s server, and names and points can be seen by everyone on the board. A Realm nobody visits for four months is deleted. If you send stars or a note, they are kept for about a year with the choices you tapped, how long you have flown, the version of the game and whether you use a phone or a computer; only the maker of the game reads them. Everything else stays in this browser. If you turn on Realm voice, your voice goes straight to your friends, or through our server when your networks do not allow that. It is never recorded or kept. Messages you write go through our server to the friends flying in your Realm and are not kept either. On a direct line their devices can see your internet address, as in any direct call. If you fly with your phone, it and your computer talk straight to each other, and nothing of that is kept. So use a nickname, and share your invite only with people you know.</p></details>
       </div>
     </div>
     <div id="vignette"></div>
     <div id="hurt"></div>
   </div>
-  <script type="module" src="src/door.js"></script>
+  <script type="module" src="src/door.js" id="door"></script>
   <script type="module" src="src/main.js" id="river"></script>
 </body>
 </html>

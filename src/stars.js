@@ -35,6 +35,7 @@ export class Stars {
   // The form is made once, so that a half-written note is still there when somebody comes back to it.
   page() { if (this.sent) { this.sent = false; this.form = null; } if (!this.form) this.build(); this.choose(this.stars); return this.form; }
   build() {
+    new Image().src = 'assets/note-thanks.jpg'; // ready before it is needed, also on a slow line
     const f = this.form = el('form', 'note'), body = el('div', 'body'), set = el('fieldset', 'stars'), row = el('div', 'line'); f.autocomplete = 'off'; this.loved = new Set(); this.better = new Set();
     this.picks = []; for (let i = 1; i <= 5; i++) { const l = el('label'), r = el('input'); r.type = 'radio'; r.name = 'stars'; r.value = i; r.setAttribute('aria-label', `${i} ${i === 1 ? 'star' : 'stars'}: ${STAR_WORDS[i]}`); r.addEventListener('change', () => this.choose(i, true)); l.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.paint(i); }); l.append(r, shape()); row.append(l); this.picks.push({ l, r }); }
     row.addEventListener('pointerleave', () => this.paint(this.stars)); this.word = el('p', 'word'); this.word.setAttribute('aria-live', 'polite'); set.append(el('legend', '', 'How was your flight?'), row, this.word);

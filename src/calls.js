@@ -6,7 +6,7 @@ export const CALLS = {
   nest: { ml: 'കൂട് നോക്ക്!', say: 'Koodu nokku!', en: 'Guard the nest!' },
   laugh: { ml: 'ഹ ഹ ഹ!', say: 'Ha ha ha!', en: 'Laugh' },
   come: { ml: 'വാ, പോകാം!', say: 'Vaa, pokaam!', en: 'Come, let’s go!', ping: 'Come here', here: true },
-  wait: { ml: 'കാത്തിരിക്ക്!', say: 'Kaathirikku!', en: 'Wait for it!' },
+  wait: { ml: 'വെയ്റ്റ് ചെയ്യ്!', say: 'Wait cheyyu!', en: 'Wait for it!' },
   care: { ml: 'സൂക്ഷിച്ചോ!', say: 'Sookshicho!', en: 'Be careful!', ping: 'Careful', here: true },
   great: { ml: 'അടിപൊളി!', say: 'Adipoli!', en: 'Brilliant!' },
 };

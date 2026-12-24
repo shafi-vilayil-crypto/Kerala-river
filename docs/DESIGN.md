@@ -239,6 +239,11 @@ Where things are is worked out from the season's number with `dice`, never sent,
 next year's are different. A bird that does a task sends `spot`; the host decides whether it counts. Most of it is what
 kingfishers really do: they teach their young by dropping fish on the water, and they send them away to a stretch of their own.
 
+## The first flight
+Somebody who has never flown gets six steps (`src/first.js`): take off, turn, climb, catch the marked fish, stun it, take it
+to your mate. Each waits until it is done. Until then all other lessons, markers and the eagle hold back, the first fish
+cannot slip away or be a sick one, and a dive held near the marked fish leans towards it. None of that help stays afterwards.
+
 ## Places for a Realm's levels
 Levels 2 to 10 each open one place (`SPOTS` in `src/places.js`, built in `src/spots.js`). They are made when the level is
 reached, one thing at a time, so a phone that is still at level 1 pays nothing for them. They are solid, can be sat on, and

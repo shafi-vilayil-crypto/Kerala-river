@@ -20,6 +20,9 @@ npm test           # checks the team server (needs npm run team in another windo
 
 ## How to play
 
+New here? Press *Start flying*. The first flight shows you one thing at a time and waits until you have done it. You can
+skip it, and find it again under Settings.
+
 | Action | Keys |
 | --- | --- |
 | Turn | ← → or A D |
@@ -147,6 +150,7 @@ src/pad.js, src/padlink.js, src/qr.js   the computer's side, the line between th
 src/rules.js      points, prices and river health, shared by game and server
 src/net.js        team connection, and playing without one
 src/door.js       the first screen: your name, your Realms, who is playing now
+src/first.js      the first flight: six small steps for somebody who has never flown here
 src/story.js      the season, and the monsoon story: mate, nest, eggs, chicks, flood
 src/tales.js      the three other seasons, and the kinds of task they are made of   <- add a story here
 src/spots.js      the places that open with each level of a Realm (listed in src/places.js)

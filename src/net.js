@@ -26,7 +26,7 @@ export class Net {
 
   // Fly for a team: the one in the invite link, the one from last time, or a new one.
   start(name, team, code) {
-    this.name = clean(name, 16, 'Ponman'); write('name', this.name); this.fresh = !code; this.code = code || newCode(); this.known = teams().some((t) => t.code === this.code); this.invited = code && code === asked && !this.known ? code : null; this.team = clean(team, 22, `${this.name}'s nest`); this.stopped = false;
+    this.name = clean(name, 16, `Ponman ${10 + Math.floor(Math.random() * 90)}`); write('name', this.name); this.fresh = !code; this.code = code || newCode(); this.known = teams().some((t) => t.code === this.code); this.invited = code && code === asked && !this.known ? code : null; this.team = clean(team, 22, `${this.name}’s nest`); this.stopped = false;
     this.local = read('local', { week: weekNo(Date.now()), score: 0, seasons: 0 }); this.on.river(this.localRiver()); if (this.local.score && this.local.week === weekNo(Date.now())) this.on.score({ score: this.local.score, life: this.local.life, seasons: this.local.seasons, members: [['me', this.name, this.local.score]] }); this.open(); // until the server answers
   }
   open() {

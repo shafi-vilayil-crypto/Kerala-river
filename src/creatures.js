@@ -185,7 +185,7 @@ export class Creatures {
       if (Math.random() < dt * 0.1) s.y += rand(-1, 1);
     }
     this.tick = (this.tick || 0) + 1; // fish out of sight think every fourth frame
-    for (const f of this.fish) if (!f.tame) f.absent = (f.id * 0.61803) % 1 > game.fishShare(f.pos.z); // a dirty stretch holds fewer fish
+    for (const f of this.fish) if (!f.tame && f !== game.first.fish) f.absent = (f.id * 0.61803) % 1 > game.fishShare(f.pos.z); // a dirty stretch holds fewer fish
     this.fish.forEach((f, i) => { const near = Math.abs(f.pos.z - bird.pos.z) < 45; if (near) f.update(dt, bird, water, game); else if ((i + this.tick) % 4 === 0) f.update(dt * 4, bird, water, game); });
     this.respawn += dt;
     if (this.respawn > 10 && this.fish.reduce((n, f) => n + !f.tame, 0) < 554 + HOMES() && !game.net.guest) {
@@ -228,10 +228,10 @@ export class Creatures {
     if (bird.carrying || !bird.inWater || bird.speed < CONFIG.bird.catchSpeed || bird.blackout > 0) return;
     const beak = bird.pos.clone().addScaledVector(bird.headDir(), 0.3);
     for (let i = 0; i < this.fish.length; i++) {
-      const f = this.fish[i]; if (f.absent || Math.min(f.pos.distanceTo(beak), f.pos.distanceTo(bird.pos)) > CONFIG.bird.catchRadius + f.r || f.loose > game.time) continue;
+      const f = this.fish[i]; if (f.absent || (game.first.on && (f.weak || f.age || f.big)) || Math.min(f.pos.distanceTo(beak), f.pos.distanceTo(bird.pos)) > CONFIG.bird.catchRadius + f.r + (game.first.on ? 0.7 : 0) || f.loose > game.time) continue;
       const planned = game.net.together && (f.tame ? game.farm.planned(f) : f.driver && f.driver !== game.net.me && game.time - f.drivenAt < 6); // a friend drove it to you
       if (f.big && !planned && !(bird.entry >= 21)) { f.loose = game.time + 2; f.panic = 1; bird.vel.multiplyScalar(0.3); game.fx.thud(); game.toast(game.net.together ? 'Too strong alone! Let a friend drive it toward you' : 'Too strong! Dive faster, from higher up', '#ffd27a'); return; }
-      this.fish.splice(i, 1); this.give(bird, f.kind, f.age); if (f.value >= CONFIG.struggle.from && !f.tame && !f.age) bird.carrying.alive = CONFIG.struggle.seconds; bird.carrying.planned = !!planned; const dirt = game.litter.clean(f.pos.z); bird.carrying.weak = !!f.weak; if (f.weak) bird.carrying.alive = 0; bird.carrying.sick = !f.weak && !f.tame && !f.age && Math.random() < (0.5 - dirt) * 0.7;
+      this.fish.splice(i, 1); this.give(bird, f.kind, f.age); if (f.value >= CONFIG.struggle.from && !f.tame && !f.age) bird.carrying.alive = CONFIG.struggle.seconds; bird.carrying.planned = !!planned; const dirt = game.litter.clean(f.pos.z); bird.carrying.weak = !!f.weak; if (f.weak) bird.carrying.alive = 0; bird.carrying.sick = !game.first.on && !f.weak && !f.tame && !f.age && Math.random() < (0.5 - dirt) * 0.7;
       for (let k = 0; k < 6; k++) game.particles.bubble(bird.pos.x, bird.pos.y, bird.pos.z);
       game.caught(f, planned); return;
     }

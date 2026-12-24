@@ -59,15 +59,16 @@
       <div id="card">
         <h1>PONMAN</h1>
         <h2>പൊന്മാൻ · Kingfisher of the Chaliyar</h2>
-        <p id="cardText">One monsoon on a real Kerala river. Wait, watch and dive for fish. Win a mate, build a nest, keep the eggs warm, raise the angry young, and lead them out before the water rises. Alone, or with up to three friends.</p>
+        <p id="cardText">Be a kingfisher on a real Kerala river. Dive for fish, win a mate and raise your young, alone or with up to three friends. Free, in your browser, no sign-up.</p>
         <form id="start" autocomplete="off">
-          <label>Your name<input id="myName" maxlength="16" placeholder="A nickname is best" enterkeyhint="go" /></label>
+          <label>Your name<input id="myName" maxlength="16" placeholder="A nickname, or leave it empty" enterkeyhint="go" /></label>
           <div id="teams" role="group" aria-label="Your Realms" hidden></div>
-          <label id="teamRow">Realm name<input id="teamName" maxlength="22" placeholder="Name your family" enterkeyhint="go" /></label>
+          <label id="teamRow" hidden>Realm name<input id="teamName" maxlength="22" placeholder="Name your family" enterkeyhint="go" /></label>
           <p id="doorTell" hidden></p>
+          <p id="inApp" hidden>For the smoothest flight, open this page in your phone’s own browser: look in the menu at the top.</p>
           <div class="go"><button id="startButton" class="main">Start flying</button><button id="padButton" type="button">Use my phone</button><button id="fullButton" type="button">Full screen</button></div>
           <div id="loading" role="img" aria-label="The river is loading"><i></i></div>
-          <p class="fine">A Realm is your family of kingfishers: one nest, and you and your friends who care for it. Its level grows with all you do and never goes down. Both names appear on the public board.</p>
+          <p class="fine">You get your own Realm: one nest, for you and the friends you invite. Your name and its name can be seen on the public board. <button id="nameRealm" type="button">Name my Realm</button></p>
         </form>
         <table id="controls" style="display:none"><tbody class="keys">
           <tr><td>← → / A D</td><td>turn</td></tr>

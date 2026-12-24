@@ -15,9 +15,9 @@ const list = (names) => (names.length < 2 ? names[0] : `${names.slice(0, -1).joi
 
 class Door {
   constructor() {
-    const mine = teams(), known = mine.find((t) => t.code === asked); this.game = null; this.choice = null; this.share = 0; this.nudged = false;
+    const mine = teams(), known = mine.find((t) => t.code === asked); this.game = null; this.choice = null; this.share = 0;
     this.teams = [...(asked ? [{ code: asked, name: known?.name || '', me: known?.me, invited: !known }] : []), ...mine.filter((t) => t.code !== asked)].slice(0, 3); this.pick = this.teams[0]?.code || NEW;
-    $('myName').value = keep.read('name', ''); $('myName').addEventListener('input', () => $('myName').classList.remove('ask'));
+    $('myName').value = keep.read('name', ''); $('nameRealm').addEventListener('click', () => { this.named = true; this.draw(); $('teamName').focus(); }); $('inApp').hidden = !/LinkedInApp|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
     $('start').addEventListener('submit', (e) => { e.preventDefault(); this.press(); });
     this.draw(); this.ask(); this.timer = setInterval(() => { if (!document.hidden) this.ask(); }, 12000);
   }
@@ -35,7 +35,7 @@ class Door {
     const card = (code, name, small, cls = '') => { const b = el('button', cls); b.type = 'button'; b.dataset.team = code; b.setAttribute('aria-pressed', code === this.pick); b.append(el('b', '', name), el('small', '', small)); b.disabled = !!this.choice; b.addEventListener('click', () => { this.pick = code; this.draw(); if (code === NEW) $('teamName').focus(); }); return b; };
     box.replaceChildren(...this.teams.map((q) => { const b = card(q.code, q.name || 'Your friends’ Realm', this.tell(q), (q.now?.on || []).length ? 'live' : ''); if (q.invited) b.prepend(el('em', '', 'You are invited')); return b; }), card(NEW, 'Start a new Realm', 'Name your own family and invite friends'));
     if (focus) box.querySelector(`[data-team="${focus}"]`)?.focus();
-    $('teamRow').hidden = !!t; const on = t?.now?.on || [], alone = t && t.now && !t.now.error && !on.length; $('doorTell').hidden = !alone; $('doorTell').textContent = 'Fly on your own for now. What you catch counts for the Realm, and your friends see you when they come.';
+    $('teamRow').hidden = !!t || !(this.named || this.teams.length); $('nameRealm').hidden = !!t || !$('teamRow').hidden; /* a newcomer needs no second name to fly */ const on = t?.now?.on || [], alone = t && t.now && !t.now.error && !on.length; $('doorTell').hidden = !alone; $('doorTell').textContent = 'Fly on your own for now. What you catch counts for the Realm, and your friends see you when they come.';
     const b = $('startButton'); b.disabled = !!this.choice || this.shut(t);
     b.textContent = this.choice ? (this.share < 1 ? `You are in. Growing the forest… ${Math.round(this.share * 100)}%` : 'You are in. Almost there…') : !t ? 'Start flying' : on.length && !this.shut(t) ? `Play with ${on.length > 2 ? `${on[0]} and ${on.length - 1} more` : list(on)}` : 'Enter the team';
     $('loading').hidden = !!this.game || !!this.choice; $('loading').firstElementChild.style.width = `${Math.round(this.share * 100)}%`;
@@ -43,7 +43,6 @@ class Door {
   progress(k) { const was = Math.round(this.share * 100); this.share = k; if (Math.round(k * 100) === was) return; if (this.choice) this.draw(); else $('loading').firstElementChild.style.width = `${Math.round(k * 100)}%`; }
   press() {
     const t = this.team, name = $('myName'); if (this.choice || this.shut(t)) return;
-    if (!name.value.trim() && !this.nudged) { this.nudged = true; name.classList.add('ask'); name.placeholder = t ? 'Type your name, so your friends know you' : 'What shall we call you?'; name.focus(); return; }
     document.activeElement?.blur(); this.choice = [name.value, t ? t.name : $('teamName').value, t ? t.code : null]; this.draw(); if (this.game) this.enter();
   }
   open(game) { this.game = game; if (this.choice) this.enter(); else this.draw(); } // the river is ready

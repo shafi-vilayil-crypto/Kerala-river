@@ -391,7 +391,8 @@ export class Bird {
     if (this.swallow) { if (this.swallow.done) { this.swallow.t += dt; this.pitch = -0.95 * (1 - smoothstep(1.75, 2.1, this.swallow.t)); if (this.swallow.t > 2.2) this.swallow = null; } else this.gulping(dt, this.gulpFx); }
     const smear = smoothstep(9, 22, rate) * (this.inWater ? 0.4 : 0.9); this.carriage = approach(this.carriage || 0, air && !this.tucked && !this.homing ? (0.30 - 0.14 * quick) * (1 - 0.75 * clamp(-this.pitch / 0.4, 0, 1)) : 0, 5, dt); this.bob = air ? -Math.sin(this.wingT) * 0.013 * K : 0;
     this.look.pose({ wings: now, was: smear > 0.05 && this.fold < 0.8 ? [0.5, 1.5, 2.5, 3.5].map((i) => at(this.wingT - step * i)) : null, fold: this.fold, smear, spread: this.spread, tip: -0.03 + this.spread * 0.10 + slow * 0.22 + Math.sin(this.wingT - 0.6) * 0.05 * K, tilt: -T * 0.38, sway: -T * 0.20, sit: this.sitK, open: this.open,
-      look: [clamp((this.carriage - this.pitch) * 0.6, -0.35, 0.30) * calm, -T * 0.36 * calm, clamp(-this.roll * 0.85, -0.85, 0.85) * calm] }); // the head stays level and looks where it is going const st = this.stoop, big = B.size / 0.42; this.group.scale.set(big * (1 - 0.09 * st), big * (1 - 0.13 * st), big * (1 + 0.08 * st)); // every feather pressed flat
+      look: [clamp((this.carriage - this.pitch) * 0.6, -0.35, 0.30) * calm, -T * 0.36 * calm, clamp(-this.roll * 0.85, -0.85, 0.85) * calm] }); // the head stays level and looks where it is going
+    const st = this.stoop, big = B.size / 0.42; this.group.scale.set(big * (1 - 0.09 * st), big * (1 - 0.13 * st), big * (1 + 0.08 * st)); // every feather pressed flat
     this.look.feet.visible = this.perched != null;
     if (this.preen > 0) { this.preen -= dt; this.pitch = 0.35 + Math.sin(this.time * 9) * 0.10; this.roll = Math.sin(this.time * 0.9) * 0.35; }
     if (this.kissK > 0) { this.pitch = (0.2 + (this.kissTip || 0)) * this.kissK; this.roll = 0.06 * this.kissK; this.preen = 0; }

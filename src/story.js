@@ -178,6 +178,6 @@ export class Story {
     this.crabT = (this.crabT ?? 14) - dt;
     if (on && s.rest <= 0 && this.crabT <= 0) { const n = Math.min(1 + Math.floor(g.flock.length / 2) + (st === 'chicks' && Math.random() < 0.4 ? 1 : 0), st === 'eggs' ? 2 : 3); if (foe.climbers.length < n && foe.raid(1)) g.raidNews(st === 'eggs' ? 'snake' : 'crab'); this.crabT = foe.climbers.length < n ? rand(4, 9) : rand(34, 55); }
     if (st === 'flood' && s.t > FLOOD.time + 25 && !this.lead) { g.toast('Your mate led the last ones out', '#ffe08a'); g.net.send({ t: 'a', a: 'mate', d: {} }); this.finish(); }
-    if ((this.keepT += dt) > 3) { this.keepT = 0; this.share(false); if ((this.saves = (this.saves || 0) + 1) % 10 === 0) this.share(true); }
+    if ((this.keepT += dt) > 3) { this.keepT = 0; if (g.net.together) this.share(false); /* alone, there is nobody to tell */ if ((this.saves = (this.saves || 0) + 1) % 10 === 0) this.share(true); }
   }
 }

@@ -335,7 +335,7 @@ class Game {
   // not what held things up, and the finer picture comes back.
   watchSpeed(ms) {
     if (ms > 250 || this.fixedQuality || document.hidden || this.bird.floating) return; // the split view is short and heavier: it must not lower the picture for good
-    const [slow, slower, slowest] = APP ? [37, 45, 60] : [21, 30, 45], p = this.pipeline, W = this.watch = this.watch || { slow: 0, from: null, ms: 0, n: 0, rest: 0 }, at = LEVELS.indexOf(p.quality), m = this.frameMs = lerp(this.frameMs, Math.min(ms, 100), 0.05), go = (i) => { p.setQuality(LEVELS[i]); W.slow = m > slower ? -30 : -60; };
+    const [slow, slower, slowest] = APP ? [37, 45, 60] : [21, 30, 45], p = this.pipeline, W = this.watch = this.watch || { slow: 0, from: null, ms: 0, n: 0, rest: APP ? this.wall + 12 : 0, good: 0, wait: 450, up: -99 }, at = LEVELS.indexOf(p.quality), m = this.frameMs = lerp(this.frameMs, Math.min(ms, 100), 0.05), go = (i) => { p.setQuality(LEVELS[i]); W.slow = m > slower ? -30 : -60; };
     W.slow = m > slow ? W.slow + 1 : Math.min(W.slow, 0); if (this.wall < W.rest) return;
     if (W.from !== null && ++W.n >= 90) {
       if (m < W.ms * 0.92 || m <= slow) { W.from = null; keepQuality(p.quality); }
@@ -343,7 +343,9 @@ class Game {
       else { go(W.from); W.from = null; W.rest = this.wall + 90; }
       return;
     }
-    if (W.from === null && at < LEVELS.length - 1 && W.slow > (m > slowest ? 15 : m > slower ? 35 : 75)) { Object.assign(W, { from: at, ms: m, n: 0, steps: 1 }); go(Math.min(LEVELS.length - 1, at + (m > slowest ? 2 : 1))); } // the slower it goes, the sooner
+    // In the app a hot or busy moment must not leave the picture soft for good: after a smooth while it goes one step up again, and waits longer each time that was too much.
+    if (APP && W.from === null) { W.good = m < 35 ? W.good + 1 : 0; if (W.good > W.wait && at > LEVELS.indexOf('fine')) { W.good = 0; W.up = this.wall; go(at - 1); keepQuality(p.quality); return; } }
+    if (W.from === null && at < LEVELS.length - 1 && W.slow > (m > slowest ? 15 : m > slower ? 35 : 75)) { if (this.wall - W.up < 25) W.wait = Math.min(W.wait * 3, 9000); Object.assign(W, { from: at, ms: m, n: 0, steps: 1 }); go(Math.min(LEVELS.length - 1, at + (m > slowest ? 2 : 1))); } // the slower it goes, the sooner
   }
 
   update(raw) {

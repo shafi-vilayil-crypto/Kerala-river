@@ -40,7 +40,7 @@ export function device(renderer) {
 }
 const DAYS = 864e5;
 export function firstQuality(d, levels) {
-  const was = keep.read('picture2', null), guess = d.weak ? d.touch ? 'light' : 'medium' : d.touch ? 'fine' : 'high'; if (!was || !levels.includes(was.q) || !(was.at > 0)) return guess;
+  const was = keep.read('picture4', null), guess = d.weak ? d.touch ? 'light' : 'medium' : d.touch ? 'fine' : 'high'; if (!was || !levels.includes(was.q) || !(was.at > 0)) return guess;
   const i = levels.indexOf(was.q); return Date.now() - was.at < 3 * DAYS ? was.q : levels[Math.max(levels.indexOf(guess), i - 1)]; // a phone can have a bad day: after a while it may try one step more
 }
-export const keepQuality = (q) => keep.write('picture2', { q, at: Date.now() });
+export const keepQuality = (q) => keep.write('picture4', { q, at: Date.now() });

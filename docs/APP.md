@@ -27,7 +27,7 @@ An older app talks to newer web players. When you change what is sent between pl
 | | |
 | --- | --- |
 | `src/device.js` | the only place that knows which one is running |
-| Picture | the same levels as on the web (`src/ready.js`), at an even 30 pictures a second so the phone stays cooler |
+| Picture | its own, sharper sizes (`APP_SCALE` in `src/render.js`), at an even 30 pictures a second so the phone stays cooler; after a slow moment it finds its way back up (`watchSpeed`) |
 | Back button | closes a page, rests, then leaves the app |
 | Invite links | open in the browser; in the app, paste them on the first screen |
 

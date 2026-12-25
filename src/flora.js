@@ -27,13 +27,13 @@ export class Field {
     items.forEach((it, i) => { d.position.set(it.x, it.y, it.z); d.rotation.set(it.tilt || 0, it.rot || 0, it.lean !== undefined ? it.lean : (it.tilt || 0) * 0.7, it.lean !== undefined ? 'ZXY' : 'XYZ'); d.scale.set(it.s, it.sy || it.s, it.s); d.updateMatrix(); this.mat.set(d.matrix.elements, i * 16); this.x[i] = it.x; this.z[i] = it.z; });
     this.levels = levels.map((l) => {
       let cap = 1; for (let i = 0, j = 0; i < n; i++) { while (this.z[i] - this.z[j] > l.to * 2) j++; cap = Math.max(cap, i - j + 1); } // most that can ever be in range
-      const meshes = l.parts.map((p) => { const m = new THREE.InstancedMesh(p.geo, p.mat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = !!p.shadow; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; if (small) m.layers.set(2); world.scene.add(m); return m; });
+      const meshes = l.parts.map((p) => { const m = new THREE.InstancedMesh(p.geo, p.mat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = !!p.shadow; m.receiveShadow = true; m.frustumCulled = m.matrixAutoUpdate = false; m.count = 0; if (small) m.layers.set(2); world.scene.add(m); return m; });
       return { to: l.to, meshes, k: 0 };
     });
     // The reflection does not need every twig: there, all nearer plants are drawn in their simplest form.
     if (this.levels.length > 1 && !small) {
       const last = this.levels[this.levels.length - 1]; let cap = 0; for (const l of this.levels.slice(0, -1)) { cap += l.meshes[0].instanceMatrix.count; for (const m of l.meshes) m.layers.set(3); }
-      this.echo = last.meshes.map((q) => { const m = new THREE.InstancedMesh(q.geometry, q.material, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.layers.set(4); world.scene.add(m); return m; });
+      this.echo = last.meshes.map((q) => { const m = new THREE.InstancedMesh(q.geometry, q.material, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = m.matrixAutoUpdate = false; m.count = 0; m.layers.set(4); world.scene.add(m); return m; });
     }
     world.fields.push(this);
   }
@@ -41,7 +41,7 @@ export class Field {
   fill(cam, fx, fz, share) {
     const near = 1.45 - share * 0.4, L = this.levels, X = this.x, Z = this.z, cx = cam.x, cz = cam.z, h = cam.y; for (const l of L) l.k = 0;
     for (let i = this.low(cz - this.far), e = this.low(cz + this.far); i < e; i++) {
-      const dx = X[i] - cx, dz = Z[i] - cz, D = Math.hypot(dx, dz); if (D > this.far || (D > 45 && dx * fx + dz * fz < D * 0.38 - 10)) continue;
+      const dx = X[i] - cx, dz = Z[i] - cz, D = Math.sqrt(dx * dx + dz * dz); if (D > this.far || (D > 45 && dx * fx + dz * fz < D * 0.38 - 10)) continue;
       let grow = (this.far - D) / (this.far * 0.12); if (this.thin) grow = Math.min(grow, (share * (1.15 - 0.6 * D / this.far) - (i * 0.618034) % 1) * 8); if (grow <= 0) continue; // small plants grow in and out, they never pop
       const e = (D + h * 0.3) * near, old = this.lv[i]; let v = 0; while (v < L.length - 1 && e >= L[v].to) v++; if (old >= 0 && v === old + 1 && e < L[old].to * 1.08) v = old; else if (old >= 0 && v === old - 1 && e > L[v].to * 0.94) v = old; this.lv[i] = v; // a plant near the limit keeps its form
       const l = L[v], o = i * 16, a = l.meshes[0].instanceMatrix.array, t = l.k * 16; if (t >= a.length) continue; l.k++; for (let c = 0; c < 16; c++) a[t + c] = this.mat[o + c]; if (grow < 1) for (let c = 0; c < 11; c++) a[t + c] *= grow;
@@ -158,7 +158,6 @@ function tuft(rng, count, h, w, spread, dark, light, rows = 4) {
 // is (x, z) somewhere trees should keep clear of?
 const open = (d, side, z) => (side > 0 && z > PADDY.z0 - 4 && z < PADDY.z1 + 4 && d < PADDY.far + 3) || (side > 0 && Math.abs(z - 90) < 16 && d > 14 && d < 52) || (side < 0 && Math.abs(z) < W.wallZ + 6 && d < 5) || cleared(d, side, z);
 
-export function buildFlora(world) { for (const _ of plant(world)); }
 // up: the upper river. It grows from the same trees and plants, a step at a time while the game goes on (see upper.js).
 export function* plant(world, up = false) {
   const rng = up ? mulberry32(2311) : world.rng, half = up ? 800 : RIVER.length / 2 + 60, mid = up ? 1560 : 0, K = world.kit = world.kit || {}, keep = (k, make) => K[k] || (K[k] = make());

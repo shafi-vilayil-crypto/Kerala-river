@@ -21,13 +21,15 @@ export const QUALITY = { // part of the screen's width drawn each frame (the res
 export const LEVELS = Object.keys(QUALITY);
 
 export class Pipeline {
-  constructor(renderer, scene, camera, water) {
+  constructor(renderer, scene, camera, water, quality = 'high', device = {}) {
+    this.device = device;
     Object.assign(this, { renderer, scene, camera, water });
     renderer.autoClear = false; renderer.info.autoReset = false;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.mirrorCam = new THREE.PerspectiveCamera();
     this.quadScene = new THREE.Scene(); this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.quadScene.add(this.quad);
+    scene.matrixWorldAutoUpdate = false; // done once a frame in render(), not once a pass
     this.fade = 0; // black-out used by the nest scene
 
     // How much of the sky each spot can see: look around it in the depth picture and count what rises above its own
@@ -109,7 +111,7 @@ export class Pipeline {
         c = pow(max(c, 0.0), vec3(1.0 / 2.2)); c += (rnd(gl_FragCoord.xy + fract(uTime) * 91.0) - 0.5) * 0.005;
         gl_FragColor = vec4(c, 1.0);
       }`, { tFrame: { value: null }, tGlow: { value: null }, tShaft: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uUnder: U.uUnder, uTime: U.uTime, uLevel: U.uLevel, uLens: U.uLens, uInv: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uDark: { value: 0 }, uFade: { value: 0 }, uWarm: { value: 0.5 } });
-    this.setQuality('high');
+    this.setQuality(quality);
   }
 
   setQuality(name) {
@@ -119,20 +121,20 @@ export class Pipeline {
 
   fit() {
     const w = window.innerWidth, h = window.innerHeight;
-    const most = window.matchMedia && matchMedia('(pointer: coarse)').matches ? 2.1e6 : 3.3e6, full = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(most / Math.max(w * h, 1))); // the canvas keeps one size; only the picture behind it changes
+    const most = this.device.touch ? this.device.weak ? 1.35e6 : 2.1e6 : 3.3e6, full = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(most / Math.max(w * h, 1))); // the canvas keeps one size; only the picture behind it changes
     if (this.cw !== w || this.ch !== h || this.cr !== full) { this.cw = w; this.ch = h; this.cr = full; this.renderer.setPixelRatio(full); this.renderer.setSize(w, h, false); } const k = full * Math.min(1, this.q.scale * Math.max(1, 1.25 / full)); this.resize(w * k, h * k); // small screens keep more of their pixels
   }
 
   resize(w, h) {
-    const W = Math.max(2, Math.round(w)), H = Math.max(2, Math.round(h)), half = { type: THREE.HalfFloatType };
+    const W = Math.max(2, Math.round(w)), H = Math.max(2, Math.round(h)), half = { type: THREE.HalfFloatType }, slim = this.renderer.extensions.has('EXT_color_buffer_float') ? { ...half, format: 'RGB', internalFormat: 'R11F_G11F_B10F' } : half; // slim: half the memory to move, for the pictures that are blurred or rippled anyway
     for (const k of ['sceneRT', 'mirrorRT', 'frameRT', 'softRT', 'tmpRT', 'glowRT', 'shaftRT', 'shadeRT', 'calmRT']) if (this[k]) { if (this[k].depthTexture) this[k].depthTexture.dispose(); this[k].dispose(); }
     this.sceneRT = new THREE.WebGLRenderTarget(W, H, { ...half, samples: this.q.samples, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) });
     this.frameRT = new THREE.WebGLRenderTarget(W, H, { ...half, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) });
-    this.mirrorRT = new THREE.WebGLRenderTarget(Math.ceil(W * this.q.mirror), Math.ceil(H * this.q.mirror), { ...half, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    this.mirrorRT = new THREE.WebGLRenderTarget(Math.ceil(W * this.q.mirror), Math.ceil(H * this.q.mirror), { ...slim, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     for (const k of ['shadeRT', 'calmRT']) this[k] = new THREE.WebGLRenderTarget(Math.ceil(W / 2), Math.ceil(H / 2), { type: THREE.HalfFloatType, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
     const qw = Math.ceil(W / 4), qh = Math.ceil(H / 4);
-    for (const k of ['softRT', 'tmpRT', 'glowRT', 'shaftRT']) this[k] = new THREE.WebGLRenderTarget(qw, qh, { ...half, depthBuffer: false });
-    const s = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.W = W; this.H = H; this.outW = s.x; this.outH = s.y; this.steady.uniforms.uIn.value.set(1 / W, 1 / H); this.steady.uniforms.uPx.value.set(1 / s.x, 1 / s.y); this.final.uniforms.uRes.value.copy(s);
+    for (const k of ['softRT', 'tmpRT', 'glowRT', 'shaftRT']) this[k] = new THREE.WebGLRenderTarget(qw, qh, { ...slim, depthBuffer: false });
+    this.lastMirror = null; const s = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.W = W; this.H = H; this.outW = s.x; this.outH = s.y; this.steady.uniforms.uIn.value.set(1 / W, 1 / H); this.steady.uniforms.uPx.value.set(1 / s.x, 1 / s.y); this.final.uniforms.uRes.value.copy(s);
   }
 
   draw(mat, target) { this.quad.material = mat; this.renderer.setRenderTarget(target); this.renderer.render(this.quadScene, this.quadCam); }
@@ -154,16 +156,18 @@ export class Pipeline {
 
   render(warm) {
     const r = this.renderer, cam = this.camera, under = U.uUnder.value > 0.5;
-    r.info.reset(); cam.updateMatrixWorld(); const st = this.steady.uniforms, P = cam.projectionMatrix, jump = cam.position.distanceToSquared(this.wasAt) > 16; if (!under) this.mirror();
+    r.info.reset(); cam.updateMatrixWorld(); for (const o of this.scene.children) if (o.visible || o.userData.always) o.updateMatrixWorld(); const st = this.steady.uniforms, P = cam.projectionMatrix, jump = cam.position.distanceToSquared(this.wasAt) > 16;
+    // The mirror picture is laid on the water by the place it was taken from, so below the best quality every second one is enough, unless the view swings round.
+    const e = cam.matrixWorld.elements, L = this.lastMirror, swing = L ? 1 - (e[8] * L.x + e[9] * L.y + e[10] * L.z) : 1, reflect = !under && (this.quality === 'high' || jump || swing > 0.002 || this.n % 2 === 0); if (reflect) { this.mirror(); this.lastMirror = (L || new THREE.Vector3()).set(e[8], e[9], e[10]); }
     st.uPrev.value.copy(st.uCur.value); st.uCur.value.multiplyMatrices(P, cam.matrixWorldInverse); const halton = (i, b) => { let f = 1, v = 0; while (i > 0) { f /= b; v += f * (i % b); i = Math.floor(i / b); } return v - 0.5; }, step = (this.n || 0) % 16 + 1, p8 = P.elements[8], p9 = P.elements[9]; U.uDither.value = step * 0.618034 % 1;
     st.uJit.value.set(halton(step, 2), halton(step, 3)); P.elements[8] += st.uJit.value.x * 2 / this.W; P.elements[9] += st.uJit.value.y * 2 / this.H; cam.projectionMatrixInverse.copy(P).invert(); st.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
     // 1
-    this.n = (this.n || 0) + 1; r.shadowMap.autoUpdate = this.n % 2 === 0; // every other frame is enough
+    this.n = (this.n || 0) + 1; r.shadowMap.autoUpdate = this.n % 2 === 0; // every other frame is enough, and never the one that draws the mirror
     if (this.n < 3) r.shadowMap.autoUpdate = true; const world = () => { cam.layers.set(0); cam.layers.enable(2); cam.layers.enable(3); }; world();
     r.setRenderTarget(this.sceneRT); r.clear(); r.render(this.scene, cam);
     r.shadowMap.autoUpdate = false;
     // 2 (layer 2, the small plants, is left out; layer 3, the detailed ones, is swapped for the simple ones in layer 4)
-    const lens = U.uLens.value.w; if (!under) { U.uLens.value.w = 0; this.mirrorCam.layers.set(0); this.mirrorCam.layers.enable(4); r.setRenderTarget(this.mirrorRT); r.clear(); r.render(this.scene, this.mirrorCam); U.uLens.value.w = lens; }
+    const lens = U.uLens.value.w; if (reflect) { U.uLens.value.w = 0; this.mirrorCam.layers.set(0); this.mirrorCam.layers.enable(4); r.setRenderTarget(this.mirrorRT); r.clear(); r.render(this.scene, this.mirrorCam); U.uLens.value.w = lens; }
     // 3
     this.shadeOn.value = this.q.shade && !this.plain ? 1 : 0; const hw = this.shadeRT.width, hh = this.shadeRT.height;
     if (this.shadeOn.value) {

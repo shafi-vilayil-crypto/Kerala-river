@@ -12,6 +12,7 @@ import { Bird } from './bird.js';
 import { Creatures } from './creatures.js';
 import { U } from './materials.js';
 import { Pipeline, LEVELS } from './render.js';
+import { breath, device, firstQuality, keepQuality, pace, twins, warm } from './ready.js';
 import { loadAssets, sharpen } from './assets.js';
 import { Net, keep } from './net.js';
 import { door } from './door.js';
@@ -85,8 +86,9 @@ const W = CONFIG.world, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const LOBBY = [{ a: 0.75, d: 1.05, h: 0.12, side: 0.32, y: 0.02, drop: 0.26, sway: 0.35 }, { a: 3.2, d: 1.8, h: -0.18, side: 0.62, y: 0.2, drop: 0.42, sway: 0.1 }, { a: 3.7, d: 2.7, h: 0.7, side: 0.95, y: 0.08, drop: 0.7, sway: 0.12 }];
 
 class Game {
-  constructor(renderer) {
-    this.renderer = renderer;
+  constructor(renderer) { this.renderer = renderer; this.device = device(renderer); }
+  // The whole river, in short steps (see ready.js), so that a slow phone does not stand still while it grows.
+  *grow() {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 2200);
 
@@ -94,19 +96,19 @@ class Game {
     this.levels = { river: 50, rain: 50, wild: 50, rest: 50, voice: 100 }; const kept = keep.read('sound', {}); for (const k in this.levels) if (Number.isFinite(kept[k])) this.levels[k] = clamp(kept[k], 0, 100);
     this.fx = new AudioFx(this.levels);
     this.hud = new HUD();
-    this.world = new World(this.scene, this.renderer);
+    yield; this.world = new World(this.scene, this.renderer); yield* this.world.grow();
     this.perches = new Perches(this.world); this.skill = new Skill(); this.camRoom = 1; this.look = { on: false, yaw: 0, pitch: 0, moved: 0 };
-    this.water = new Water(this.scene);
-    this.particles = new Particles(this.scene);
-    this.bird = new Bird(this.scene);
-    this.creatures = new Creatures(this.scene, this.world, this.water);
-    this.pipeline = new Pipeline(this.renderer, this.scene, this.camera, this.water);
+    yield; this.water = new Water(this.scene);
+    this.particles = new Particles(this.scene); yield;
+    this.bird = new Bird(this.scene); yield;
+    this.creatures = new Creatures(this.scene, this.world, this.water); yield;
+    this.pipeline = new Pipeline(this.renderer, this.scene, this.camera, this.water, firstQuality(this.device, LEVELS), this.device); yield;
 
-    this.home = new NestLife(this); this.camDir = new THREE.Vector3(0, 0, 1); this.camYaw = 0; this.camPitch = 0; this.camBack = 1.4; this.camUp = 0.5; this.inside = 0; this.frameMs = 16; this.slowFrames = 0;
+    this.home = new NestLife(this); this.camDir = new THREE.Vector3(0, 0, 1); this.camYaw = 0; this.camPitch = 0; this.camBack = 1.4; this.camUp = 0.5; this.inside = 0; this.frameMs = 16;
     this.view = VIEWS.includes(keep.read('view', '')) ? keep.read('view', '') : 'bird'; this.eyes = new Eyes(this.scene, this.bird.look); this.friends = new Map(); this.flock = [this.bird]; this.pings = []; this.team = { score: 0, seasons: 0, members: [] };
-    this.litter = new Litter(this.world); this.twigs = new Twigs(this.world); this.hyacinth = new Hyacinth(this.world); this.wind = new Wind(this.scene || this.world.scene); this.deep = new Deep(this.world, (k) => [this.creatures.held[k] || this.creatures.held.paral, this.creatures.mat]); this.fishers = new Fishers(this.world, (k) => [this.creatures.held[k], this.creatures.mat]); this.outfalls = new Outfalls(this.world); this.eagle = new Eagle(this.world); this.farm = new Farm(this.world, this.creatures); this.chakara = new Chakara(this.world, this.creatures); this.bird.gulpFx = this.fx; this.mate = new Mate(this.scene, this.world); this.young = new Fledgling(this.scene); this.journal = new Journal(this); this.net = new Net(this.wires());
+    yield; this.litter = new Litter(this.world); yield; this.twigs = new Twigs(this.world); yield; this.hyacinth = new Hyacinth(this.world); yield; this.wind = new Wind(this.scene || this.world.scene); this.deep = new Deep(this.world, (k) => [this.creatures.held[k] || this.creatures.held.paral, this.creatures.mat]); yield; this.fishers = new Fishers(this.world, (k) => [this.creatures.held[k], this.creatures.mat]); yield; this.outfalls = new Outfalls(this.world); this.eagle = new Eagle(this.world); yield; this.farm = new Farm(this.world, this.creatures); yield; this.chakara = new Chakara(this.world, this.creatures); this.bird.gulpFx = this.fx; yield; this.mate = new Mate(this.scene, this.world); yield; this.young = new Fledgling(this.scene); yield; this.journal = new Journal(this); this.net = new Net(this.wires());
     this.voice = new Voice({ send: (d, to) => this.net.send(to ? { t: 'v', to, d } : { t: 'v', d }), sound: (ids, b) => this.net.sendSound(ids, b), ctx: () => this.fx.ctx, changed: (soft) => { this.fx.duck(this.voice.someone || (!this.voice.free && this.voice.live)); this.hud.voice(this, soft); }, trouble: (id) => this.toast(`Voice could not reach ${this.nameOf(id)}. Some networks block it; the calls still work.`, '#ffd27a') }); this.spots = new Spots(this); this.upper = new Upper(this); this.story = new Story(this);
-    this.voice.loud(this.levels.voice / 100); this.voice.free = keep.read('talk', '') === 'open'; this.reset(); this.story.load(keep.read('season', null)); this.story.of = keep.read('seasonOf', null); this.state = 'title'; this.phone = new Phone(this); this.hud.wire(this); this.hud.showTitle(); this.refreshBoard();
+    yield; this.voice.loud(this.levels.voice / 100); this.voice.free = keep.read('talk', '') === 'open'; this.reset(); this.story.load(keep.read('season', null)); this.story.of = keep.read('seasonOf', null); this.state = 'title'; this.phone = new Phone(this); this.hud.wire(this); this.hud.showTitle(); this.refreshBoard();
     window.addEventListener('blur', () => this.voice.hold(false)); // a held key would stay down behind another window; an open call goes on until the page is hidden
     document.addEventListener('visibilitychange', () => { this.voice.rest(document.hidden || this.state === 'title'); this.net.send({ t: 'away', v: document.hidden }); this.last = performance.now(); });
     for (const e of ['click', 'touchend', 'keydown']) window.addEventListener(e, () => this.fx.resume(), { passive: true }); // a browser may keep the sound back until the next touch
@@ -114,8 +116,10 @@ class Game {
     window.addEventListener('resize', () => this.resize());
     this.last = performance.now();
     this.wall = 0; this.newer = fresh(); this.words = new Words(this); this.watchPicture(); this.pad = new Pad(this); this.first = new First(this); this.stars = new Stars(this); document.getElementById('padButton').addEventListener('click', () => this.pad.open());
-    requestAnimationFrame((t) => this.loop(t));
+    twins(this.scene); yield;
   }
+  // Everything is there: let the card prepare itself, then let the river run.
+  async wake() { this.update(1 / 60); await breath(); await warm(this); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t)); }
 
   sit() {
     const perch = this.world.perches.find((p) => p.snag) || this.world.perches[0], at = perch.pos.clone(); at.y += 0.12;
@@ -306,6 +310,7 @@ class Game {
   slowmo(scale, seconds) { this.timeScale = Math.min(this.timeScale, scale); this.slow = seconds; }
 
   loop(ts) {
+    if (this.device.touch && ts - this.last < 10) { requestAnimationFrame((t) => this.loop(t)); return; } // a 120 Hz phone would only get hot, and then slow
     const ms = Math.max(ts - this.last, 0), raw = Math.min(ms / 1000, 1 / 30); this.watchSpeed(ms);
     this.last = ts; this.wall += raw;
     requestAnimationFrame((t) => this.loop(t)); // asked for first, so that a mistake in one frame cannot stop the river
@@ -324,12 +329,20 @@ class Game {
     this.particles.uPx.value = this.world.flyPx.value = this.pipeline.H / (2 * Math.tan(this.camera.fov * Math.PI / 360));
     p.focus.copy(this.bird.group.position); p.render(nest ? 0.6 : this.warm);
   }
-  // Step the picture quality down, one step at a time, while the machine cannot keep up. The canvas itself never
-  // changes size and old frames carry over, so a step does not show. It never climbs back by itself: no see-saw.
+  // Step the picture quality down while the machine cannot keep up. The canvas itself never changes size and old frames
+  // carry over, so a step does not show. Then see whether it helped: if two steps brought nothing, the graphics card was
+  // not what held things up, and the finer picture comes back.
   watchSpeed(ms) {
     if (ms > 250 || this.fixedQuality || document.hidden || this.bird.floating) return; // the split view is short and heavier: it must not lower the picture for good
-    const p = this.pipeline; this.frameMs = lerp(this.frameMs, ms, 0.05); this.slowFrames = this.frameMs > 21 ? this.slowFrames + 1 : 0;
-    if (this.slowFrames > 75 && p.quality !== 'low') { this.slowFrames = -60; p.setQuality(LEVELS[Math.min(LEVELS.length - 1, LEVELS.indexOf(p.quality) + (this.frameMs > 45 ? 2 : 1))]); }
+    const p = this.pipeline, W = this.watch = this.watch || { slow: 0, from: null, ms: 0, n: 0, rest: 0 }, at = LEVELS.indexOf(p.quality), m = this.frameMs = lerp(this.frameMs, Math.min(ms, 100), 0.05), go = (i) => { p.setQuality(LEVELS[i]); W.slow = m > 30 ? -30 : -60; };
+    W.slow = m > 21 ? W.slow + 1 : Math.min(W.slow, 0); if (this.wall < W.rest) return;
+    if (W.from !== null && ++W.n >= 90) {
+      if (m < W.ms * 0.92 || m <= 21) { W.from = null; keepQuality(p.quality); }
+      else if (W.steps < 2 && at < LEVELS.length - 1) { W.steps++; W.n = 0; go(at + 1); }
+      else { go(W.from); W.from = null; W.rest = this.wall + 90; }
+      return;
+    }
+    if (W.from === null && at < LEVELS.length - 1 && W.slow > (m > 45 ? 15 : m > 30 ? 35 : 75)) { Object.assign(W, { from: at, ms: m, n: 0, steps: 1 }); go(Math.min(LEVELS.length - 1, at + (m > 45 ? 2 : 1))); } // the slower it goes, the sooner
   }
 
   update(raw) {
@@ -499,6 +512,10 @@ class Game {
 }
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: location.search.includes('debug') });
+renderer.debug.checkShaderErrors = !document.querySelector('meta[name="version"]'); // asking each program whether it is well makes everybody wait: only while building the game
+const STEPS = 100; // about how many the plan above has, for the percentage
 loadAssets(renderer, (k) => door.progress(k))
-  .then(() => new Promise((r) => setTimeout(r, 30)), (e) => { door.lost(); throw e; }).then(() => { window.game = new Game(renderer); door.open(window.game); setTimeout(() => sharpen(renderer), 2500); })
+  .then(() => new Promise((r) => setTimeout(r, 30)), (e) => { door.lost(); throw e; }).then(async () => {
+    const g = new Game(renderer); await pace(g.grow(), (n) => door.growing(n / STEPS)); await g.wake(); window.game = g; door.open(g); setTimeout(() => sharpen(renderer, () => g.pipeline.quality === 'low' || g.pipeline.quality === 'light' && g.device.weak), 2500);
+  })
   .catch((e) => { console.error(e); door.broken('The river could not start on this device. Please refresh the page.'); });

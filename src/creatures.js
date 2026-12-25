@@ -143,7 +143,7 @@ export class Creatures {
     this.fish = []; this.schools = [];
     this.geos = {}; this.held = {}; this.inst = {}; this.mat = surface({ vertexColors: true, roughness: 0.28, metalness: 0.35, detail: 0.15, scale: 40, bump: 0.001, envMapIntensity: 1.2 });
     for (const [k, f] of Object.entries(FISH)) { if (f.prawn) { this.geos[k] = this.held[k] = prawnGeometry(); this.inst[k] = new THREE.InstancedMesh(this.geos[k], this.mat, 48); this.inst[k].count = 0; continue; } this.geos[k] = fishGeometry(f.len, f.tall, ...f.look); this.held[k] = fishGeometry(Math.max(f.len, 0.24), Math.max(f.tall, 0.028), ...f.look, 0.75); this.inst[k] = new THREE.InstancedMesh(this.geos[k], this.mat, k === 'paral' ? 620 : 130); }
-    for (const m of Object.values(this.inst)) { m.frustumCulled = false; m.setColorAt(0, WELL); scene.add(m); }
+    for (const m of Object.values(this.inst)) { m.frustumCulled = false; m.layers.set(2); m.setColorAt(0, WELL); scene.add(m); } // layer 2: under water there is nothing for the mirror to see
     this.dummy = new THREE.Object3D();
     this.waders = [['heron', 62, 1], ['egret', -34, 1], ['egret', 118, -1], ['heron', -190, -1], ['stork', 196, 1], ['egret', -300, 1], ['heron', 455, 1], ['stork', -540, -1]].map(([k, z, side]) => new Wader(scene, k, z, side));
     { const t = today(Date.now()); if (t.visitor === 'crane' || t.visitor === 'stork' || t.visitor === 'egret') this.waders.push(new Wader(scene, t.visitor, t.z, 1, { visitor: true })); } // today's visitor
@@ -196,14 +196,15 @@ export class Creatures {
     this.crabs.update(dt, game.flock, game); this.snakes.update(dt, game.flock, game);
     for (const f of this.frogs) f.update(dt, bird, water, game);
     this.dragonflies.update(dt, bird, game.time, game.camera.position);
-    this.render();
+    this.render(game.camera);
   }
 
-  render() {
+  render(cam) {
+    const e = cam.matrixWorld.elements;
     const counts = {}; for (const k of Object.keys(FISH)) counts[k] = 0;
     const d = this.dummy, target = new THREE.Vector3();
     for (const f of this.fish) {
-      if (f.absent) continue; const m = this.inst[f.kind];
+      if (f.absent) continue; const m = this.inst[f.kind]; { const x = f.pos.x - e[12], y = f.pos.y - e[13], z = f.pos.z - e[14], q = x * x + y * y + z * z; if (q > 3600 || q > 9 && x * e[8] + y * e[9] + z * e[10] > 0) continue; } // too far off, or behind you
       d.position.copy(f.pos);
       target.copy(f.pos).add(f.vel.lengthSq() > 0.0001 ? f.vel : tmp.set(0, 0, 1)); if (counts[f.kind] >= m.instanceMatrix.count) continue;
       d.lookAt(target);

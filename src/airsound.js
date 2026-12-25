@@ -1,6 +1,7 @@
 // The living sounds of the banks: small birds in the morning, jackals and dogs far off at dusk, crickets and
 // cheeveedu (cicadas) at night. And what a factory does to all of it: the birds fall silent, and a low machine
 // is left. Every voice is worked out here from pitch curves; there are no recordings.
+import { make } from './soundmaker.js';
 import { clamp, smoothstep } from './util.js';
 
 const TAU = Math.PI * 2, R = (a, b) => a + Math.random() * (b - a), P = (l) => l[Math.floor(Math.random() * l.length)];
@@ -58,10 +59,9 @@ export class AirSound {
     // near voices go straight out, far ones through leaves and distance
     this.far = this.c.createBiquadFilter(); this.far.type = 'lowpass'; this.far.frequency.value = 1500; this.far.connect(out); this.echo = this.c.createConvolver(); const n = Math.round(this.c.sampleRate * 2.2), b = this.c.createBuffer(2, n, this.c.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); for (let j = 0; j < n; j++) d[j] = (Math.random() * 2 - 1) * (1 - j / n) ** 3 * (j < 900 ? 0 : 1); } this.echo.buffer = b; const wet = this.c.createGain(); wet.gain.value = 0.10; this.echo.connect(wet); wet.connect(this.far);
   }
-  async fill() { // the loops, made in small steps so that the game never waits
-    for (const [k, make, o] of [['crickets', crickets, { seconds: 13, rate: 24000 }], ['cicadas', cicadas, { seconds: 17, rate: 24000 }], ['machine', machine, { seconds: 8, rate: 16000 }]]) {
-      let out, t = performance.now(); for (const v of make(o)) { if (v) out = v; if (performance.now() - t > 4) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } }
-      const b = this.c.createBuffer(2, out[0].length, o.rate), s = this.c.createBufferSource(), g = this.c.createGain(); out.forEach((d, i) => b.copyToChannel(d, i)); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(this.out); s.start(0, Math.random() * 5); this.g[k] = g;
+  async fill() { // the loops, made beside the game, see soundmaker.js
+    for (const [k, gen, o] of [['crickets', crickets, { seconds: 13, rate: 24000 }], ['cicadas', cicadas, { seconds: 17, rate: 24000 }], ['machine', machine, { seconds: 8, rate: 16000 }]]) {
+      const out = await make(gen, o), b = this.c.createBuffer(2, out[0].length, o.rate), s = this.c.createBufferSource(), g = this.c.createGain(); out.forEach((d, i) => b.copyToChannel(d, i)); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(this.out); s.start(0, Math.random() * 5); this.g[k] = g;
     }
   }
   sing(notes, loud, { far = false, pan = R(-0.8, 0.8), type = 'sine', wave = 0 } = {}) {

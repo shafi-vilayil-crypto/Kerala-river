@@ -235,7 +235,7 @@ export class Plumage {
     for (const side of [1, -1]) for (let g = 0; g < 5; g++) {
       const geo = flat.clone(), mat = cloth(stiff, g ? { veil: 1, transparent: true, depthWrite: false, alphaTest: 0 } : { veil: 0 }), m = new THREE.Mesh(geo, mat); m.scale.x = side; m.position.set(side * 0.040, 0.030, 0.070); m.frustumCulled = false; m.castShadow = g === 0; m.receiveShadow = true; if (g) { m.layers.set(1); m.renderOrder = 12; } group.add(m); this.wings.push({ m, geo, mat, side, g });
     }
-    this.curve = Array.from({ length: 33 }, () => [0, 0, 0]); this.K = {}; this.at3 = [0, 0, 0];
+    this.curve = new Float64Array(33 * 4); this.K = {}; this.at3 = [0, 0, 0];
 
     // tail: twelve blue feathers on one hinge, stacked from the middle outward
     const F = new Feathers(), tc = web(col(0x0f82c4), col(0x0a4f8e), col(0x083058)); F.add((s, q) => ({ p: V(q * lerp(0.006, 0.0135, Math.pow(s, 0.6)), 0.0025 * (1 - q * q) - 0.006 * s * s, -0.138 * s), n: V(q * 0.3, 1, 0).normalize() }), tc, 7, 0.5);
@@ -263,14 +263,14 @@ export class Plumage {
   // half; twist pitches the whole wing; flex bends the feather tips with the air; slot turns each feather on its shaft.
   bend(w, o, size) {
     const C = this.curve, n = 32, ds = SPAN / n, F = this.plan, K = bones(o.reach, o.fan, this.K), A = this.at3; let x = 0, y = 0;
-    for (let i = 0; i <= n; i++) { const s = i / n, a = o.lift + o.hand * smoothstep(0.25, 0.95, s); C[i][0] = x; C[i][1] = y; C[i][2] = a; x += Math.cos(a) * ds; y += Math.sin(a) * ds; }
-    const p = w.geo.attributes.position.array, m = w.geo.attributes.normal.array, cs = Math.cos(o.sweep), sn = Math.sin(o.sweep), { l, w: wd, h, s: along1, n: N } = F, twist = Math.sin(o.twist);
+    for (let i = 0; i <= n; i++) { const s = i / n, a = o.lift + o.hand * smoothstep(0.25, 0.95, s), c = Math.cos(a), t = Math.sin(a), j = i * 4; C[j] = x; C[j + 1] = y; C[j + 2] = c; C[j + 3] = t; x += c * ds; y += t * ds; }
+    const p = w.geo.attributes.position.array, m = w.geo.attributes.normal.array, cs = Math.cos(o.sweep), sn = Math.sin(o.sweep), { l, w: wd, h, s: along1, n: N } = F, twist = Math.sin(o.twist), per = n / SPAN, bit = 0.75 / n;
     for (const q of F.parts) {
       along(K, q.u, A); const x0 = A[0] * cs + A[1] * sn, z0 = A[1] * cs - A[0] * sn, a = A[2] - o.sweep + q.alula * o.thumb * 0.25, dx = Math.cos(a), dz = Math.sin(a), turn = Math.sin(o.slot * q.slot), rise = o.flex * q.flex, th = q.alula * o.thumb * 0.03;
       for (let v = q.from; v < q.to; v++) {
-        const L = l[v], W = wd[v], sv = along1[v], X = x0 + dx * L - dz * W, Z = z0 + dz * L + dx * W, f = Math.min(Math.max(X, 0) / SPAN, 1) * n, k = Math.min(f | 0, n - 1), t = f - k, U = C[k], V2 = C[k + 1], an = U[2] + (V2[2] - U[2]) * t, c = Math.cos(an), s = Math.sin(an);
-        const q2 = h[v] + W * turn + rise * sv * sv * 0.05 + th * sv + twist * (0.02 - Z) * (0.45 + 0.75 * f / n), over = X < 0 ? X * 0.25 : 0, i = v * 3; // nothing reaches in over the back
-        p[i] = (U[0] + (V2[0] - U[0]) * t - s * q2 + over) * size; p[i + 1] = (U[1] + (V2[1] - U[1]) * t + c * q2) * size; p[i + 2] = Z * size;
+        const L = l[v], W = wd[v], sv = along1[v], X = x0 + dx * L - dz * W, Z = z0 + dz * L + dx * W, f = X <= 0 ? 0 : X >= SPAN ? n : X * per, k = f >= n - 1 ? n - 1 : f | 0, t = f - k, j = k * 4, c = C[j + 2] + (C[j + 6] - C[j + 2]) * t, s = C[j + 3] + (C[j + 7] - C[j + 3]) * t; // between two places so close, the straight line will do
+        const q2 = h[v] + W * turn + rise * sv * sv * 0.05 + th * sv + twist * (0.02 - Z) * (0.45 + bit * f), over = X < 0 ? X * 0.25 : 0, i = v * 3; // nothing reaches in over the back
+        p[i] = (C[j] + (C[j + 4] - C[j]) * t - s * q2 + over) * size; p[i + 1] = (C[j + 1] + (C[j + 5] - C[j + 1]) * t + c * q2) * size; p[i + 2] = Z * size;
         const na = N[i], ny = N[i + 1], nl = N[i + 2], nx = dx * nl - dz * na; m[i] = nx * c - ny * s; m[i + 1] = nx * s + ny * c; m[i + 2] = dz * nl + dx * na + twist * 0.8;
       }
     }

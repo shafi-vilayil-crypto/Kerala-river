@@ -1,5 +1,6 @@
 // Every sound is worked out here, with no audio files, so there is nothing to license or load.
 import { murmur, WATER } from './watersound.js';
+import { make } from './soundmaker.js';
 import { AirSound } from './airsound.js';
 import { RainSound } from './rainsound.js';
 import { clamp } from './util.js';
@@ -28,12 +29,11 @@ export class AudioFx {
     } catch (e) { this.ctx = null; }
   }
 
-  // The river's three voices are worked out in small steps while the first seconds go by.
+  // The river's three voices are worked out beside the game while the first seconds go by.
   async fillRiver() {
-    const c = this.ctx, wait = () => new Promise((r) => setTimeout(r, 0)), play = (buffer, speed, to) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.loop = true; s.playbackRate.value = speed; g.gain.value = 0; s.connect(g); g.connect(to); s.start(0, Math.random() * buffer.duration); return { g, s }; };
+    const c = this.ctx, play = (buffer, speed, to) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.loop = true; s.playbackRate.value = speed; g.gain.value = 0; s.connect(g); g.connect(to); s.start(0, Math.random() * buffer.duration); return { g, s }; };
     for (const k of ['brook', 'deep', 'drops']) {
-      let out, t = performance.now(); for (const v of murmur(WATER[k])) { if (v) out = v; if (performance.now() - t > 4) { await wait(); t = performance.now(); } }
-      const b = c.createBuffer(2, out[0].length, WATER[k].rate); out.forEach((d, i) => b.copyToChannel(d, i)); this.water[k] = play(b, 1, this.stream);
+      const out = await make(murmur, WATER[k]), b = c.createBuffer(2, out[0].length, WATER[k].rate); out.forEach((d, i) => b.copyToChannel(d, i)); this.water[k] = play(b, 1, this.stream);
     }
   }
   // the river steps back while a friend is talking

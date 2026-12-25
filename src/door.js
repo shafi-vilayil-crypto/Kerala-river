@@ -45,11 +45,12 @@ class Door {
     $('loading').hidden = !!this.game && !window.intro?.on;
   }
   progress(k) { this.share = k; this.bar(); }
-  // One honest number for the whole wait: the code files first, then pictures and models; the last bit is the forest growing.
+  growing(k) { this.grown = Math.min(k, 1); this.bar(); }
+  // One honest number for the whole wait: the code files first, then pictures and models; then the forest growing.
   bar() {
     if (this.gone || this.game) return clearInterval(this.code); this.code ||= setInterval(() => this.bar(), 200);
     const all = document.querySelectorAll('link[rel=modulepreload][href^="src/"]').length, got = this.share ? 1 : all ? Math.min(1, performance.getEntriesByType('resource').filter((e) => e.name.includes('/src/')).length / all) : 0;
-    const n = Math.max(this.shown || 0, Math.round(25 * got + 70 * this.share)); if (n === this.shown) return; this.shown = n; const L = $('loading');
+    const n = Math.max(this.shown || 0, Math.round(25 * got + 55 * this.share + 18 * (this.grown || 0))); if (n === this.shown) return; this.shown = n; const L = $('loading');
     L.setAttribute('aria-valuenow', n); L.children[0].textContent = this.share < 1 ? 'Loading the river' : 'Growing the forest'; L.children[1].textContent = `${n}%`; L.querySelector('i').style.width = `${n}%`; if (this.choice) this.draw();
   }
   press() {

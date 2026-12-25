@@ -108,7 +108,7 @@ class WaderModel {
     this.pts = POSE.rest.p.map((p) => [...p]); this.tip = 0.1; this.setNeck();
   }
   // slide the neck toward a named shape
-  neckTo(name, rate, dt) { const P = POSE[name], k = 1 - Math.exp(-rate * dt), L = this.B.S.neckLen; P.p.forEach((q, i) => { this.pts[i][0] += (q[0] * (i > 1 ? L : 1) - this.pts[i][0]) * k; this.pts[i][1] += (q[1] - this.pts[i][1]) * k; }); this.tip += (P.head - this.tip) * k; }
+  neckTo(name, rate, dt) { const P = POSE[name], k = 1 - Math.exp(-rate * dt), L = this.B.S.neckLen; P.p.forEach((q, i) => { const a = (q[0] * (i > 1 ? L : 1) - this.pts[i][0]) * k, b = (q[1] - this.pts[i][1]) * k; this.pts[i][0] += a; this.pts[i][1] += b; this.moved = (this.moved || 0) + Math.abs(a) + Math.abs(b); }); this.tip += (P.head - this.tip) * k; }
   setNeck() {
     const P = this.pts, n = 24, C = this.curve || (this.curve = Array.from({ length: n + 1 }, () => [0, 0, 0, 0])), N = this.B.neck, S = this.B.S, pos = this.neck.geometry.attributes.position.array, nor = this.neck.geometry.attributes.normal.array;
     const at = (f, c) => { const i = Math.min(Math.floor(f), 3), t = f - i, a = P[Math.max(i - 1, 0)][c], b = P[i][c], d = P[i + 1][c], e = P[Math.min(i + 2, 4)][c]; return b + 0.5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a))); };
@@ -172,7 +172,7 @@ export class Wader {
   show(dt, birds, game) {
     const p = this.pos, M = this.model, walk = this.walking || 0, d = birds[0].pos.distanceTo(p); if (d < 16) game.seen(this.kind);
     const fly = this.state === 'fly'; let da = this.aim - this.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); this.yaw += da * (1 - Math.exp(-(fly ? 3 : this.state === 'strike' ? 14 : 1.6) * dt)); this.open = approach(this.open, fly ? 1 : 0, 5, dt); this.beat += dt * (fly ? (this.vel.y > 0.4 ? 7.5 : 5) : 0);
-    M.wingsAt(this.open, (Math.sin(this.beat) * 0.52 + 0.10) * this.open, (Math.sin(this.beat - 0.9) * 0.42 - 0.08) * this.open); M.neckTo(this.neck, this.state === 'strike' ? 16 : 2.6, dt); if (d < 60) M.setNeck();
+    M.wingsAt(this.open, (Math.sin(this.beat) * 0.52 + 0.10) * this.open, (Math.sin(this.beat - 0.9) * 0.42 - 0.08) * this.open); M.neckTo(this.neck, this.state === 'strike' ? 16 : 2.6, dt); if (d < 60 && M.moved > 0.0012 && (d < 12 || (this.odd = !this.odd))) { M.moved = 0; M.setNeck(); } // a bird that stands still costs nothing
     const tilt = fly ? -0.05 : this.neck === 'look' || this.state === 'strike' ? -0.10 : -0.42; this.tilt = approach(this.tilt || -0.4, tilt, 3, dt); this.group.position.copy(p); this.group.rotation.set(this.tilt, this.yaw, 0, 'YXZ');
     this.stepT += dt * walk * 7; M.legs.forEach((l, i) => { // legs hang straight down whatever the body does
       const s = this.stepT + i * Math.PI, lift = walk ? Math.max(0, Math.sin(s)) : 0; l.hip = approach(l.hip || 0, fly ? 1.42 : (walk ? -Math.cos(s) * 0.28 : 0) - lift * 0.5, 7, dt); l.a.rotation.x = l.hip - (fly ? 0 : this.tilt); l.b.rotation.x = approach(l.b.rotation.x, fly ? 0.10 : lift, 7, dt);

@@ -10,6 +10,7 @@ import { surface, U } from './materials.js';
 import { T, M } from './assets.js';
 import { terrainH, merge } from './world.js';
 import { CONFIG } from './config.js';
+import { scatter } from './flora.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = (h) => new THREE.Color(h), D = CONFIG.deep;
 const BEDS = [145, 403, -76, -143, -327, -457], TRAY = { z: -166 + 3.82, y: 9.2 + 1.12 }; // the tray hangs on the railing of the Areekode–Maithra bridge
@@ -27,10 +28,10 @@ export class Deep {
   constructor(world, held) {
     this.world = world; this.rocks = []; this.spots = new Map(); this.time = 0; this.t = 0; this.quiet = D.rest * 0.4; this.look = 0; const rng = mulberry32(909), o = new THREE.Object3D(), skin = surface({ mode: 'rock', map: T.rocks, normalMap: T.rocks_n, detail: 0.12, scale: 1.4, bump: 0.01, color: 0xcfc8ba }), by = [[], [], []];
     this.beds = BEDS.map((z, i) => {
-      const x = channelCenter(z), y = terrainH(x, z); for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + rng() * 0.4, d = 2.9 + rng() * 1.3, s = 1.3 + rng() * 1.3, q = by[k % 3], rx = x + Math.cos(a) * d, rz = z + Math.sin(a) * d, g = M[`rock${k % 3}`]; if (!g.boundingBox) g.computeBoundingBox(); o.position.set(rx, terrainH(rx, rz) - s * 0.12, rz); o.rotation.set(0, rng() * TAU, 0); o.scale.setScalar(s / g.size); o.updateMatrix(); q.push(o.matrix.clone()); const b = g.boundingBox.clone().applyMatrix4(o.matrix), c = b.getCenter(V(0, 0, 0)), e = b.getSize(V(0, 0, 0)); this.rocks.push({ p: c, r: V(e.x, e.y, e.z).multiplyScalar(0.44), bed: i }); }
+      const x = channelCenter(z), y = terrainH(x, z); for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + rng() * 0.4, d = 2.9 + rng() * 1.3, s = 1.3 + rng() * 1.3, q = by[k % 3], rx = x + Math.cos(a) * d, rz = z + Math.sin(a) * d, g = M[`rock${k % 3}`]; if (!g.boundingBox) g.computeBoundingBox(); o.position.set(rx, terrainH(rx, rz) - s * 0.12, rz); o.rotation.set(0, rng() * TAU, 0); o.scale.setScalar(s / g.size); o.updateMatrix(); q.push({ x: rx, y: o.position.y, z: rz, s: o.scale.x, rot: o.rotation.y }); const b = g.boundingBox.clone().applyMatrix4(o.matrix), c = b.getCenter(V(0, 0, 0)), e = b.getSize(V(0, 0, 0)); this.rocks.push({ p: c, r: V(e.x, e.y, e.z).multiplyScalar(0.44), bed: i }); }
       return { i, x, y, z };
     });
-    by.forEach((l, k) => { const m = new THREE.InstancedMesh(M[`rock${k}`], skin, l.length); l.forEach((q, i) => m.setMatrixAt(i, q)); m.frustumCulled = false; m.receiveShadow = true; world.scene.add(m); });
+    by.forEach((l, k) => { scatter(world, M[`rock${k}`], skin, l, { far: 90, small: true }); }); // deep under water: only near ones, and none in the mirror
     this.held = held; this.mat = surface({ vertexColors: true, roughness: 0.25, detail: 0.1, scale: 50, bump: 0.0005, envMapIntensity: 1.1 }); this.geo = prawnGeometry(); this.mesh = new THREE.InstancedMesh(this.geo, this.mat, 12); this.mesh.count = 0; this.mesh.frustumCulled = false; world.scene.add(this.mesh);
     this.eyes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.011, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffb45a }), 24); this.eyes.count = 0; this.eyes.frustumCulled = false; world.scene.add(this.eyes); this.o = o; // their eyes glow in the dark
     // the tray: a winnowing basket (muram) tied to the railing

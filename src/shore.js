@@ -140,7 +140,7 @@ export class Bolt {
 const CALLED = { roadBridge: 'bridge', hangingBridge: 'hanging', football: 'goal', drain: 'factory', ghat: 'boat', stream: 'posts' }, MAKE = { roadBridge, hangingBridge, ghat, temple, mosque, football, factory, drain, home, farm, stream };
 // what stands on the banks, one thing at a time
 export function* buildPlaces(world, list) { const S = world.solid; for (const p of list) if (p.build) { S.name = CALLED[p.build] || p.build; MAKE[p.build](world, p.z, p); yield; } S.name = 'posts'; posts(world, list === UPPER_PLACES); S.name = 'house'; }
-export function buildShore(world) {
-  for (const _ of buildPlaces(world, PLACES)); buildIslet(world);
+export function* buildShore(world) {
+  yield* buildPlaces(world, PLACES); buildIslet(world); yield;
   world.mateAt = V(world.nest.x + 0.62, 2.336, 0.1); world.perches.push({ pos: V(world.nest.x + 0.61, 2.29, 0.64), r: 0.95, kind: 'branch', mate: true }); world.board = new TeamBoard(world); world.rain = new Rain(world.scene); world.bolt = new Bolt(world.scene);
 }

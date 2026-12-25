@@ -65,3 +65,10 @@ Cloudflare dashboard, Workers & Pages, `ponman`.
 ([Cloudflare's list](https://developers.cloudflare.com/durable-objects/platform/pricing/)). By our estimate that
 is 20 to 29 hours of *shared* flying a day, added up over all teams. Flying alone uses almost none. Past the
 limit, teams cannot connect until 00:00 UTC and everyone plays alone. The paid plan removes that ceiling.
+
+## Keeping it light
+
+- The river is built in short steps (`grow()` in `src/main.js` and `src/world.js`, run by `pace()` in `src/ready.js`). A new part of the world needs its own `yield`, or slow phones freeze while loading.
+- What is under water or too small belongs on layer 2: the mirror skips it. Scanned models need a `simpler()` copy for far away.
+- Long sums (sounds) run in the worker `src/soundwork.js`.
+- The first picture quality is chosen by device in `src/ready.js`; `watchSpeed()` in `src/main.js` lowers it only when that really helps.

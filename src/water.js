@@ -32,7 +32,7 @@ const vert = /* glsl */`
   void main(){
     vec3 p = (modelMatrix * vec4(position, 1.0)).xyz;
     float f, g, near = 1.0 - smoothstep(30.0, 90.0, distance(p.xz, cameraPosition.xz));
-    float h = disp(p.xz, f), hx = disp(p.xz + vec2(0.2, 0.0), g), hz = disp(p.xz + vec2(0.0, 0.2), g);
+    float h = 0.0, hx = 0.0, hz = 0.0; f = 0.0; if (near > 0.0) { h = disp(p.xz, f); hx = disp(p.xz + vec2(0.2, 0.0), g); hz = disp(p.xz + vec2(0.0, 0.2), g); } // far waves are only drawn on, not raised
     vN = normalize(vec3((h - hx) / 0.2 * near, 1.0, (h - hz) / 0.2 * near));
     p.y += h * near; vFoam = f; vW = p;
     vRefl = uMirror * vec4(p.x, uLevel, p.z, 1.0);
@@ -106,15 +106,15 @@ const frag = /* glsl */`
 export class Water {
   constructor(scene) {
     // a grid that is fine near the camera and coarse far away; it follows the camera
-    const n = 220, pos = [], idx = [], g = (i) => { const u = i / n * 2 - 1; return Math.sign(u) * (Math.abs(u) * 14 + Math.pow(Math.abs(u), 3.2) * 900); };
+    const n = matchMedia('(pointer: coarse)').matches ? 150 : 220, pos = [], idx = [], g = (i) => { const u = i / n * 2 - 1; return Math.sign(u) * (Math.abs(u) * 14 + Math.pow(Math.abs(u), 3.2) * 900); };
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) pos.push(g(i), 0, g(j));
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+    // in four quarters round the camera, so the ones behind you cost nothing
+    const at = new THREE.Float32BufferAttribute(pos, 3), quarters = [0, 1, 2, 3].map((q) => { const geo = new THREE.BufferGeometry(), sx = q % 2 ? 1 : -1, sz = q > 1 ? 1 : -1, l = []; for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 6) if ((i < n / 2 ? -1 : 1) === sx && (j < n / 2 ? -1 : 1) === sz) for (let e = 0; e < 6; e++) l.push(idx[k + e]); geo.setAttribute('position', at); geo.setIndex(l); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(sx * 457, 0, sz * 457), 660); return geo; });
     this.splashes = Array.from({ length: MAX_SPLASH }, () => new THREE.Vector4(0, 0, -100, 0));
     this.uniforms = { ...U, uSplash: { value: this.splashes }, uSkim: { value: new THREE.Vector4(0, 0, 0, 1) }, uPress: { value: new THREE.Vector2() }, uMirror: { value: new THREE.Matrix4() }, tScene: { value: null }, tDepth: { value: null }, tRefl: { value: null }, tRipple: { value: T.ripple }, uNear: { value: 0.1 }, uFar: { value: 1000 } };
-    this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: this.uniforms, side: THREE.DoubleSide }));
-    this.mesh.frustumCulled = false; this.mesh.layers.set(1); // layer 1 is drawn after the opaque world, see render.js
+    this.mesh = new THREE.Mesh(quarters[0], new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: this.uniforms, side: THREE.DoubleSide }));
+    for (const g of quarters.slice(1)) this.mesh.add(new THREE.Mesh(g, this.mesh.material)); for (const m of [this.mesh, ...this.mesh.children]) m.layers.set(1); // layer 1 is drawn after the opaque world, see render.js
     scene.add(this.mesh);
     this.slot = 0; this.time = 0;
   }

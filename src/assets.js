@@ -29,13 +29,14 @@ export async function unpack(zipped) {
 }
 
 // The full pictures, one at a time and never in a hurry: whoever is flying should not feel it.
-export async function sharpen(renderer) {
+export async function sharpen(renderer, enough = () => false) { // enough: this device draws so few dots that only the pictures seen most are worth it
   if (navigator.connection?.saveData) return; const rest = (ms) => new Promise((r) => setTimeout(r, ms)), names = [...new Set([...FIRST, ...COLOUR, ...NORMAL])].filter((n) => !FULL.has(n));
   for (const name of names) {
+    if (enough() && !FIRST.includes(name)) continue;
     try {
-      const t = T[name], plain = new Image(); plain.src = base + name + (name === 'ripple' ? '.png' : '.webp'); let quick = null;
+      const t = T[name], file = await again(async () => { const r = await fetch(base + name + (name === 'ripple' ? '.png' : '.webp')); if (!r.ok) throw new Error(`${r.status}`); return r.blob(); }), plain = new Image(); plain.src = URL.createObjectURL(file); let quick = null;
       if (flips.has(name) || name === 'shrub') await plain.decode(); // see-through ones: every browser agrees on these only as plain pictures
-      else { await new Promise((ok, no) => { plain.onload = ok; plain.onerror = () => no(new Error('did not arrive')); }); quick = await createImageBitmap(plain, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null); } // unpacked beside the game, not in the middle of a frame
+      else { await new Promise((ok, no) => { plain.onload = ok; plain.onerror = () => no(new Error('did not arrive')); }); quick = await createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null); } // unpacked beside the game, not in the middle of a frame
       while (document.hidden) await rest(1000);
       t.dispose(); t.image = quick || plain; t.needsUpdate = true; renderer.initTexture(t);
       if (quick) { t.image = plain; quick.close(); } // held on to, in case the graphics card starts over and asks for everything again

@@ -31,7 +31,7 @@ export class Bird {
     this.sync();
   }
 
-  build() { this.look = new Plumage(this.group); this.beakSlot = this.look.beakSlot; this.sitK = 1; this.flex = 0; this.group.scale.setScalar(B.size / 0.42); }
+  build() { this.group.userData.always = true; /* its bill has a place even while you look out of its eyes */ this.look = new Plumage(this.group); this.beakSlot = this.look.beakSlot; this.sitK = 1; this.flex = 0; this.group.scale.setScalar(B.size / 0.42); }
 
   get speed() { return this.vel.length(); }
   get hSpeed() { return Math.hypot(this.vel.x, this.vel.z); }

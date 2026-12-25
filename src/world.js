@@ -6,7 +6,7 @@ import { SANDBARS, UPPER } from './places.js';
 import { RIVER, channelCenter, channelHalf, gorge, forest } from './river.js';
 import { U, NOISE, HAZE, surface } from './materials.js';
 import { waveH } from './water.js';
-import { buildFlora, updateFields, scatter, Field, limb } from './flora.js';
+import { plant, updateFields, scatter, Field, limb } from './flora.js';
 import { chickDown } from './plumage.js';
 import { twigGeometry, leafGeometry } from './twigs.js';
 import { T, M } from './assets.js';
@@ -17,7 +17,7 @@ import { ISLET, LAKES } from './places.js';
 import { railLimb } from './perches.js';
 import { muddy, level } from './paddy.js';
 import { buildRice } from './rice.js';
-import { buildRiverbed } from './riverbed.js';
+import { bed } from './riverbed.js';
 import { Solid } from './solid.js';
 import { buildNets, updateNets, buildBananas, buildMangroves, buildLogs, buildRocks, buildHouse, buildWeavers } from './scenery.js';
 
@@ -90,19 +90,22 @@ export function merge(list) {
 }
 
 // A big fixed mesh is cut into 100 m lengths along the river, so whatever is out of sight, out of the
-// reflection or outside the shadows is skipped. The lengths share one set of points.
+// reflection or outside the shadows is skipped. The lengths share one set of points. What lies wholly under water is
+// kept apart too: the mirror never sees it, and it throws no shadow.
+const DEEP = -0.6; // lower than the river ever falls
 export function splitUp(mesh, step = 100) {
   const g = mesh.geometry; if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.frustumCulled || !g.index && !g.attributes.position || Array.isArray(mesh.material) || mesh.children.length) return;
   const p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count; if (n < 9000 || mesh.position.lengthSq() > 0) return;
   const bins = new Map(), at = (i) => (ix ? ix.getX(i) : i), v = new THREE.Vector3();
-  for (let i = 0; i < n; i += 3) { const a = at(i), b = at(i + 1), c = at(i + 2), k = Math.floor((p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3 / step); let l = bins.get(k); if (!l) bins.set(k, l = []); l.push(a, b, c); }
+  for (let i = 0; i < n; i += 3) { const a = at(i), b = at(i + 1), c = at(i + 2), u = p.getY(a) < DEEP && p.getY(b) < DEEP && p.getY(c) < DEEP ? 1 : 0, k = Math.floor((p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3 / step / (u ? 3 : 1)) * 2 + u; let l = bins.get(k); if (!l) bins.set(k, l = []); l.push(a, b, c); }
   if (bins.size < 2) return;
-  const parts = [...bins.values()].map((l) => {
+  const parts = [...bins].sort((a, b) => (a[0] & 1) - (b[0] & 1)).map(([k, l]) => {
     const q = new THREE.BufferGeometry(), box = new THREE.Box3(); for (const [name, at] of Object.entries(g.attributes)) q.setAttribute(name, at);
-    q.setIndex(new THREE.BufferAttribute(new Uint32Array(l), 1)); for (const i of l) box.expandByPoint(v.fromBufferAttribute(p, i)); box.expandByScalar(0.6); q.boundingBox = box; q.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); return q;
+    q.setIndex(new THREE.BufferAttribute(new Uint32Array(l), 1)); for (const i of l) box.expandByPoint(v.fromBufferAttribute(p, i)); box.expandByScalar(0.6); q.boundingBox = box; q.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); q.under = !!(k & 1); return q;
   });
   mesh.geometry = parts[0];
-  for (const q of parts.slice(1)) { const m = new THREE.Mesh(q, mesh.material); m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder; m.layers.mask = mesh.layers.mask; if (mesh.customDepthMaterial) m.customDepthMaterial = mesh.customDepthMaterial; mesh.add(m); }
+  for (const q of parts.slice(1)) { const m = new THREE.Mesh(q, mesh.material); m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder; m.layers.mask = mesh.layers.mask; if (mesh.customDepthMaterial) m.customDepthMaterial = mesh.customDepthMaterial; m.matrixAutoUpdate = false; if (q.under) { m.castShadow = false; if (m.layers.mask === 1) m.layers.set(2); } mesh.add(m); }
+  if (parts[0].under && mesh.layers.mask === 1) { mesh.castShadow = false; mesh.layers.set(2); }
 }
 
 export class World {
@@ -118,10 +121,13 @@ export class World {
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x3a3a20, 0.3);
     scene.add(this.sun, this.sun.target, this.hemi);
 
-    this.buildSky(); this.buildTerrain(); this.buildBank(); this.buildHills();
-    buildFlora(this); this.buildLotus(); this.buildSnag(); this.buildFireflies(); this.buildPlankton();
-    buildNets(this); buildHouseboat(this); buildBananas(this); buildRice(this); buildMangroves(this); buildLogs(this); buildRocks(this, scatter, Field); buildRiverbed(this); buildHouse(this); buildWeavers(this); buildShore(this);
-    for (const m of [...scene.children]) splitUp(m); // see splitUp
+  }
+  // Everything in it, piece by piece and always in the same order: the places of things come from one row of random numbers.
+  *grow() {
+    this.buildSky(); yield; this.buildTerrain(); yield; this.buildBank(); yield; this.buildHills(); yield;
+    yield* plant(this); yield; this.buildLotus(); this.buildSnag(); yield; this.buildFireflies(); this.buildPlankton(); yield;
+    for (const make of [buildNets, buildHouseboat, buildBananas, buildRice, buildMangroves, buildLogs, (w) => buildRocks(w, scatter, Field)]) { make(this); yield; } yield* bed(this); yield; buildHouse(this); yield; buildWeavers(this); yield; yield* buildShore(this); yield;
+    for (const m of [...this.scene.children]) { const n = m.children.length; splitUp(m); if (m.children.length > n) yield; } // see splitUp
   }
 
   // ---------------------------------------------------------------- sky, and the light it casts
@@ -263,7 +269,7 @@ export class World {
     const A = up ? 900 : 520, R = 46, long = up ? UPPER.to - RIVER.length / 2 : 0, pos = new Float32Array((A + 1) * (R + 1) * 3), idx = [], h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return lerp(lerp(h2(i, j), h2(i + 1, j), f), lerp(h2(i, j + 1), h2(i + 1, j + 1), f), g); };
     const ridge = (x, z) => { let s = 0, a = 0.55, w = 1, k = 1 / 330; for (let o = 0; o < 5; o++) { let r = 1 - Math.abs(vn(x * k + o * 17.3, z * k * 0.8 + o * 9.1) * 2 - 1); r = Math.pow(r, 1.35) * w; w = clamp(r * 1.4, 0, 1); s += r * a; a *= 0.42; k *= 2.07; } return s; };
     for (let j = 0, k = 0; j <= R; j++) for (let i = 0; i <= A; i++, k += 3) { const an = i / A * TAU, u = j / R, x = Math.cos(an) * lerp(410, 1150, u), z0 = Math.sin(an) * lerp(900, 1500, u), z = z0 + long * smoothstep(-0.3, 0.3, Math.sin(an)), high = smoothstep(-0.75, 0.85, Math.sin(an) + Math.abs(Math.cos(an)) * 0.25), tall = lerp(24, 165, high) * (0.35 + 0.65 * smoothstep(0.1, 0.8, u)); pos[k] = x; pos[k + 1] = -14 + smoothstep(0, 0.22, u) * tall * ridge(x + 900, z) * 1.25 + smoothstep(0, 0.3, u) * 16; pos[k + 2] = z; if (i < A && j < R) { const o = j * (A + 1) + i; idx.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1); } }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, surface({ mode: 'far', bump: 0.6, side: THREE.DoubleSide })); m.frustumCulled = false; if (this.hills) { this.scene.remove(this.hills); this.hills.geometry.dispose(); m.material = this.hills.material; } this.hills = m; this.scene.add(m);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, surface({ mode: 'far', bump: 0.6, side: THREE.DoubleSide })); if (this.hills) { this.scene.remove(this.hills); this.hills.geometry.dispose(); m.material = this.hills.material; } splitUp(m, 420); this.hills = m; this.scene.add(m);
   }
 
   buildLotus() {
@@ -274,15 +280,15 @@ export class World {
       const a = rng() * TAU, d = Math.sqrt(rng()) * r, z = cz + Math.sin(a) * d * 1.6, x = channelCenter(z) + side * (channelHalf(z) - r * 0.8) + Math.cos(a) * d; if (terrainH(x, z) > -0.3) continue;
       this.lotusData.push({ x, z, s: 0.3 + rng() * 0.45, rot: rng() * TAU, flower: rng() < 0.2 });
     }
-    this.lotus = new THREE.InstancedMesh(pad, surface({ color: 0x4e7a2a, side: THREE.DoubleSide, roughness: 0.4, detail: 0.35, scale: 3 }), this.lotusData.length); this.lotus.frustumCulled = false; this.lotus.receiveShadow = true;
+    this.lotus = new THREE.InstancedMesh(pad, surface({ color: 0x4e7a2a, side: THREE.DoubleSide, roughness: 0.4, detail: 0.35, scale: 3 }), this.lotusData.length); this.lotus.frustumCulled = false; this.lotus.receiveShadow = true; this.lotus.layers.set(2);
     const petals = []; for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) { const g = new THREE.SphereGeometry(0.09, 8, 6); g.scale(0.5, 1.25, 0.16); g.translate(0, 0.1, 0); petals.push({ geo: g, color: new THREE.Color(r ? 0xf7c0d2 : 0xe98aae), matrix: new THREE.Matrix4().makeRotationY(i / 8 * TAU + r * 0.4).multiply(new THREE.Matrix4().makeTranslation(0, 0.22, 0.03)).multiply(new THREE.Matrix4().makeRotationX(1.15 - r * 0.42)) }); }
     this.flowerData = this.lotusData.filter((l) => l.flower); this.flowers = new THREE.InstancedMesh(merge(petals), surface({ vertexColors: true, roughness: 0.6 }), this.flowerData.length); this.flowers.frustumCulled = false;
     this.scene.add(this.lotus, this.flowers);
   }
-  updateLotus(t) {
-    const d = new THREE.Object3D();
-    this.lotusData.forEach((l, i) => { d.position.set(l.x, waveH(l.x, l.z, t) + 0.025, l.z); d.rotation.set(0, l.rot, 0); d.scale.set(l.s, 1, l.s); d.updateMatrix(); this.lotus.setMatrixAt(i, d.matrix); });
-    this.flowerData.forEach((l, i) => { d.position.set(l.x + 0.2, waveH(l.x, l.z, t), l.z); d.rotation.set(0, l.rot, 0); d.scale.setScalar(1); d.updateMatrix(); this.flowers.setMatrixAt(i, d.matrix); });
+  updateLotus(t, cam) {
+    const d = this.lotusAt = this.lotusAt || new THREE.Object3D(), e = cam.matrixWorld.elements, seen = (l) => { const x = l.x - e[12], z = l.z - e[14], q = x * x + z * z; return q < 48400 && (q < 400 || x * e[8] + z * e[10] < 0); }; let a = 0, b = 0;
+    this.lotusData.forEach((l) => { if (!seen(l)) return; d.position.set(l.x, waveH(l.x, l.z, t) + 0.025, l.z); d.rotation.set(0, l.rot, 0); d.scale.set(l.s, 1, l.s); d.updateMatrix(); this.lotus.setMatrixAt(a++, d.matrix); });
+    this.flowerData.forEach((l) => { if (!seen(l)) return; d.position.set(l.x + 0.2, waveH(l.x, l.z, t), l.z); d.rotation.set(0, l.rot, 0); d.scale.setScalar(1); d.updateMatrix(); this.flowers.setMatrixAt(b++, d.matrix); }); this.lotus.count = a; this.flowers.count = b; this.lotus.visible = a > 0; this.flowers.visible = b > 0; if (!a) return;
     this.lotus.instanceMatrix.needsUpdate = this.flowers.instanceMatrix.needsUpdate = true;
   }
 
@@ -345,7 +351,7 @@ export class World {
     this.sky.position.copy(camera.position); this.bakeSky(dayT);
     this.houseLight.intensity = P.day < 0.6 ? 60 : 0;
     this.flyGlow.value = clamp((0.42 - P.day) / 0.2, 0, 1) * (1 - 0.8 * R); this.fireflies.visible = this.flyGlow.value > 0.01;
-    updateFields(this, camera, share); this.updateLotus(this.time); updateNets(this);
+    updateFields(this, camera, share); this.updateLotus(this.time, camera); updateNets(this);
 
     this.ring.forEach((m, i) => { m.visible = i < (this.built ?? 8); }); this.eggMat.color.setRGB(...(this.heat ?? 1) > 0.4 ? [0.92, 0.86, 0.76] : [0.72, 0.80, 0.88]); this.eggMat.emissive.setRGB(0.055, 0.02, 0.004).multiplyScalar(clamp(this.heat ?? 1, 0, 1));
     const hatched = this.hatched, grow = lerp(0.8, 1.3, this.grown); this.rain.update();

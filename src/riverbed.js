@@ -40,7 +40,6 @@ function ribbons(rng, n, segs, tall, c0, c1) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(id); return g;
 }
 
-export function buildRiverbed(world) { for (const _ of bed(world)); }
 export function* bed(world, up = false) { // up: the upper river, see upper.js
   const rng = mulberry32(up ? 7742 : 7741), half = RIVER.length / 2, mid = up ? half + 700 : 0, K = world.bedKit = world.bedKit || {}, keep = (k, make) => K[k] || (K[k] = make()), bank = (z, s) => s < 0 && Math.abs(z) < CONFIG.world.wallZ + 3;
   // ---- stones, in bars: big ones first, small ones filling in between

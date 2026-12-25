@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Ponman · Keeper’s page</title>
+  <meta name="robots" content="noindex" /><meta name="theme-color" content="#07131b" />
+  <link rel="stylesheet" href="admin.css" /><link rel="icon" href="assets/icon-192.png" />
+</head>
+<body>
+  <form id="lock">
+    <h1>Keeper’s page</h1><p>For the owner of the game.</p>
+    <input type="text" name="username" value="ponman" autocomplete="username" hidden />
+    <label>Password<input id="key" type="password" autocomplete="current-password" required /></label>
+    <button class="main">Open</button><p id="lockTell" role="alert"></p>
+  </form>
+  <main id="desk" hidden>
+    <header><h1>Ponman</h1><span id="when"></span><span class="gap"></span><button id="again" type="button">Refresh</button><button id="leave" type="button">Lock</button></header>
+    <p id="tell" role="status"></p>
+    <section><h2>Players</h2><div id="tiles"></div><div id="charts"></div>
+      <details><summary>All numbers, day by day</summary><div class="wide"><table id="table"></table></div></details>
+      <p class="dim">Days follow India time. A person counts once a day per browser, so somebody who plays on a phone and a laptop counts twice.</p></section>
+    <section><h2>Message to players</h2><p class="dim">Shown on the front page to everybody who opens the game. Leave it empty to show nothing.</p>
+      <form id="newsForm"><input id="newsText" maxlength="140" placeholder="For example: a new river opens on Sunday" aria-label="Message to players" /><button class="main">Save</button></form></section>
+    <section><h2>Feedback</h2><div id="stars"></div><div id="filters" role="group" aria-label="Which notes to show"></div><div id="notes"></div></section>
+    <section><h2>Realms</h2><p class="dim" id="realmTell"></p><input id="find" type="search" placeholder="Find a Realm or a player" aria-label="Find a Realm or a player" /><div id="realms"></div></section>
+  </main>
+  <script type="module" src="src/admin.js"></script>
+</body>
+</html>

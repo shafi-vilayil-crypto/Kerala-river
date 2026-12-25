@@ -1,5 +1,6 @@
 // Every sound is worked out here, with no audio files, so there is nothing to license or load.
 import { murmur, WATER } from './watersound.js';
+import { make } from './soundmaker.js';
 import { AirSound } from './airsound.js';
 import { RainSound } from './rainsound.js';
 import { clamp } from './util.js';
@@ -28,12 +29,11 @@ export class AudioFx {
     } catch (e) { this.ctx = null; }
   }
 
-  // The river's three voices are worked out in small steps while the first seconds go by.
+  // The river's three voices are worked out beside the game while the first seconds go by.
   async fillRiver() {
-    const c = this.ctx, wait = () => new Promise((r) => setTimeout(r, 0)), play = (buffer, speed, to) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.loop = true; s.playbackRate.value = speed; g.gain.value = 0; s.connect(g); g.connect(to); s.start(0, Math.random() * buffer.duration); return { g, s }; };
+    const c = this.ctx, play = (buffer, speed, to) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.loop = true; s.playbackRate.value = speed; g.gain.value = 0; s.connect(g); g.connect(to); s.start(0, Math.random() * buffer.duration); return { g, s }; };
     for (const k of ['brook', 'deep', 'drops']) {
-      let out, t = performance.now(); for (const v of murmur(WATER[k])) { if (v) out = v; if (performance.now() - t > 4) { await wait(); t = performance.now(); } }
-      const b = c.createBuffer(2, out[0].length, WATER[k].rate); out.forEach((d, i) => b.copyToChannel(d, i)); this.water[k] = play(b, 1, this.stream);
+      const out = await make(murmur, WATER[k]), b = c.createBuffer(2, out[0].length, WATER[k].rate); out.forEach((d, i) => b.copyToChannel(d, i)); this.water[k] = play(b, 1, this.stream);
     }
   }
   // the river steps back while a friend is talking
@@ -50,7 +50,7 @@ export class AudioFx {
     const near = 1 / (1 + Math.max(height, 0) * 0.09), shore = clamp(1 - place.bank / 14, 0, 1), wild = Math.max(place.rock, place.flood), W = this.water, vol = (k, v) => { if (W[k]) W[k].g.gain.setTargetAtTime(on * v, t, 0.5); };
     vol('brook', under ? 0.35 : near * (0.33 + 0.22 * shore + 0.28 * wild)); vol('deep', under ? 0.9 : near * (0.07 + 0.04 * shore + 0.36 * wild)); vol('drops', under ? 0 : near * (0.05 + 0.13 * shore + 0.1 * wild));
     set(this.air.g.gain, on * (under ? 0.02 : near * (0.004 + 0.03 * wild))); const gust = 0.7 + 0.3 * Math.sin(t * 1.3) * Math.sin(t * 0.47 + 1);
-    set(this.wind.g.gain, on * (under ? 0 : Math.min(speed / 34, 1) ** 2 * 0.17 * gust)); set(this.wind.f.frequency, 320 + speed * 22);
+    set(this.wind.g.gain, on * (under ? 0 : (Math.min(speed / 34, 1) ** 2 * 0.17 + (place.stoop || 0) * 0.13) * gust)); set(this.wind.f.frequency, 320 + speed * 22 + (place.stoop || 0) * 420);
     if (this.living) this.living.update(dt, { t: place.t ?? 0.1, works: place.works || 0, rain: place.rain || 0, hush: under ? 0.12 : inside ? 0.45 : 1 });
   }
 
@@ -145,5 +145,6 @@ export class AudioFx {
   croak() { this.tone(160, 0.12, 'sawtooth', 0.05, 110); }
   eggLost() { this.tone(300, 0.5, 'triangle', 0.15, 90); }
   gasp() { this.noise(0.4, 900, 0.8, 0.12, 300); }
+  fine(n) { [659, 784, 988, 1175, 1319].slice(0, 1 + n).forEach((f, i) => setTimeout(() => this.tone(f, 0.22, 'sine', 0.07), i * 70)); }
   win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.35, 'triangle', 0.12), i * 130)); }
 }

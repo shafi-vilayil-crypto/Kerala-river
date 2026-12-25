@@ -108,6 +108,13 @@ the eagle 32%, a crow 7%. While it lasts, height gives no safety from the eagle,
 stay hatched. Snakes or cold can take every egg; then she lays again for one more fine fish. Crabs never get the last
 young one: the mate throws them off, and the fright only makes it hungry. What was fed to the young is never lost.
 
+**Coming home** should be easy, the hunt is the hard part: a bird flying at the hole is led in from 5 m, E (`goHome`) flies it home from 13 m
+(`CONFIG.home`), and diving or steering away breaks it off. With a raider on the wall the pull is narrow, so you can strike.
+
+**Chemmeen are luck** (`src/deep.js`). No fixed place, no height to climb to. Each dive rolls the dice once, ten seconds of
+watching rolls a smaller one, and clean water helps. A find goes to the whole Realm as `mark` (place, seed, how long they
+stay); every bird sees the distance, nobody sees the time. One group at a time, then a pause.
+
 **Inside the nest** (`src/nestlife.js`). The view turns freely round the chamber and never leaves its walls; the entrance
 is really open, so the river shows. In the doorway a bird keeps watch and can jab at raiders, but warms nothing. On the
 eggs it now and then rises, reaches over one with the bill and rolls it back under the breast, as real kingfishers do;
@@ -128,12 +135,47 @@ one thin fork, and thunder that rolls in seconds later. It follows the season's 
 answer each other far off at dusk, and crickets and cicadas (*cheeveedu*) carry the night. All stay well below the river.
 Within about 165 m of a factory they fade out, and a low hum takes their place: silence is the warning.
 
+**What is solid** (`src/solid.js`). The builders hand over the same parts they draw (`solid.parts`), so a wall is felt
+exactly where it is seen. Plants and stones that stand in many copies are `solid.stand`: trunks and branches thicker than a
+finger as tapering limbs, stones by their triangles. Moving things (houseboat, canoes, the tipping nets) are `solid.mover`
+and are felt in their own space. Nothing is worked out until the bird is close. The bird is a ball of 15 cm that moves in
+small steps, so even a stoop cannot pass a wall. It slides, bounces a little and is turned along the wall, so nobody beats
+against it. `CONFIG.solid` says when a touch becomes a thud and when it costs strength. Wires, twigs, leaves and people do
+not stop it. The camera is kept on the bird's side of walls and roofs.
+
+**Fine flying** (`src/skill.js`). While the bird is fast, it notes how close each solid thing came and on which side. Two
+things on opposite sides (the water counts as one) make a gap; the room between them, the speed and how sharply it turned
+give 1 to 5. A touch within 0.4 s spoils it. The server pays out of a store that refills slowly (`dare` in `rules.js`), and
+the popup shows what was really paid. A hard crash takes 1 to 3 points (`crash`), only the flyer's own and never below
+zero; the Realm's level never falls.
+
+**How the bird is built to fly** (`src/plumage.js`, `Bird.animate`). An open wing hangs on three bones (upper arm, forearm,
+hand) and every feather is rooted on its front edge with its own bearing, so folding the bones slides the feathers shut
+like a fan and stretching them parts the tips into fingers. A wing pose is `reach, lift, hand, twist, sweep, fan, flex, slot,
+thumb`, and left and right get their own. Down stroke: stretched, tips bent up. Up stroke: wrist folded, feathers turned to
+let the air through. Turning: it leans first (`steer`, bank from speed and turn rate, inner wing down), the inner wing is
+drawn in, the outer one reaches, the tail spreads and twists against the turn, the head stays level and looks ahead. Slow:
+wings and tail wide open, thumb up. Fast: swept back, tail shut. The body hangs a little nose up (`carriage`); that is only
+looks, `headDir` leaves it out. The flying body shape (`fly`) is separate from the sitting one, measured from photographs.
+
+**Held wings, low water, and the stoop.** Lift stands square to the path (`src/bird.js`), so a bird that holds its wings
+trades height for speed: from 20 m it glides about 100 m. Opened at the end of a stoop, the same wings bend the fall into
+a long fast sweep (`pull`), and speed won from height fades slowly. Within a wingspan of the water the air is squeezed
+under the wings (`skim`): full lift at 0.6 of the speed, under half the drag, and a soft cushion. The river answers with a
+pressed hollow, a wake and drops from the wing tips (`Water.under`). In the stoop `bird.stoop` runs from 0 to 1: every
+feather pressed flat, a bullet, with the air streaming past (`src/wind.js`) and the wind louder and higher.
+
 ## The water
 
 `src/water.js` is one flat grid that follows the camera. The world is drawn first without water;
 the surface then bends that picture, darkens it with depth, and lays a mirrored render over it.
 Up to twelve splashes send rings outward. `heightAt(x, z)` gives the small ambient waves, so lotus
 pads and frogs bob with them.
+
+**Below the surface** the health of the river is something you see. Clean water (`uFoul` 0) is clear, with shafts of sun,
+nets of light on the bed, rounded stones, sand, soft plants, bank roots and sunken trees (`src/riverbed.js`). Dirt takes
+the light first, then lays silt on the stones and turns the plants brown and thin. Under hyacinth (`uBloom`) it is a brown
+dusk: a roof of matted dead leaves with beards of root hanging from it, and flakes of rot adrift.
 
 ## The season
 
@@ -165,6 +207,9 @@ stretches hold more fish. The game never lectures; the player sees the grey wate
 
 ## Camera
 
+Three views (`src/view.js`): 1 only the river ahead, 2 through the bird's eyes with a copy of its bill before the lens, 3 the
+whole bird from behind. The first two follow the path, not the wing beats, and tilt a third of the bird's lean.
+
 Leads the bird by a fraction of its velocity. Shows more sky when flying,
 follows down when diving, and is clamped so the horizon never leaves a
 sensible band. Far hills and the far shore use horizontal-only parallax so
@@ -176,3 +221,36 @@ the horizon line stays glued to the water.
 deep tint and an ambient light level. Light below 1 multiplies the whole
 frame with a bluish tint at the end of rendering; stars and fireflies
 fade in below ~0.7.
+
+## The phone as a controller
+
+The computer shows a QR code with a fresh ten-letter code (`src/qr.js`). The phone opens `pad.html`; the `Pad` object on the
+server introduces the two and then they talk directly (WebRTC). The direct line never repeats a lost message: each one holds the
+lean, what is held and how often every button was pressed, so the next one makes up for it. Without a direct line the server
+passes the messages on. If the phone is silent for half a second, everything is let go. The phone can only press what is in
+`PRESSES` (`src/padlink.js`), and tilting never moves a sitting bird or breaks off a landing. Nothing is stored.
+Web Bluetooth was looked at and left out: iPhones do not have it, and a web page cannot be a Bluetooth controller.
+
+## Four seasons
+The first version told the same monsoon again and again. Now the year goes round: monsoon, after the rain, mist, dry, and the
+monsoon again (`TALES` in `src/tales.js`, `s.tale` in the season). Each has its own weather, light, water level and five
+steps, and each step is one of a few kinds of task (find, sit, gates, drop, haul, feed, fly), so a new story is mostly words.
+Where things are is worked out from the season's number with `dice`, never sent, so friends always see the same places and
+next year's are different. A bird that does a task sends `spot`; the host decides whether it counts. Most of it is what
+kingfishers really do: they teach their young by dropping fish on the water, and they send them away to a stretch of their own.
+
+## The first flight
+Somebody who has never flown gets six steps (`src/first.js`): take off, turn, climb, catch the marked fish, stun it, take it
+to your mate. Each waits until it is done. Until then all other lessons, markers and the eagle hold back, the first fish
+cannot slip away or be a sick one, and a dive held near the marked fish leans towards it. None of that help stays afterwards.
+
+## Places for a Realm's levels
+Levels 2 to 10 each open one place (`SPOTS` in `src/places.js`, built in `src/spots.js`). They are made when the level is
+reached, one thing at a time, so a phone that is still at level 1 pays nothing for them. They are solid, can be sat on, and
+the narrow ones pay for skilful flying like any other gap. All of them are invented; the river they stand on is real.
+
+Level 11 opens the upper river (z 700 to 2100, `UPPER` in `src/places.js`, built by `src/upper.js`), and levels 12 to 14 have
+their places on it. It is one river with the old one, not a second map: the same course table, water and animals, so friends
+can be on either part and still see each other. `reach.top` in `src/river.js` is where the river ends for now; it moves once,
+when the last piece is built. The building is a generator run one step at a time during play, slowest step about 40 ms on a
+laptop. With it open, memory grows by about 70 MB, so a Realm below level 11 never builds it.

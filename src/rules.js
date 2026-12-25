@@ -6,6 +6,7 @@ export const KINDS = Object.keys(VALUE);
 export const CHICK_POINTS = 15; // for every young bird led safely out of the flood
 const DAY = 864e5, IST = 5.5 * 36e5; // days and weeks turn at midnight in Kerala
 export const dayNo = (now) => Math.floor((now + IST) / DAY);
+export const dayOf = (now) => new Date(now + 198e5).toISOString().slice(0, 10); // the date in India
 export const weekNo = (now) => Math.floor((dayNo(now) + 3) / 7); // Monday to Sunday
 export const daysLeft = (now) => 7 - ((dayNo(now) + 3) % 7);
 const mix = (n) => { let t = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); t = Math.imul(t ^ (t >>> 12), 0x297a2d39); return (t ^ (t >>> 15)) >>> 0; };
@@ -21,14 +22,23 @@ export const RUN_POINTS = 8, FRY_DAYS = 2;
 // A fish full of eggs, carried to the shallows and let go, pays well, and her young fill the river for some hours.
 // Brought home she is one meal like any other. A fish too small to have bred costs points when it is eaten.
 export const SPAWN_POINTS = 5, SPAWN_REST = 12e3, SMALL_COST = 3;
+// Fine flying: a narrow gap at speed, touching nothing, pays 1 to 5. A bird has so much daring in it: 20 points
+// saved up at most, one more every 15 seconds, so that nobody can circle one bridge to the top of the board.
+export const SKILL_MOST = 5, SKILL_STORE = 20, SKILL_REST = 15e3;
+// Flying hard into something solid costs 1 to 3 points: your own, never your friends', and never below zero.
+export const CRASH_MOST = 3;
+export const crash = (harm) => (harm < 0.1 ? 1 : harm < 0.2 ? 2 : CRASH_MOST), crashCost = (n, ...left) => (Number.isInteger(n) && n > 0 ? Math.max(0, Math.min(n, CRASH_MOST, ...left)) : 0);
+export function dare(me, n, now) { const have = Math.min(SKILL_STORE, (me.dare ?? SKILL_STORE) + Math.max(0, now - (me.dareAt || now)) / SKILL_REST), got = Number.isInteger(n) && n > 0 ? Math.min(n, SKILL_MOST, Math.floor(have)) : 0; me.dare = have - got; me.dareAt = now; return got; }
 // ---- the family and the Realm
 // The first bird to bring the mate three fine fish (worth 3 or more) keeps the family that season, and earns a little
 // more for all it does at the nest. Every level of the season pays everybody who is flying.
+// One thing done in the story of a season (see tales.js), and the most a Realm can be paid for in one season.
+export const TASK_POINTS = 3, TASK_MOST = 45;
 export const GRAND = 3, KEEPER_POINTS = 2, BUILD_POINTS = 2, WARM_POINTS = 2, STEP_POINTS = [0, 5, 8, 12, 15], SEASON_POINTS = 25;
 export const grand = (d) => !d.weak && !d.young && !d.sick && !d.ripe && (VALUE[d.k] || 0) >= GRAND;
 // A Realm's level comes from every point it ever earned. It never goes down, whatever the weekly board says.
 export const levelFrom = (n) => 25 * n * (n - 1), levelOf = (life) => Math.max(1, Math.floor((1 + Math.sqrt(1 + Math.max(0, life || 0) * 4 / 25)) / 2 + 1e-9));
-const LEVELS = ['First perch', 'Small burrow', 'Warm nest', 'Safe bank', 'Shady bend', 'Ferry landing', 'River island', 'Clear stream', 'Wide water', 'Living river'];
+const LEVELS = ['First perch', 'Small burrow', 'Warm nest', 'Safe bank', 'Shady bend', 'Ferry landing', 'River island', 'Clear stream', 'Wide water', 'Living river', 'Upper river', 'Rock gate', 'Teak shade', 'Golden sand'];
 export const levelName = (n) => LEVELS[Math.min(n, LEVELS.length) - 1];
 export const hatch = (r, now) => { r.fry = Math.min(Math.max(r.fry || 0, now) + 6 * 36e5, now + FRY_DAYS * 864e5); };
 export const points = (kind, planned, now, sick, weak) => (weak ? 0 : sick ? 1 : (VALUE[kind] || 0) * (planned ? 2 : 1) + (today(now).fish === kind ? 2 : 0));
@@ -36,6 +46,10 @@ export const points = (kind, planned, now, sick, weak) => (weak ? 0 : sick ? 1 :
 // Rude words anywhere, or only as a whole word when they also sit inside ordinary names (Ishita, Kunnathur).
 const BAD = /f+u+c+k|cunt|n[i1]gg[ea]|b[i1]tch/i, BADWORD = /(^|[^a-z])(sh[i1]t|rape|porn|dick|pussy|slut|whore|myr[ei]?|poor[i1]|thend[i1]|kunna)([^a-z]|$)/i;
 // Names also appear on the public board, so links and addresses are taken apart.
+// A message in a friend's own words, made safe to show: one line, no invisible tricks, not too long. Letters of every
+// language stay whole, with the joiners that Malayalam and many emoji need.
+export const WORDS_MAX = 60;
+export function tidy(text, most = WORDS_MAX) { return typeof text !== 'string' || text.length > Math.max(400, most * 2) ? '' : [...text.replace(/[\p{Cc}\u2028\u2029\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu, ' ').replace(/(\p{M}{4})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()].slice(0, most).join('').trim(); }
 export function clean(text, max, fallback) {
   const s = String(text ?? '').normalize('NFC').replace(/[\p{C}<>&"'`\\]/gu, '').replace(/https?:|www\.|[/@]|\.(?=[a-z]{2,})/gi, ' ').replace(/\s+/g, ' ').trim(), t = [...s].slice(0, max).join('').trim();
   return !t || BAD.test(t.replace(/[\s._-]/g, '')) || BADWORD.test(t) ? fallback : t;

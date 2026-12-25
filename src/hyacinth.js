@@ -8,7 +8,7 @@ import { surface, U } from './materials.js';
 import { terrainH, merge } from './world.js';
 import { BLOOM, zoneOf, zoneMid } from './rules.js';
 
-const PER = 1000, HERO = { high: 5.5, medium: 4, low: 2.2, least: 1.6 }, NEAR = { high: 17, medium: 12, low: 8, least: 6 }, FAR = 150, CELL = 1.2, C = (h) => new THREE.Color(h), key = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const PER = 1000, HERO = { high: 5.5, medium: 4, low: 2.2 }, NEAR = { high: 17, medium: 12, low: 8 }, FAR = 150, CELL = 1.2, C = (h) => new THREE.Color(h), key = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const TINT = [0xffffff, 0xe6f5d0, 0xd2e8b8, 0xf6ffdc, 0xeaf0c0], wide = (v) => Math.pow(Math.sin(Math.PI * Math.pow(v, 0.80)), 0.60) * (1 - 0.10 * v); // how wide a leaf is, from its stalk to its tip
 
 // Everything on the plant is painted once, on one sheet: a leaf with its curved veins, a petal, the petal
@@ -30,7 +30,9 @@ function paint() {
   }; petal(512, false); petal(768, true);
   { const c = g.createLinearGradient(512, 0, 640, 0); c.addColorStop(0, '#6f9a3c'); c.addColorStop(0.5, '#a5c667'); c.addColorStop(1, '#6f9a3c'); g.fillStyle = c; g.fillRect(512, 256, 128, 256); for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(50,86,24,${0.08 + rng() * 0.16})`; g.fillRect(512 + rng() * 128, 256, 1.5, 256); } g.fillStyle = 'rgba(90,60,70,0.30)'; g.fillRect(512, 256, 128, 26); }
   for (let k = 0; k < 6; k++) { g.save(); g.translate(768, 384); g.rotate(k / 6 * TAU); g.scale(k % 2 ? 0.40 : 0.46, 0.45); g.drawImage(cv, k === 3 ? 768 : 512, 0, 256, 256, -128, 6, 256, 256); g.restore(); } // one whole flower, put together from the petals above
-  for (let i = 0; i < 46; i++) { const x0 = 960 + (rng() - 0.5) * 30, L = 90 + rng() * 150; let x = x0; g.strokeStyle = ['#2c1c26', '#3c2632', '#4a3a34'][i % 3]; g.lineWidth = 1.6; const pts = []; g.beginPath(); for (let y = 256; y < 256 + L; y += 7) { x = Math.max(902, Math.min(1018, x + (rng() - 0.5) * 6 + (x0 - 960) * 0.07)); g.lineTo(x, y); pts.push([x, y]); } g.stroke(); g.lineWidth = 0.9; for (const [a, b] of pts) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(a, b); g.lineTo(Math.max(898, Math.min(1022, a + s * (4 + rng() * 6))), b + 4); g.stroke(); } }
+  for (let i = 0; i < 40; i++) { // roots: dark strands, each with a beard of fine hairs that hang down along it
+    const x0 = 960 + (rng() - 0.5) * 74, L = 110 + rng() * 134; let x = x0; const pts = [], hue = ['#2c1c20', '#40301f', '#54402c', '#1e1614'][i % 4]; g.strokeStyle = hue; g.lineWidth = 2.2; g.beginPath(); for (let y = 254; y < 256 + L; y += 6) { x = Math.max(904, Math.min(1016, x + (rng() - 0.5) * 2.4)); g.lineTo(x, y); pts.push([x, y]); } g.stroke();
+    g.lineWidth = 1.1; for (const [a, b] of pts) for (const s of [-1, 1]) { const w = 2.5 + rng() * 5, h2 = 9 + rng() * 12; g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo(a + s * w, b + h2 * 0.35, Math.max(900, Math.min(1020, a + s * w * 1.15)), Math.min(508, b + h2)); g.stroke(); } }
   // the picture, with colour carried out past the edges so nothing turns dark in the distance
   const px = g.getImageData(0, 0, W, H).data, out = new Uint8Array(px.length), has = new Uint8Array(W * H); let ring = []; for (let i = 0; i < W * H; i++) { out[i * 4 + 3] = px[i * 4 + 3]; if (px[i * 4 + 3] > 200) { has[i] = 1; for (let c = 0; c < 3; c++) out[i * 4 + c] = px[i * 4 + c]; ring.push(i); } } while (ring.length) { const next = []; for (const i of ring) { const x = i % W; for (const j of [x ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * H && !has[j]) { has[j] = 1; out[j * 4] = out[i * 4]; out[j * 4 + 1] = out[i * 4 + 1]; out[j * 4 + 2] = out[i * 4 + 2]; next.push(j); } } ring = next; }
   const hp = h.getImageData(0, 0, W, H).data, nm = new Uint8Array(W * H * 4), at = (x, y) => hp[(Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))) * 4] / 255; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const dx = (at(x - 1, y) - at(x + 1, y)) * 1.6, dy = (at(x, y - 1) - at(x, y + 1)) * 1.6, l = Math.hypot(dx, dy, 1), i = (y * W + x) * 4; nm[i] = (dx / l * 0.5 + 0.5) * 255; nm[i + 1] = (dy / l * 0.5 + 0.5) * 255; nm[i + 2] = (1 / l * 0.5 + 0.5) * 255; nm[i + 3] = 255; }
@@ -65,7 +67,11 @@ function clump(rng, level) {
   }
   if (level === 2) for (let i = 0; i < 2; i++) spike(rng() - 0.5, rng() - 0.5, 5, i, 0.36);
   for (let i = 0; i < (level === 2 ? 9 : 12); i++) { const a = i * 2.4, d = 0.18 + rng() * 0.62; add(blade(0.17 + rng() * 0.06, 0.2, 0.1, 2, level === 2 ? 1 : 3), [0xb4c88a, 0xa89a5c, 0x90b070, 0x8a7440][i % 4], M(Math.cos(a) * d, 0.022 + rng() * 0.02, Math.sin(a) * d, rng() * TAU, -0.05)); } // lower leaves lie on the water
-  if (level < 2) for (let i = 0; i < (level ? 3 : 7); i++) add(sheet(1, 1, (s, v) => [s * 0.16, -v * 0.52, 0], ROOT), 0xffffff, M((rng() - 0.5) * 1.1, 0, (rng() - 0.5) * 1.1, rng() * TAU));
+  if (level < 2) { // the side only a diver sees: beards of root, runners from plant to plant, and dead leaves matted into a dark roof
+    for (let i = 0; i < (level ? 6 : 18); i++) { const L = 0.38 + rng() * rng() * 0.75, w = (level ? 0.17 : 0.13) + rng() * 0.10, q = rng() * TAU, d = Math.sqrt(rng()) * 0.74, b = (rng() - 0.5) * 0.3; add(sheet(1, level ? 1 : 3, (s, v) => [s * w * (1 - v * 0.25), -v * L, b * v * v], ROOT), [0xe0c8a0, 0xc8a878, 0xa08058][i % 3], M(Math.cos(q) * d, -0.01, Math.sin(q) * d, rng() * TAU)); }
+    for (let i = 0; i < (level ? 3 : 11); i++) { const a = i * 2.4, d = i ? 0.25 + rng() * 0.5 : 0; add(sheet(level ? 1 : 2, 2, (s, v) => [s * wide(Math.min(0.99, Math.max(0.02, v))) * 0.27, Math.sin(v * 5 + s * 2) * 0.02, v * 0.52 - 0.26], LEAF, (v) => wide(Math.min(0.99, Math.max(0.02, v)))), [0x5a4a26, 0x3e3a1c, 0x6a5430, 0x33361a][i % 4], M(Math.cos(a) * d, -0.045 - rng() * 0.05, Math.sin(a) * d, rng() * TAU, (rng() - 0.5) * 0.25)); }
+    if (!level) for (let i = 0; i < 5; i++) { const a = rng() * TAU, L = 0.7 + rng() * 0.5, g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-L / 2, -0.03, 0), V(-L * 0.15, -0.10, 0.05), V(L * 0.2, -0.08, -0.05), V(L / 2, -0.02, 0)]), 8, 0.011, 5), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, STALK[0] + uv.getY(k) * (STALK[2] - STALK[0]), STALK[1] + uv.getX(k) * (STALK[3] - STALK[1])); add(g, 0x8a7048, M((rng() - 0.5) * 0.8, 0, (rng() - 0.5) * 0.8, a)); }
+  }
   return merge(parts);
 }
 
@@ -85,7 +91,7 @@ export class Hyacinth {
   update(dt, camera, quality = 'high') {
     this.time += dt; const r = this.river, y = U.uLevel.value + Math.sin(this.time * 0.9) * 0.012; this.hero.position.y = this.near.position.y = this.far.position.y = y; if (!r || !r.weed) return;
     U.uBloom.value += (clamp((this.choke(camera.position.z) - 0.08) / 0.6, 0, 1) - U.uBloom.value) * Math.min(1, dt * 1.8);
-    const now = BLOOM.map((z) => r.weed[z].toFixed(2)).join(); if (now === this.was && this.at.distanceToSquared(camera.position) < 1.5) return; this.was = now; this.at.copy(camera.position); let n = 0, f = 0, e = 0; const reach = NEAR[quality] || 12, close = HERO[quality] || 3; const o = this.o, p = camera.position;
+    const now = BLOOM.map((z) => r.weed[z].toFixed(2)).join(); if (now === this.was && this.at.distanceToSquared(camera.position) < 1.5) return; this.was = now; this.at.copy(camera.position); let n = 0, f = 0, e = 0; const reach = camera.position.y < U.uLevel.value ? Math.min(9, NEAR[quality] || 12) : NEAR[quality] || 12, close = HERO[quality] || 3; const o = this.o, p = camera.position;
     for (const q of this.items) { const dz = Math.abs(q.z - p.z); if (dz > FAR || q.rank >= r.weed[q.zone]) continue; const d = Math.hypot(q.x - p.x, p.y, dz), hero = d < close && e < 56, near = n < 460 && d < reach; if (!hero && !near && f >= 1500) continue; o.position.set(q.x, 0, q.z); o.rotation.y = q.rot; o.scale.setScalar(q.s); o.updateMatrix(); if (hero) this.hero.setMatrixAt(e++, o.matrix); else if (near) this.near.setMatrixAt(n++, o.matrix); else this.far.setMatrixAt(f++, o.matrix); }
     this.hero.count = e; this.near.count = n; this.far.count = f; this.hero.instanceMatrix.needsUpdate = this.near.instanceMatrix.needsUpdate = this.far.instanceMatrix.needsUpdate = true;
   }

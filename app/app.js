@@ -21,7 +21,7 @@ if (Share && !navigator.share) navigator.share = (d) => Share.share({ title: d.t
 const label = document.createElement('label'), box = document.createElement('input'); box.id = 'inviteLink'; box.placeholder = 'Paste it here'; box.autocapitalize = 'off'; box.spellcheck = false; label.append('Friend’s invite link', box);
 document.querySelector('#start .go').before(label);
 const join = () => {
-  const code = (/[?&]t=([a-z0-9]+)/i.exec(box.value)?.[1] || box.value.trim()).toUpperCase(); if (!CODE.test(code) || code === asked) return;
-  keep.write('name', document.getElementById('myName').value.trim() || keep.read('name', '')); location.search = `?t=${code}`;
+  const code = (/[?&]t=([a-z0-9]+)/i.exec(box.value)?.[1] || box.value.trim()).toUpperCase(), pass = /[?&]p=([a-z0-9]+)/i.exec(box.value)?.[1] || ''; if (!CODE.test(code) || code === asked) return;
+  keep.write('name', document.getElementById('myName').value.trim() || keep.read('name', '')); location.search = `?t=${code}${CODE.test(pass) ? `&p=${pass}` : ''}`;
 };
 box.addEventListener('input', join);

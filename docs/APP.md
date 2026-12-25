@@ -27,7 +27,7 @@ An older app talks to newer web players. When you change what is sent between pl
 | | |
 | --- | --- |
 | `src/device.js` | the only place that knows which one is running |
-| Picture | starts at a level chosen from the name of the phone's graphics chip, then steps down if it is slow. `least`, half-size textures and a smaller shadow picture are for weak phones in the app only. The table of chips is an estimate, not measured on phones |
+| Picture | the same levels as on the web (`src/ready.js`), at an even 30 pictures a second so the phone stays cooler |
 | Back button | closes a page, rests, then leaves the app |
 | Invite links | open in the browser; in the app, paste them on the first screen |
 

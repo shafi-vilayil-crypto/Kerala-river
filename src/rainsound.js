@@ -2,6 +2,7 @@
 // drop folds in a bubble of air; and the forest far away is so many of them that only a hush is left. In light rain
 // single drops can be heard, in heavy rain they melt together, and when it stops the trees go on dripping.
 import { murmur } from './watersound.js';
+import { make } from './soundmaker.js';
 import { clamp, smoothstep } from './util.js';
 
 const TAU = Math.PI * 2, random = (seed) => { let s = seed; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -47,8 +48,7 @@ export function* rumble({ rate, far, seed }) {
 
 export class RainSound {
   constructor(fx, out) { this.fx = fx; this.c = fx.ctx; this.out = out; this.g = {}; this.wet = 0; }
-  async work(steps) { let out, t = performance.now(); for (const v of steps) { if (v) out = v; if (performance.now() - t > 4) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } } return out; }
-  async fill() { const c = this.c; for (const [k, [make, o]] of Object.entries(RAIN)) { const l = await this.work(make(o)), b = c.createBuffer(2, l[0].length, o.rate), s = c.createBufferSource(), g = c.createGain(); l.forEach((d, i) => b.copyToChannel(d, i)); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(this.out); s.start(0, Math.random() * o.seconds); this.g[k] = g; } }
+  async fill() { const c = this.c; for (const [k, [gen, o]] of Object.entries(RAIN)) { const l = await make(gen, o), b = c.createBuffer(2, l[0].length, o.rate), s = c.createBufferSource(), g = c.createGain(); l.forEach((d, i) => b.copyToChannel(d, i)); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(this.out); s.start(0, Math.random() * o.seconds); this.g[k] = g; } }
   // k: 0 dry … 1 downpour. land: 0 over the middle of the river … 1 among the trees. shut: under water or in the nest
   levels(k, land, height, shut) {
     const near = shut ? 0.45 : 1 / (1 + Math.max(height, 0) * 0.035), some = smoothstep(0.02, 0.12, k), full = k ** 0.9, open = 1 - land;
@@ -60,7 +60,7 @@ export class RainSound {
   }
   // far: 0 … 1; wait: seconds after the light, as sound is slower than light
   async thunder(far = 0.6, wait = 0) {
-    const c = this.c, due = c.currentTime + wait, d = await this.work(rumble({ rate: 12000, far, seed: Math.floor(Math.random() * 1e9) })); if (this.fx.muted) return; const b = c.createBuffer(1, d.length, 12000), s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(), at = Math.max(due, c.currentTime + 0.02), side = Math.random() * 0.8 - 0.4;
+    const c = this.c, due = c.currentTime + wait, d = await make(rumble, { rate: 12000, far, seed: Math.floor(Math.random() * 1e9) }); if (this.fx.muted) return; const b = c.createBuffer(1, d.length, 12000), s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(), at = Math.max(due, c.currentTime + 0.02), side = Math.random() * 0.8 - 0.4;
     b.copyToChannel(d, 0); s.buffer = b; g.gain.value = 0.42 - 0.24 * clamp(far, 0, 1); p.pan.setValueAtTime(side, at); p.pan.linearRampToValueAtTime(-side, at + 6); s.connect(g); g.connect(p); p.connect(this.out); s.start(at);
   }
 }

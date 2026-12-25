@@ -34,7 +34,7 @@ const claw = () => merge([bone([V(0, 0, 0), V(0.030, 0.006, 0.010), V(0.052, 0.0
 
 export class Crabs {
   constructor(scene, world) {
-    this.world = world; const m = surface({ vertexColors: true, roughness: 0.42, detail: 0.35, scale: 55, bump: 0.0022, envMapIntensity: 0.9 }), inst = (g, n) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(q); return q; };
+    this.world = world; const m = surface({ vertexColors: true, roughness: 0.42, detail: 0.35, scale: 55, bump: 0.0022, envMapIntensity: 0.9 }), inst = (g, n) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.layers.set(2); scene.add(q); return q; }; // layer 2: too small to be missed in the mirror
     this.body = inst(shell(), N); this.legs = inst(leg(), N * 8); this.claws = inst(claw(), N * 2); this.list = Array.from({ length: N }, (_, i) => ({ p: V(0, -99, 0), up: V(0, 1, 0), yaw: rand(TAU), t: rand(9), walk: 0, dir: 1, timer: 0, state: 'gone', raider: false, hp: 1, v: V(0, 0, 0), s: SIZE * rand(0.75, 1.2), i, cool: 0, grip: 0 })); this.o = new THREE.Object3D(); this.b = new THREE.Object3D(); this.mx = new THREE.Matrix4();
     this.nextRaid = 20; this.raiders = 0;
   }
@@ -79,12 +79,12 @@ export class Crabs {
         if ((d < 0.75 && me.speed > 1.5) || (home && c.p.y > n.y - 0.55 && Math.abs(c.p.z - n.z) < 0.6)) { const out = this.open(c.p); c.cool = 1; if (out && me.wound >= CONFIG.fight.weak) { game.tooWeak('crab'); continue; } game.fought('crab', out, guest ? '' : this.hit(c, game), c.i); if (!home) { me.vel.multiplyScalar(0.5); if (out) me.vel.y = Math.abs(me.vel.y) + 1.5; else me.vel.x = Math.abs(me.vel.x) * 0.4 + 1.5; } }
       }
     }
-    this.draw();
+    this.draw(game.camera);
   }
-  draw() {
-    const b = this.b, o = this.o, X = V(0, 0, 0), Z = V(0, 0, 0), R = new THREE.Matrix4(); let i = 0, k = 0, j = 0;
+  draw(cam) {
+    const e = cam.matrixWorld.elements, b = this.b, o = this.o, X = V(0, 0, 0), Z = V(0, 0, 0), R = new THREE.Matrix4(); let i = 0, k = 0, j = 0;
     for (const c of this.list) {
-      if (c.state === 'gone') continue; Z.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); if (Math.abs(c.up.x) > 0.8) Z.set(0, Math.sin(c.yaw), Math.cos(c.yaw)); Z.addScaledVector(c.up, -Z.dot(c.up)).normalize(); X.crossVectors(c.up, Z).normalize(); R.makeBasis(X, c.up, Z);
+      if (c.state === 'gone') continue; { const x = c.p.x - e[12], y = c.p.y - e[13], z = c.p.z - e[14], d = Math.hypot(x, y, z); if (d > (c.raider ? 60 : 32) || d > 4 && x * e[8] + y * e[9] + z * e[10] > 0) continue; } Z.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); if (Math.abs(c.up.x) > 0.8) Z.set(0, Math.sin(c.yaw), Math.cos(c.yaw)); Z.addScaledVector(c.up, -Z.dot(c.up)).normalize(); X.crossVectors(c.up, Z).normalize(); R.makeBasis(X, c.up, Z);
       const wave = c.state === 'fall' ? 1 : 0, bob = Math.abs(Math.sin(c.t * 9)) * 0.004 * (c.walk > 0.05 ? 1 : 0); b.position.copy(c.p).addScaledVector(c.up, (0.036 + bob) * c.s); b.quaternion.setFromRotationMatrix(R); b.scale.setScalar(c.s); b.updateMatrix(); this.body.setMatrixAt(i++, b.matrix);
       for (const s of [-1, 1]) {
         for (let l = 0; l < 4; l++) { const ph = c.t * (8 + c.walk * 14) + l * 1.9 + (s > 0 ? 0 : 0.9), on = c.walk > 0.03 || wave ? 1 : 0, reach = Math.sin(ph) * 0.20 * on, up = Math.max(0, Math.cos(ph)) * 0.35 * on + wave * 0.5; o.position.set(s * 0.056, -0.002, 0.018 - l * 0.018); o.rotation.set(0, (s > 0 ? 0 : Math.PI) + s * (-0.55 + l * 0.42), up + reach, 'YXZ'); o.scale.setScalar(l === 3 ? 0.9 : 1.08); o.updateMatrix(); this.legs.setMatrixAt(k++, this.mx.multiplyMatrices(b.matrix, o.matrix)); }

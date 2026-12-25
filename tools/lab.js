@@ -1,6 +1,6 @@
 // Testing helpers for the browser console: `await (await import('/tools/lab.js')).lab()`. Never loaded by the game.
 export async function lab() {
-  for (let i = 0; i < 160 && !(window.game && game.begin); i++) await new Promise((r) => setTimeout(r, 250)); await new Promise((r) => setTimeout(r, 700));
+  for (let i = 0; i < 160 && !(window.game && game.begin); i++) await new Promise((r) => setTimeout(r, 250)); await new Promise((r) => setTimeout(r, 700)); if (!window.newcomer) localStorage.setItem('ponman.flown', '1'); // the first flight has a test of its own
   const G = window.G = game; G.begin('Tester', 'Test nest'); await new Promise((r) => setTimeout(r, 900)); G.loop = () => {}; G.fixedQuality = true; G.pipeline.setQuality('high'); window.toasts = []; const say = G.toast.bind(G); G.toast = (t, c) => { toasts.push(t); say(t, c); };
   window.V3 = G.bird.pos.constructor; window.R = await import('/src/river.js'); const B = G.bird;
   window.tick = (n, f) => { for (let i = 0; i < n; i++) { G.wall += 1 / 60; G.update(1 / 60); if (f && f(i)) break; G.input.endFrame(); } };

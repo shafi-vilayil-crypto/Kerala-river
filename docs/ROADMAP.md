@@ -15,11 +15,15 @@ Each one should be true, visible, and something players can turn around.
 - [x] Breeding season (*ooththakayattam*): fish run upstream in the first rains; not catching them then means more later
 - [ ] Alien fish such as the giant catfish, let out of ponds by floods, eating the river's own young
 - [ ] Salt water creeping up in the dry months when the river runs low
+- [x] Mangroves planted in the dry months, which stay and grow for the Realm
 - [ ] Trees on the bank: plant them, and there is shade, cooler water, perches and less mud
-- [ ] A dry season story after the monsoon one
+- [x] A story for each season: after the rain, the misty months, the dry months
 
 ## Realms
 - [x] A lasting level for every Realm, and a keeper of the family each season
+- [x] A new place on the river with every level from 2 to 10
+- [x] The upper river, past Edavanna to Mampad, at level 11, and places on it for levels 12 to 14
+- [ ] The next stretch, up to Nilambur and its teak, for levels above 14
 - [ ] Something a Realm earns with its level (a carved name on the board, a second perch, another bird's colours)
 - [ ] A feather a friend can leave on your perch
 - [ ] A shared river for everyone, beside each Realm's own

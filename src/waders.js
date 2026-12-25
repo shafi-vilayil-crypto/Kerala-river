@@ -108,7 +108,7 @@ class WaderModel {
     this.pts = POSE.rest.p.map((p) => [...p]); this.tip = 0.1; this.setNeck();
   }
   // slide the neck toward a named shape
-  neckTo(name, rate, dt) { const P = POSE[name], k = 1 - Math.exp(-rate * dt), L = this.B.S.neckLen; P.p.forEach((q, i) => { this.pts[i][0] += (q[0] * (i > 1 ? L : 1) - this.pts[i][0]) * k; this.pts[i][1] += (q[1] - this.pts[i][1]) * k; }); this.tip += (P.head - this.tip) * k; }
+  neckTo(name, rate, dt) { const P = POSE[name], k = 1 - Math.exp(-rate * dt), L = this.B.S.neckLen; P.p.forEach((q, i) => { const a = (q[0] * (i > 1 ? L : 1) - this.pts[i][0]) * k, b = (q[1] - this.pts[i][1]) * k; this.pts[i][0] += a; this.pts[i][1] += b; this.moved = (this.moved || 0) + Math.abs(a) + Math.abs(b); }); this.tip += (P.head - this.tip) * k; }
   setNeck() {
     const P = this.pts, n = 24, C = this.curve || (this.curve = Array.from({ length: n + 1 }, () => [0, 0, 0, 0])), N = this.B.neck, S = this.B.S, pos = this.neck.geometry.attributes.position.array, nor = this.neck.geometry.attributes.normal.array;
     const at = (f, c) => { const i = Math.min(Math.floor(f), 3), t = f - i, a = P[Math.max(i - 1, 0)][c], b = P[i][c], d = P[i + 1][c], e = P[Math.min(i + 2, 4)][c]; return b + 0.5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a))); };
@@ -134,7 +134,7 @@ export class Wader {
     const c = channelCenter(z), h = channelHalf(z), L = U.uLevel.value; for (let d = -14; d < 8; d += 0.35) { const x = c + side * (h + d), y = terrainH(x, z) - L; if (y > -0.34 * this.size) return { x, z }; } return { x: c + side * (h + 3), z };
   }
   settle() { const s = this.spot(this.home.z, this.home.side); this.pos.set(s.x, Math.max(terrainH(s.x, s.z), U.uLevel.value - 0.4) + this.leg, s.z); this.state = 'stand'; this.open = 0; this.aim = this.yaw = Math.atan2(-this.home.side, rand(-0.8, 0.8)); }
-  leave(from, game) { this.state = 'fly'; this.timer = 0; const d = sign(this.pos.z - from.z); this.vel.set(-this.home.side * 1.6, 2.6, d * 3); const tries = [0, 1, 2, 3].map(() => clamp(this.pos.z + (Math.random() < 0.75 ? d : -d) * rand(70, 170), -640, 640)), good = (z) => (game ? game.litter.clean(z) : 0) + rand(0.15); /* they go where the river is alive */ this.home = { z: tries.reduce((a, b) => (good(b) > good(a) ? b : a)), side: Math.random() < 0.5 ? -1 : 1 }; if (game) { game.water.splash(this.pos.x, this.pos.z, 0.4); game.particles.spray(this.pos.x, U.uLevel.value, this.pos.z, 2.2, 10); game.fx.heron(); } }
+  leave(from, game) { this.state = 'fly'; this.timer = 0; const d = sign(this.pos.z - from.z); this.vel.set(-this.home.side * 1.6, 2.6, d * 3); const tries = [0, 1, 2, 3].map(() => clamp(this.pos.z + (Math.random() < 0.75 ? d : -d) * rand(70, 170), this.home.z > 700 ? 740 : -640, this.home.z > 700 ? 2050 : 640)), good = (z) => (game ? game.litter.clean(z) : 0) + rand(0.15); /* they go where the river is alive */ this.home = { z: tries.reduce((a, b) => (good(b) > good(a) ? b : a)), side: Math.random() < 0.5 ? -1 : 1 }; if (game) { game.water.splash(this.pos.x, this.pos.z, 0.4); game.particles.spray(this.pos.x, U.uLevel.value, this.pos.z, 2.2, 10); game.fx.heron(); } }
   tell(r) { return [r(this.pos.x), r(this.pos.y), r(this.pos.z), r(this.aim), STATES.indexOf(this.state), NECKS.indexOf(this.neck), r(this.vel.y)]; }
   hear(h) { this.to = h; }
   update(dt, birds, game) {
@@ -148,7 +148,7 @@ export class Wader {
     const near = birds.reduce((a, b) => (b.pos.distanceToSquared(p) < a.pos.distanceToSquared(p) ? b : a), me), d = near.pos.distanceTo(p); let walk = 0;
     if (this.state === 'fly') {
       const s = this.spot(this.home.z, this.home.side), dx = s.x - p.x, dz = s.z - p.z, D = Math.hypot(dx, dz), y = Math.max(terrainH(s.x, s.z), U.uLevel.value - 0.4) + this.leg, high = Math.min(3.2 + D * 0.05, 9) + U.uLevel.value;
-      const mid = channelCenter(p.z + sign(dz) * 12), gx = D > 26 ? mid + this.home.side * channelHalf(p.z) * 0.3 - p.x : dx, sp = D > 14 ? 7.5 : 2.2 + D * 0.38, l = Math.hypot(gx, dz) || 1;
+      const mid = channelCenter(p.z + sign(dz) * 12), gx = Math.abs(dz) > 26 ? mid + this.home.side * channelHalf(p.z) * 0.3 - p.x : dx, sp = D > 14 ? 7.5 : 2.2 + D * 0.38, l = Math.hypot(gx, dz) || 1;
       this.vel.x = approach(this.vel.x, gx / l * sp, 1.6, dt); this.vel.z = approach(this.vel.z, dz / l * sp, 1.6, dt); this.vel.y = approach(this.vel.y, clamp((D > 14 ? high : lerp(y, high, D / 14)) - p.y, -2.4, 2.6), 2.2, dt); p.addScaledVector(this.vel, dt);
       this.aim = Math.atan2(this.vel.x, this.vel.z); this.neck = SPECIES[this.kind].stretched ? 'reach' : 'tucked'; if (D < 0.5 && p.y < y + 0.25) { this.state = 'stand'; this.timer = rand(2, 5); p.set(s.x, y, s.z); game.water.splash(p.x, p.z, 0.25); }
     } else {
@@ -156,7 +156,7 @@ export class Wader {
       if (deep > 0.55 * this.size && this.state !== 'strike') this.leave({ z: p.z - this.home.side }, null);
       // a kingfisher carrying a fish past a hungry wader is an invitation
       if (near.carrying && !near.carrying.litter && d < 1.5 * this.size && this.greed <= 0 && near.speed > 0.5 && !near.perched) { this.state = 'strike'; this.timer = 0.55; this.victim = near; this.aim = Math.atan2(near.pos.x - p.x, near.pos.z - p.z); this.greed = 25; }
-      else if (this.state !== 'strike' && ((d < 3.4 && near.speed > 7) || d < 1.1)) { this.leave(near.pos, game); if (near === me) game.seen(this.kind); }
+      else if (this.state !== 'strike' && ((d < 4.2 * this.size && near.speed > 5) || (d < 2 * this.size && !near.perched) || d < 1.1)) { this.leave(near.pos, game); if (near === me) game.seen(this.kind); }
       else if (this.state === 'stand') { this.neck = this.timer > 3 ? 'rest' : 'up'; if (this.timer <= 0) { this.state = Math.random() < 0.6 ? 'stalk' : 'watch'; this.timer = rand(3, 7); this.aim = Math.atan2(-this.home.side * 0.25, Math.random() < 0.5 ? 1 : -1); } }
       else if (this.state === 'stalk') { walk = 0.32; this.neck = 'look'; const nx = p.x + Math.sin(this.yaw) * walk * dt, nz = p.z + Math.cos(this.yaw) * walk * dt, w = U.uLevel.value - terrainH(nx, nz); if (w < 0.4 * this.size && w > -0.5) { p.x = nx; p.z = nz; } else this.aim += dt * 1.2; if (this.timer <= 0) { this.state = 'watch'; this.timer = rand(1.5, 4); } }
       else if (this.state === 'watch') { this.neck = 'look'; if (this.timer <= 0) { this.state = 'strike'; this.timer = 0.6; this.victim = null; } }
@@ -172,7 +172,7 @@ export class Wader {
   show(dt, birds, game) {
     const p = this.pos, M = this.model, walk = this.walking || 0, d = birds[0].pos.distanceTo(p); if (d < 16) game.seen(this.kind);
     const fly = this.state === 'fly'; let da = this.aim - this.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); this.yaw += da * (1 - Math.exp(-(fly ? 3 : this.state === 'strike' ? 14 : 1.6) * dt)); this.open = approach(this.open, fly ? 1 : 0, 5, dt); this.beat += dt * (fly ? (this.vel.y > 0.4 ? 7.5 : 5) : 0);
-    M.wingsAt(this.open, (Math.sin(this.beat) * 0.52 + 0.10) * this.open, (Math.sin(this.beat - 0.9) * 0.42 - 0.08) * this.open); M.neckTo(this.neck, this.state === 'strike' ? 16 : 2.6, dt); if (d < 60) M.setNeck();
+    M.wingsAt(this.open, (Math.sin(this.beat) * 0.52 + 0.10) * this.open, (Math.sin(this.beat - 0.9) * 0.42 - 0.08) * this.open); M.neckTo(this.neck, this.state === 'strike' ? 16 : 2.6, dt); if (d < 60 && M.moved > 0.0012 && (d < 12 || (this.odd = !this.odd))) { M.moved = 0; M.setNeck(); } // a bird that stands still costs nothing
     const tilt = fly ? -0.05 : this.neck === 'look' || this.state === 'strike' ? -0.10 : -0.42; this.tilt = approach(this.tilt || -0.4, tilt, 3, dt); this.group.position.copy(p); this.group.rotation.set(this.tilt, this.yaw, 0, 'YXZ');
     this.stepT += dt * walk * 7; M.legs.forEach((l, i) => { // legs hang straight down whatever the body does
       const s = this.stepT + i * Math.PI, lift = walk ? Math.max(0, Math.sin(s)) : 0; l.hip = approach(l.hip || 0, fly ? 1.42 : (walk ? -Math.cos(s) * 0.28 : 0) - lift * 0.5, 7, dt); l.a.rotation.x = l.hip - (fly ? 0 : this.tilt); l.b.rotation.x = approach(l.b.rotation.x, fly ? 0.10 : lift, 7, dt);

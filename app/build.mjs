@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { createRequire } from 'node:module';
 
 const here = new URL('./', import.meta.url), root = new URL('../', here), www = new URL('www/', here);
-const WEB_ONLY = new Set(['icon-180.png', 'icon-192.png', 'icon-512.png', 'CREDITS.md', 'share.jpg']);
+const WEB_ONLY = new Set(['icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-48.png', 'CREDITS.md', 'share.jpg', 'man.bin', 'models.bin']);
 
 export function siteFrom(value) { // '' plays alone
   if (!value) return ''; const u = new URL(value); if (u.protocol !== 'https:' && u.hostname !== 'localhost') throw new Error(`PONMAN_SITE must start with https://, not ${value}`); return `${u.origin}${u.pathname}`;
@@ -17,7 +17,7 @@ export function page(html, site) {
   const map = html.match(/<script type="importmap">[^]*?<\/script>/g) || []; if (map.length !== 1 || !wanted(map[0])) throw new Error('index.html has changed: cannot find where three.js comes from. Fix app/build.mjs.');
   html = once(html, map[0], `<script>window.PONMAN_APP = ${JSON.stringify({ site }).replace(/</g, '\\u003c')};</script>\n  <script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>`);
   if (html.includes('cdnjs')) throw new Error('index.html still asks cdnjs for something. Fix app/build.mjs.');
-  return once(html, '<script type="module" src="src/main.js"></script>', '<script type="module" src="app.js"></script>\n  <script type="module" src="src/main.js"></script>');
+  const main = '<script type="module" src="src/main.js" id="river"></script>'; return once(html, main, `<script type="module" src="app.js"></script>\n  ${main}`);
 }
 const wanted = (html) => html.match(/three\.js\/(\d+\.\d+\.\d+)\//)?.[1];
 
@@ -29,7 +29,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   rmSync(www, { recursive: true, force: true }); mkdirSync(www);
   writeFileSync(new URL('index.html', www), page(html, site));
   for (const f of ['style.css', 'src']) cpSync(new URL(f, root), new URL(f, www), { recursive: true });
-  mkdirSync(new URL('assets/', www)); for (const f of readdirSync(new URL('assets/', root))) if (!WEB_ONLY.has(f)) cpSync(new URL(`assets/${f}`, root), new URL(`assets/${f}`, www));
+  mkdirSync(new URL('assets/', www)); for (const f of readdirSync(new URL('assets/', root))) if (!WEB_ONLY.has(f)) cpSync(new URL(`assets/${f}`, root), new URL(`assets/${f}`, www), { recursive: true });
   cpSync(new URL('app.js', here), new URL('app.js', www)); cpSync(new URL('build/three.module.min.js', three), new URL('three.module.min.js', www)); cpSync(new URL('LICENSE', three), new URL('three.LICENSE.txt', www));
   console.log(site ? `The app will play with the teams on ${site}` : 'No PONMAN_SITE is set, so this build plays alone, without teams. See docs/APP.md.');
 }

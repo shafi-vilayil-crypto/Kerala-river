@@ -364,7 +364,7 @@ export class World {
     if (!this.lit || this.lit.dot(L) < 0.999990) this.lit = L.clone(); const S = this.lit, sx = V(S.z, 0, -S.x).normalize(), sy = V(0, 0, 0).crossVectors(S, sx), dot = 96 / this.sun.shadow.mapSize.x, snap = (a) => { const q = focus.x * a.x + focus.z * a.z; return Math.round(q / dot) * dot - q; }, ax = snap(sx), ay = snap(sy);
     this.sun.target.position.set(focus.x, 0, focus.z).addScaledVector(sx, ax).addScaledVector(sy, ay); this.sun.position.copy(S).multiplyScalar(150).add(this.sun.target.position);
     this.hemi.color.copy(P.bot); this.hemi.intensity = ((P.day < 0.5 ? 0.10 + (0.5 - P.day) * 2.2 : 0.10) + bolt * R * 0.9) * (1 - inside * 0.93); this.bolt.update(this.boltT, R > 0.01 && inside < 0.5 ? bolt : 0, camera); // moonlight you can fly by
-    this.shaft.intensity = 8 * inside; this.shaft.castShadow = inside > 0; this.fill.intensity = 0.42 * inside + 0.05; this.glow.intensity = 0.22 * inside;
+    this.shaft.intensity = 8 * inside; this.shaft.castShadow = inside > 0 && !!this.shaftReady; this.fill.intensity = 0.42 * inside + 0.05; this.glow.intensity = 0.22 * inside;
     this.sky.position.copy(camera.position); this.bakeSky(dayT);
     this.houseLight.intensity = P.day < 0.6 ? 60 : 0;
     this.flyGlow.value = clamp((0.42 - P.day) / 0.2, 0, 1) * (1 - 0.8 * R); this.fireflies.visible = this.flyGlow.value > 0.01;

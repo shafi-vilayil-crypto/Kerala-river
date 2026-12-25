@@ -384,7 +384,7 @@ class Game {
     this.checkNest(dt);
     this.home.step(raw); const home = this.home.here && !this.home.door;
     this.inside = clamp(this.inside + (home ? raw : -raw) / 0.45, 0, 1);
-    if (this.inside > 0.5) this.home.camera(this.camera); else if (this.home.door) this.home.doorCamera(this.camera); else { this.updateCamera(raw); this.kissCamera(raw); }
+    if (this.inside > 0.5) this.home.camera(this.camera); else if (this.home.door) this.home.doorCamera(this.camera); else if (home) { /* the picture fades from where it is: a camera that went on following would be pushed up onto the bank, into the grass */ } else { this.updateCamera(raw); this.kissCamera(raw); }
     const own = this.view !== 'bird' && this.state !== 'title' && !this.bird.floating && this.inside <= 0.5 && !this.home.door && !(this.kissW > 0.004); if (own) this.bird.group.visible = false; else if (this.ownEyes) this.bird.group.visible = true; this.ownEyes = own; this.eyes.show(own && this.view === 'beak', raw, this);
     const c = this.camera.position;
     const afloat = this.bird.floating && this.inside <= 0.5 && this.splitCam; { const f = this.camera.getWorldDirection(new THREE.Vector3()); U.uLens.value.set(f.x, f.y, f.z, afloat ? 1 : 0); }

@@ -29,6 +29,17 @@ export async function warm(game) {
   for (const t of Object.values(T)) { r.initTexture(t); await breath(); }
   await Promise.race([soon, new Promise((ok) => setTimeout(ok, 6000))]);
   for (const p of [...r.info.programs]) { p.getUniforms(); p.getAttributes(); await breath(); } // asked now, not at the first glimpse of each thing
+  warmNest(game).catch((e) => { console.warn(e); game.world.shaftReady = true; });
+}
+
+// The light that falls into the nest throws a shadow, and with it every material needs a second program. Made at the
+// door they held the picture still for seconds, so they are made now and finish while the game begins. Until then
+// the light in the nest throws no shadow.
+async function warmNest(game) {
+  const { renderer: r, pipeline: P, scene, camera, world: W } = game, had = new Set(r.info.programs), rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  W.shaft.castShadow = true; r.setRenderTarget(P.sceneRT); try { r.compile(scene, camera); } finally { r.setRenderTarget(null); W.shaft.castShadow = false; }
+  for (const p of r.info.programs.filter((q) => !had.has(q))) { while (!p.isReady()) await rest(50); p.getUniforms(); p.getAttributes(); await rest(20); }
+  W.shaftReady = true;
 }
 
 // ---------------------------------------------------------------- what this device can carry

@@ -90,9 +90,10 @@ export class NestLife {
   // ---------------------------------------------------------------- the two views
   // Round the nest, always inside the earth walls.
   camera(cam) {
-    const c = this.game.world.chamber, wide = clamp(cam.aspect, 0.5, 1.7), k = this.game.story.stage.id === 'eggs' ? 1 : 0.35, T = V(c.x + lerp(0.05, -0.2, k) - (1 - smoothstep(0.6, 1, wide)) * 0.09, c.y - 0.25, c.z - 0.02), a = this.a + Math.sin(this.game.wall * 0.3) * 0.03, cp = Math.cos(this.p), d0 = V(Math.sin(a) * cp, Math.sin(this.p), Math.cos(a) * cp);
+    const c = this.game.world.chamber, wide = clamp(cam.aspect, 0.5, 1.7), k = this.game.story.stage.id === 'eggs' ? 1 : 0.35, tall = 1 - smoothstep(0.6, 1, wide), T = V(lerp(c.x + lerp(0.05, -0.2, k) - tall * 0.09, c.x + 0.14, tall * (1 - smoothstep(0, 1, this.brood))), c.y - 0.25, c.z - 0.02), a = this.a + Math.sin(this.game.wall * 0.3) * 0.03, cp = Math.cos(this.p), d0 = V(Math.sin(a) * cp, Math.sin(this.p), Math.cos(a) * cp);
     let d = 0.86 * this.far; const p = V(0, 0, 0), ok = () => { p.copy(T).addScaledVector(d0, d); const x = (p.x - c.x) / 0.95, y = (p.y - c.y) / 0.72, z = (p.z - c.z) / 1.1; return x * x + y * y + z * z < 0.80 && p.y > c.y - 0.34; }; while (d > 0.2 && !ok()) d -= 0.02; ok();
-    cam.position.copy(p); cam.up.set(0, 1, 0); cam.lookAt(T.x, T.y + 0.07, T.z); cam.fov = lerp(82, 54, (wide - 0.5) / 1.2); cam.updateProjectionMatrix(); this.game.camYaw = this.game.bird.yaw; this.game.camPitch = 0;
+    cam.position.copy(p); cam.up.set(0, 1, 0); cam.lookAt(T.x, T.y + 0.07 - tall * 0.15, T.z); cam.fov = lerp(82, 54, (wide - 0.5) / 1.2) + tall * 10; // a tall screen sees little to the sides: aim at the bird until it sits on the eggs
+    cam.updateProjectionMatrix(); this.game.camYaw = this.game.bird.yaw; this.game.camPitch = 0;
   }
   // In the mouth of the nest, looking out: over its shoulder, and closer the further you turn, since the tunnel is narrow.
   doorway(dt, b, n) {

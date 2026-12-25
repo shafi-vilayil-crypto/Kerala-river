@@ -14,6 +14,7 @@ import { Rail } from './perches.js';
 import { Fish } from './creatures.js';
 import { CONFIG } from './config.js';
 import { Person, plain, ball, stick, lathe, HAIR } from './person.js';
+import { PondNet } from './pondnet.js';
 import { FARM, STREAM, POND, RUN, bend, spot, inPond, inStream } from './dug.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (h) => new THREE.Color(h), F = CONFIG.farm, R = CONFIG.run;
@@ -55,7 +56,7 @@ class Owner extends Person {
     // He shoots at any kingfisher he sees at his pond: at once when it flies or dives there, after a longer look when it only sits.
     // Behind his back, by the house door, a bird that sits still is safe. That is the lookout's place.
     let who = null, near = this.angry > 0 ? F.far : F.sees; for (const b of game.flock) { if (b.netted || farm.atDoor(b)) continue; const over = b.pos.y < 9 && Math.hypot(b.pos.x - farm.mid.x, b.pos.z - farm.mid.z) < F.ground, loot = b.carrying && b.carrying.kind === 'thilapia' && b.pos.distanceTo(this.eye) < F.sees; if (!over && !loot) continue; const d = b.pos.distanceTo(this.eye); if (d < near) { near = d; who = b; } }
-    if (who) { this.sus = Math.min(1, this.sus + dt * (this.angry > 0 ? 3 : who.perched ? 0.4 : 1.25)); this.angry = Math.max(this.angry, this.sus >= 1 ? 4 : 0); } else this.sus = Math.max(0, this.sus - dt * 0.6);
+    if (who) { this.sus = Math.min(1, this.sus + dt * (this.angry > 0 ? 3 : who.perched ? 0.4 : 1.25) * (1 + 0.5 * game.tough)); this.angry = Math.max(this.angry, this.sus >= 1 ? 4 : 0); } else this.sus = Math.max(0, this.sus - dt * 0.6);
     if (who && this.sus > 0.3 && this.t > this.said) { this.said = this.t + 7; game.fx.shout(clamp(1.3 - game.bird.pos.distanceTo(this.eye) / 60, 0, 1)); if (who === game.bird) game.caughtFishing(); }
     const ready = this.ready(dt, who, game), arm = walking ? swing * 0.24 : 0, throws = P.feed ? Math.max(0, Math.sin(this.t * 3.4)) : 0; const rest = sits ? [V(-0.12, 0.13, 0.34), V(0.13, 0.13 + throws * 0.4, 0.36 + throws * 0.12)] : [V(-0.20, -0.12, 0.02 - arm), V(0.20, -0.12, 0.02 + arm)];
     this.pose(dt, who, ready, sits ? Math.sin(this.t * 0.23) * 0.9 : 0, sits ? 0.24 : 0.05, rest);
@@ -91,7 +92,7 @@ class Runner extends Fish {
 export class Farm {
   constructor(world, creatures) {
     this.time = 0; this.skew = 0; this.crowd = 0; this.flow = 0; this.gnaws = 0; this.cool = 0; this.open = 0; this.through = 0; this.fish = []; this.near = false; this.here = !!(FARM && world.farm); this.runs = !!(STREAM && world.stream); this.plan = plan(Date.now());
-    if (this.here) { Object.assign(this, { mid: world.farm.mid, door: world.farm.door, board: world.farmBoard, pipe: world.farmPipe }); this.feedAt = V(this.mid.x + FARM.side * 2.4, 0, this.mid.z + 1.6); this.owner = new Owner(world); this.jet = this.water(world, Array.from({ length: 9 }, (_, i) => { const t = i / 8 * 0.36; return V(this.pipe.x - FARM.side * 1.0 * t, this.pipe.y - 4.9 * t * t, this.pipe.z); }), (i) => 0.05 + i * 0.006, true); }
+    if (this.here) { Object.assign(this, { mid: world.farm.mid, door: world.farm.door, board: world.farmBoard, pipe: world.farmPipe }); this.feedAt = V(this.mid.x + FARM.side * 2.4, 0, this.mid.z + 1.6); this.owner = new Owner(world); this.net = new PondNet(world); this.jet = this.water(world, Array.from({ length: 9 }, (_, i) => { const t = i / 8 * 0.36; return V(this.pipe.x - FARM.side * 1.0 * t, this.pipe.y - 4.9 * t * t, this.pipe.z); }), (i) => 0.05 + i * 0.006, true); }
     if (this.runs) {
       this.fall = this.water(world, Array.from({ length: 30 }, (_, i) => { const d = RUN.end + 1.0 + i / 29 * (RUN.top + 2.2 - RUN.end - 1.0), q = spot(STREAM, d, bend(d)), y = terrainH(q.x, q.z); return V(q.x, Math.max(y + 0.07 + Math.sin(i * 1.7) * 0.03, -0.05), q.z); }).reverse(), (i) => 0.52 + Math.sin(i * 0.9) * 0.10, false); { const d = RUN.end + 1.2, q = spot(STREAM, d, bend(d)); this.foot = V(q.x, 0, q.z); }
       // the trap: a fence of split bamboo from bank to bank, a cone of canes behind it, and the cord that holds it
@@ -125,7 +126,7 @@ export class Farm {
     this.game = game; this.time += dt; const b = game.bird, lv = U.uLevel.value, cam = game.camera.position, play = game.state === 'play', day = 0.22 + 0.78 * U.uDay.value, st = game.story.stage.id, S = game.story.s; if (this.map) this.map.offset.y = (this.time * 1.5) % 1;
     if (this.here) {
       const P = this.plan = plan(Date.now() + this.skew), was = this.flooded; this.flooded = lv > 0.95; if (P.n !== this.cycle) { this.cycle = P.n; if (!this.flooded) this.stock(game.creatures); } const D = Math.abs(cam.z - FARM.z) < 90, d = Math.hypot(b.pos.x - this.mid.x, b.pos.z - this.mid.z);
-      this.alone = P.at === 1 && !this.flooded; this.crowd = approach(this.crowd, this.alone || P.feed || P.going > 0 ? 1 : 0, P.feed || P.going > 0 ? 0.5 : 0.8, dt); this.owner.update(dt, game, P, this); this.jet.visible = D && lv < this.pipe.y - 0.1; this.jet.material.color.setScalar(day * 1.05);
+      this.alone = P.at === 1 && !this.flooded; this.crowd = approach(this.crowd, this.alone || P.feed || P.going > 0 ? 1 : 0, P.feed || P.going > 0 ? 0.5 : 0.8, dt); this.owner.update(dt, game, P, this); this.net.update(dt, game, this); this.jet.visible = D && lv < this.pipe.y - 0.1; this.jet.material.color.setScalar(day * 1.05);
       if (D && this.crowd > 0.4 && !this.flooded && Math.random() < dt * 7 * this.crowd) { const a = rand(TAU), r = rand(2.2), x = this.feedAt.x + Math.cos(a) * r, z = this.feedAt.z + Math.sin(a) * r; if (Math.random() < 0.4) game.water.splash(x, z, 0.09); game.particles.spray(x, lv + 0.02, z, 0.8, 2, 0.6); if (d < 40 && Math.random() < 0.25) game.fx.plop(); } if (D && this.jet.visible && Math.random() < dt * 1.2) game.water.splash(this.pipe.x - FARM.side * 0.36, this.pipe.z, 0.10);
       if (play && d < 24 && game.time > 5) { if (!game.lesson('board') && this.alone && this.told !== P.n) { this.told = P.n; if (!game.lesson('lunch')) game.toast('Nobody is at the pond', '#b6f09c'); } } if (play && this.flooded && !was && Math.abs(b.pos.z - FARM.z) < 160) game.lesson('escaped');
       // the lookout: what only a bird by the door can see and hear
@@ -142,6 +143,7 @@ export class Farm {
   // pointers for updateMarkers
   points(b, out) {
     const lv = U.uLevel.value; if (this.here && !this.flooded) {
+      if (!b.inWater) this.net.points(b, out);
       const P = this.plan, d = Math.hypot(b.pos.x - this.mid.x, b.pos.z - this.mid.z), red = '#ff9a8a', green = '#b6f09c'; if (this.owner.target === b) out.push({ at: this.owner.eye.clone().setY(this.owner.eye.y + 0.5), kind: 'crab', label: 'Aiming at you!' });
       if (this.watching) out.push({ at: this.door.clone().setY(this.door.y + 2.3), kind: P.at === 1 && P.out < F.stirs ? 'crab' : 'bin', color: P.at === 1 && P.out >= F.stirs ? green : red, label: P.at === 1 ? (P.out < F.stirs ? 'He is getting up!' : 'He is eating. Keep watching the door') : P.going > 0 ? 'He is coming in to eat' : P.going < 0 ? 'He is on his way to the pond' : 'He is still at the pond. Wait' });
       else if (d < 46 && !b.inWater && !b.carrying) { const w = this.watcher; out.push({ at: V(this.feedAt.x, lv + 0.3, this.feedAt.z), kind: 'prawn', color: P.at === 1 ? green : red, label: P.at === 1 ? (w ? `Now! ${w.name || 'A friend'} is watching the door` : 'He is inside. But nobody watches the door') : P.going > 0 ? 'He is leaving…' : P.going < 0 ? 'He is coming back!' : P.feed ? 'He is feeding the fish' : 'Fish farm · he will shoot if he sees you' }); }

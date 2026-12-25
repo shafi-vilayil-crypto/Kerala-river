@@ -1,14 +1,14 @@
 // Checks what a contributor can get wrong without noticing: npm run check
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { PLACES, UPPER_PLACES, UPPER, ALL, BUILDINGS, NAMED } from '../src/places.js';
+import { PLACES, STRETCHES, ALL, BUILDINGS, NAMED } from '../src/places.js';
 
 const root = new URL('..', import.meta.url), wrong = [], say = (m) => wrong.push(m), who = (p) => (p.name ? `"${p.name}"` : `the ${p.build} at z ${p.z}`);
 
 // places
 for (const p of ALL) {
-  const up = UPPER_PLACES.includes(p);
-  if (!Number.isFinite(p.z) || (up ? p.z < UPPER.from + 20 || p.z > UPPER.to - 20 : Math.abs(p.z) > 690)) { say(`${who(p)}: z must be a number from ${up ? `${UPPER.from + 20} to ${UPPER.to - 20}` : '-690 to 690'}`); continue; }
+  const up = STRETCHES.find((q) => q.places.includes(p));
+  if (!Number.isFinite(p.z) || (up ? p.z < up.from + 20 || p.z > up.to - 20 : Math.abs(p.z) > 690)) { say(`${who(p)}: z must be a number from ${up ? `${up.from + 20} to ${up.to - 20}` : '-690 to 690'}`); continue; }
   if (!p.name && !p.build) say(`the place at z ${p.z} has neither a name nor a building`);
   if (p.name && [...p.name].length > 32) say(`${who(p)}: the name is longer than 32 letters`);
   if (p.local && !/[\u0D00-\u0D7F]/.test(p.local)) say(`${who(p)}: "local" should be in Malayalam script`);

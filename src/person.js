@@ -59,7 +59,7 @@ export class Person {
   }
   // Draws the slingshot at who once he is sure (sus 1), and lets go when it is drawn. True while he aims.
   ready(dt, who, game) {
-    const ready = !!who && this.sus >= 1; this.target = ready ? who : null; this.aim = approach(this.aim, ready || this.draw > 0.05 ? 1 : 0, 6, dt); if (ready && this.cool <= 0) { this.draw = Math.min(1, this.draw + dt / F.draw); if (this.draw >= 1) { this.draw = 0; this.cool = F.reload; this.shoot(who, game); } } else if (!ready) this.draw = Math.max(0, this.draw - dt * 2);
+    const ready = !!who && this.sus >= 1; this.target = ready ? who : null; this.aim = approach(this.aim, ready || this.draw > 0.05 ? 1 : 0, 6, dt); if (ready && this.cool <= 0) { this.draw = Math.min(1, this.draw + dt / F.draw * (1 + 0.4 * game.tough)); if (this.draw >= 1) { this.draw = 0; this.cool = F.reload; this.shoot(who, game); } } else if (!ready) this.draw = Math.max(0, this.draw - dt * 2);
     return ready;
   }
   // Turns head and trunk to who, or to (yaw, tilt) when nobody is there; rest: where his hands are when not aiming.

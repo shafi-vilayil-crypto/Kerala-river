@@ -3,8 +3,9 @@
 // scaled about 1:7 along the river and less across; the bends are softened so you can fly them.
 // World axes: +z is upstream (roughly east), +x is 90° left of that (roughly north);
 // nothing is mirrored. The nest sits at z = 0.
-// Above z = 700 lies the upper river, which opens when a Realm reaches level 11: the next 15 km of the real
+// Above z = 700 lies the upper river, which opens when a Realm reaches level 5: the next 15 km of the real
 // one, from there past Edavanna to Mampad, about 1:10 along. Its loops are opened out, or no bird could fly them.
+// Above z = 2100 the same line goes on for another 14 km, past Conolly's teak plot and Nilambur: level 8.
 // Artistic licence: the forest thickens and the banks turn to rock at the two GORGES, as they do
 // further upstream near Nilambur. The real river is wide and sandy here.
 import { clamp, lerp, smoothstep } from './util.js';
@@ -40,6 +41,13 @@ const UP_CENTER = [
   -34.7, -30.9, -23.1, -13.8, -4.0, 5.4, 13.2, 17.3, 16.6, 11.9, 5.4, -1.3, -7.0, -11.7, -15.3, -17.9, -19.5,
   -20.3, -20.3, -19.5, -17.9, -15.6, -12.5, -8.5, -3.9, 1.2, 6.1, 10.2, 12.8, 13.8, 13.4, 12.0, 10.1, 8.3, 7.0,
   6.0, 5.1, 4.4, 3.9, 3.8, 4.3, 5.5, 7.4, 9.3, 9.7, 7.5, 2.9, -2.7, -8.1, -12.4, -14.4,
+  // from z = 2380 on: the Nilambur stretch
+  -14.9, -14.2, -13.6, -14.5, -17.2, -20.9, -24.6, -27.5, -28.0, -24.9, -18.4, -9.7, -0.1, 9.7, 19.6, 29.0, 37.0,
+  41.8, 42.7, 39.9, 34.6, 27.7, 19.8, 11.0, 1.8, -7.6, -17.0, -26.2, -33.5, -36.8, -35.6, -31.8, -27.9, -24.3,
+  -20.1, -14.6, -8.1, -1.3, 5.3, 11.0, 15.0, 16.2, 14.2, 9.1, 2.1, -5.4, -12.7, -19.2, -24.4, -27.1, -26.4,
+  -22.0, -14.8, -6.3, 2.6, 11.6, 20.0, 27.2, 31.5, 32.1, 28.8, 22.9, 15.4, 8.6, 3.6, 1.3, 1.3, 2.2,
+  3.3, 4.9, 8.3, 14.0, 20.5, 25.2, 26.2, 23.5, 18.1, 10.8, 2.4, -6.6, -15.4, -23.1, -28.5, -31.8, -33.6,
+  -34.1, -32.7, -28.5, -21.6, -13.2, -4.6, 2.5, 6.9, 8.2, 7.2, 6.4,
 ];
 const UP_HALF = [
   25.9, 25.9, 26.0, 25.7, 25.2, 25.4, 26.7, 27.8, 28.6, 28.3, 26.3, 26.1, 26.9, 27.3, 25.8, 23.7, 28.6, 33.9,
@@ -49,8 +57,14 @@ const UP_HALF = [
   27.6, 24.5, 24.3, 25.1, 25.3, 24.3, 24.0, 23.9, 24.8, 26.5, 29.0, 31.4, 33.9, 36.0, 36.5, 34.4, 29.9, 25.4,
   24.7, 26.8, 28.8, 29.0, 29.5, 29.1, 29.9, 30.3, 31.3, 29.8, 27.8, 28.3, 31.6, 35.6, 37.8, 38.7, 39.0, 36.4,
   35.1, 33.4, 33.2, 34.2, 33.9, 32.9, 27.8, 26.5, 23.7, 23.1, 21.5, 22.8,
+  25.0, 25.3, 25.8, 24.1, 23.5, 23.5, 23.8, 27.3, 32.2, 38.0, 38.8, 34.6, 29.4, 24.8, 22.8, 22.8, 23.3,
+  24.1, 24.7, 26.0, 28.6, 30.8, 29.6, 27.5, 29.9, 33.1, 33.5, 33.5, 35.6, 37.8, 34.6, 30.7, 28.1, 28.6,
+  27.4, 26.6, 23.5, 22.8, 24.1, 25.5, 25.9, 25.0, 24.0, 23.2, 23.4, 23.8, 24.8, 24.0, 24.0, 24.1, 24.5,
+  25.0, 26.0, 26.5, 26.5, 26.3, 26.6, 25.7, 25.5, 27.3, 32.0, 36.5, 36.8, 35.4, 33.1, 32.3, 31.1, 29.2,
+  27.2, 29.2, 32.0, 37.1, 38.7, 38.5, 33.1, 25.7, 20.3, 19.2, 19.7, 20.8, 23.3, 22.7, 21.6, 18.7, 19.2,
+  20.0, 23.0, 24.8, 25.6, 24.2, 23.1, 21.4, 19.4, 19.7, 21.5, 23.1,
 ];
-const GORGES = [{ z: 330, len: 58, half: 9 }, { z: -395, len: 48, half: 11 }, { z: 1478, len: 46, half: 10 }];
+const GORGES = [{ z: 330, len: 58, half: 9 }, { z: -395, len: 48, half: 11 }, { z: 1478, len: 46, half: 10 }, { z: 3180, len: 46, half: 13 }];
 
 function sample(arr, z) {
   const f = clamp(Math.abs(RIVER.length / 2 - z) / RIVER.step, 0, arr.length - 1.001), i = Math.floor(f), t = f - i;
@@ -62,7 +76,7 @@ const inGorge = (z) => Math.max(...GORGES.map((g) => 1 - smoothstep(g.len * 0.6,
 const nestW = (z) => 1 - smoothstep(34, 95, Math.abs(z));
 
 // one entry per metre, so the per-fish, per-frame lookups stay cheap
-const Z0 = -1000, N = 3380, tabC = new Float32Array(N + 1), tabH = new Float32Array(N + 1), tabG = new Float32Array(N + 1);
+const Z0 = -1000, N = 4690, tabC = new Float32Array(N + 1), tabH = new Float32Array(N + 1), tabG = new Float32Array(N + 1);
 for (let i = 0; i <= N; i++) {
   const z = Z0 + i, w = nestW(z), up = z > RIVER.length / 2, g = GORGES.reduce((a, b) => (Math.abs(b.z - z) < Math.abs(a.z - z) ? b : a));
   tabG[i] = inGorge(z);
@@ -75,7 +89,7 @@ export const channelCenter = (z) => look(tabC, z);
 export const channelHalf = (z) => look(tabH, z);
 export const gorge = (z) => look(tabG, z);          // 0 … 1, rock walls
 const village = (z, at, wide) => 1 - smoothstep(wide * 0.35, wide, Math.abs(z - at));
-export const forest = (z) => clamp(0.35 + smoothstep(60, 260, z) * 0.65 - smoothstep(-60, -330, z) * 0.15 - (z > UPPER.from ? 0.72 * village(z, 1130, 190) + 0.68 * village(z, 1985, 200) : 0), 0, 1); // 1 is closed canopy
+export const forest = (z) => clamp(0.35 + smoothstep(60, 260, z) * 0.65 - smoothstep(-60, -330, z) * 0.15 - (z > UPPER.from ? 0.72 * village(z, 1130, 190) + 0.68 * village(z, 1985, 200) + 0.6 * village(z, 2800, 170) + 0.6 * village(z, 3010, 130) : 0), 0, 1); // 1 is closed canopy
 
 // The places themselves, and the clearings they need in the forest, are in places.js.
 export const cleared = (d, side, z) => CLEARINGS.some((c) => (!c.side || c.side === side) && Math.abs(z - c.z) < c.half && d > c.d0 && d < c.d1);

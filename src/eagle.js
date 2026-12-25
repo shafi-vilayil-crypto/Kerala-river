@@ -46,6 +46,7 @@ export class Eagle {
   take(game, kind) { this.loot = new THREE.Mesh(game.creatures.held[kind], game.creatures.mat); this.loot.position.set(0, -0.13, 0.02); this.g.add(this.loot); }
   drop() { if (this.loot) { this.g.remove(this.loot); this.loot = null; } }
   update(dt, game) {
+    this.tough = game.tough;
     this.calm = game.story.tasks.sky;
     const b = game.bird, h = b.pos.y - U.uLevel.value, day = game.dayT < 0.54 || game.dayT > 0.97, play = game.state === 'play' || game.net.together; this.rest -= dt; this.t += dt;
     // a chakara calls it down: it circles over the fish, snatches some, and strikes at birds that are in its way, low as they fly
@@ -82,7 +83,7 @@ export class Eagle {
       if (this.state === 'chase') { if (!fish) this.leave(); else if (this.lost > E.hides) { game.toast('It lost sight of you. The fish is yours!', '#9be7ff'); this.leave(); } else if (this.tries >= E.passes || this.t > 22) { game.toast('Too quick for it! The eagle gives up', '#9be7ff'); this.leave(); } }
     } else if (this.state === 'circle') {
       this.a += dt * 0.62; const r = 15; want.set(b.pos.x + Math.sin(this.a) * r, b.pos.y + 13, b.pos.z + Math.cos(this.a) * r).sub(this.pos); speed = clamp(want.length() * 0.9, 9, 22); turn = 3; if ((this.call -= dt) <= 0) { this.call = rand(2.6, 3.8); game.fx.eagle(0.8); }
-      this.low = this.safe(b) ? (this.low || 0) + dt : 0; if (this.low > 1.6) this.leave(); else if (this.t > E.waits && !this.low && this.pos.distanceTo(b.pos) < 30) { this.state = 'stoop'; this.t = 0; this.set = false; game.fx.rush(); game.fx.eagle(1); }
+      this.low = this.safe(b) ? (this.low || 0) + dt : 0; if (this.low > 1.6) this.leave(); else if (this.t > E.waits * (1 - 0.3 * game.tough) && !this.low && this.pos.distanceTo(b.pos) < 30) { this.state = 'stoop'; this.t = 0; this.set = false; game.fx.rush(); game.fx.eagle(1); }
     } else if (this.state === 'stoop') {
       const gap = this.pos.distanceTo(b.pos); want.copy(b.pos).sub(this.pos).addScaledVector(b.vel, meet(want, b.vel, Math.min(E.speed, (this.sp || 11) + gap * 0.4))); speed = E.speed; this.set = this.set || gap < 13 && this.vel.angleTo(want) < 0.12; turn = this.set ? E.turn : 8; const go = this.vel.clone().multiplyScalar(dt), near = clamp(b.pos.clone().sub(this.pos).dot(go) / (go.lengthSq() || 1), 0, 1), d = this.pos.clone().addScaledVector(go, near).distanceTo(b.pos); // it aims ahead of you; once lined up and close it is committed, so a hard turn then makes it miss
       if (d < E.hit && play) { b.vel.multiplyScalar(0.4).add(V(0, -7, 0)); game.struck('eagle', E.harm); game.fx.heron(); for (let i = 0; i < 6; i++) game.particles.drop(b.pos.x, b.pos.y, b.pos.z, rand(-1, 1), rand(0, 1), rand(-1, 1)); this.leave(); }
@@ -94,5 +95,5 @@ export class Eagle {
     const beat = this.state === 'leave' || this.state === 'chase' || (this.t % 5 < 1.4 && !stoop) ? 1 : 0; this.beatK = approach(this.beatK || 0, beat, 4, dt); this.flap += dt * 13; const f = Math.sin(this.flap) * 0.55 * this.beatK, f2 = Math.sin(this.flap - 0.9) * 0.5 * this.beatK; this.g.position.copy(this.pos); this.g.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
     for (const w of this.wings) { w.A.rotation.set(0, w.s * this.fold * 0.75, w.s * (0.13 + f)); w.H.rotation.set(0, this.fold * 1.35, 0.08 + f2 - this.fold * 0.1); } this.tail.scale.x = 1 + (1 - this.fold) * 0.55;
   }
-  leave() { if (this.at) { this.state = 'feast'; this.t = 0; this.next = rand(5, 9); return; } this.up = false; this.state = 'leave'; this.t = 0; this.rest = E.rest; this.low = 0; const a = this.yaw + rand(-0.7, 0.7); this.out = V(Math.sin(a), 0, Math.cos(a)); }
+  leave() { if (this.at) { this.state = 'feast'; this.t = 0; this.next = rand(5, 9); return; } this.up = false; this.state = 'leave'; this.t = 0; this.rest = E.rest * (1 - 0.4 * (this.tough || 0)); this.low = 0; const a = this.yaw + rand(-0.7, 0.7); this.out = V(Math.sin(a), 0, Math.cos(a)); }
 }

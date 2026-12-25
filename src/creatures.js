@@ -163,8 +163,8 @@ export class Creatures {
     }
     for (let i = 0; i < HOMES(); i++) this.add(i % 16 === 0 ? 'kuyil' : i % 5 === 0 ? 'varaal' : i % 3 ? 'karimeen' : 'manjakoori', rand(LOW, reach.top - 40));
   }
-  // the upper river has opened: more water, more fish
-  settle() { if (this.told) return; for (let n = this.fish.filter((f) => !f.school && f.pos.z > RIVER.length / 2).length; n < HOMES() - 96; n++) this.add(pick(['karimeen', 'karimeen', 'manjakoori', 'varaal', 'kuyil']), rand(RIVER.length / 2 + 20, reach.top - 40)); }
+  // the river above z = from has opened: more water, more fish
+  settle(from) { if (this.told) return; const room = 96 * (reach.top - from) / (RIVER.length - 40); for (let n = this.fish.filter((f) => !f.school && f.pos.z > from).length; n < room; n++) this.add(pick(['karimeen', 'karimeen', 'manjakoori', 'varaal', 'kuyil']), rand(from + 20, reach.top - 40)); }
   wade(kind, z, side) { this.waders.push(new Wader(this.scene, kind, z, side)); }
   add(kind, z) { const reedy = kind === 'varaal', x = channelCenter(z) + (reedy ? pick([-1, 1]) * rand(0.86, 0.95) : rand(-0.7, 0.7)) * channelHalf(z); this.fish.push(new Fish(kind, x, terrainH(x, z) + 0.8, z, null)); }
 

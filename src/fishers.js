@@ -33,12 +33,12 @@ class Man extends Person {
   update(dt, game, clock) {
     const lv = U.uLevel.value, t = this.t = (this.t || 0) + dt, g = this.g, cam = game.camera.position; g.visible = Math.abs(cam.z - this.z) < 170; this.far = cam.distanceToSquared(g.position) > 3600; g.position.y = lv + 0.02 + Math.sin(t * 0.9 + this.i) * 0.02; g.rotation.z = Math.sin(t * 0.7 + this.i * 2) * 0.018; if (!g.visible) { this.sus = this.angry = this.draw = 0; return; }
     g.updateMatrixWorld(); this.basket.copy(this.basketAt).setY(0.42).applyMatrix4(g.matrixWorld); this.eye.set(0, 1.1, 0.34).applyMatrix4(g.matrixWorld); this.catch.visible = this.stock;
-    const phase = (clock / 1000 + this.i * 3.7) % F.round, alert = phase > F.round * 0.6; this.watch = alert || this.angry > 0 || this.sus > 0.2; this.angry = Math.max(0, this.angry - dt); this.cool -= dt;
+    const phase = (clock / 1000 + this.i * 3.7) % F.round, from = 0.6 - 0.15 * game.tough, alert = phase > F.round * from; this.watch = alert || this.angry > 0 || this.sus > 0.2; this.angry = Math.max(0, this.angry - dt); this.cool -= dt;
     let who = null, near = this.angry > 0 ? F.far : F.sees; for (const b of game.flock) { const d = b.pos.distanceTo(this.eye); if (d < near && b.pos.y > lv - 0.4 && !(b.perched && b.perched.kind === 'nest') && !b.netted) { near = d; who = b; } } // the nearest bird: so one can draw him off while another steals
     if (who && (alert || this.angry > 0)) this.sus = Math.min(1, this.sus + dt * (this.angry > 0 ? 2.5 : lerp(2.2, 0.9, near / F.sees))); else this.sus = Math.max(0, this.sus - dt * 0.6);
     if (who && this.sus > 0.35 && t > this.said) { this.said = t + 9; if (who === game.bird || near < 20) game.fx.shout(clamp(1.2 - game.bird.pos.distanceTo(this.eye) / 45, 0, 1)); if (who === game.bird) game.warned(this); }
     const ready = this.ready(dt, who, game);
-    this.pose(dt, who, ready, alert ? Math.sin((phase / F.round - 0.6) * 2.5 * TAU) * 1.5 : 0.12, alert ? 0 : 0.42, [V(-0.02, 0.15, 0.34), V(0.13, 0.13, 0.36)]);
+    this.pose(dt, who, ready, alert ? Math.sin((phase / F.round - from) / (1 - from) * TAU) * 1.5 : 0.12, alert ? 0 : 0.42, [V(-0.02, 0.15, 0.34), V(0.13, 0.13, 0.36)]);
   }
 }
 

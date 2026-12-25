@@ -84,6 +84,18 @@ the pond: a flying one at once, a sitting one after a few seconds. The house doo
 sitting there is safe, and it alone gets the warning seven seconds before he comes out. Pond fish are never sent over the network.
 In the flood the pond runs over and its fish are gone.
 
+**The net over the pond.** From Realm level 4 the owner hangs a net (`src/pondnet.js`). Level 4: three wide gaps, open sides.
+Level 7: narrower gaps, and it hangs down to the ground. Level 10: two gaps. Level 14: one gap, 1.7 m wide, somewhere else in
+each of the owner's rounds. Gaps follow from the level and the clock, so friends see the same. Flying into the mesh stops the
+bird, costs a little strength and makes the owner look up; after five bumps from inside it tears, so nobody stays shut in.
+Out through a gap with a fish: 2 to 5 points.
+
+**Harder with the level.** `toughAt` in `src/rules.js` goes from 0 (level 2) to 1 (level 15). With it the eagle strikes and
+returns sooner, fishermen look up longer, and slingshots are drawn faster. The first flight stays at 0.
+
+**Into the nest.** Behind a bird in the tunnel there is only earth, so the camera waits outside while the picture darkens, then
+opens in the chamber. `warmNest` in `src/ready.js` prepares the lamp's programs behind the front page.
+
 **The paddy.** `src/paddy.js` cuts the field into 21 flooded plots with bunds between them, each with its own water
 level and one of three ages: seedlings, green, ripe. `src/rice.js` draws every pair of plants in four forms, from single
 grains at your feet to three broad blades far off. The plots' water is not a mirror: its shader works out how much
@@ -253,4 +265,10 @@ Level 11 opens the upper river (z 700 to 2100, `UPPER` in `src/places.js`, built
 their places on it. It is one river with the old one, not a second map: the same course table, water and animals, so friends
 can be on either part and still see each other. `reach.top` in `src/river.js` is where the river ends for now; it moves once,
 when the last piece is built. The building is a generator run one step at a time during play, slowest step about 40 ms on a
-laptop. With it open, memory grows by about 70 MB, so a Realm below level 11 never builds it.
+laptop. With it open, memory grows by about 70 MB, so a Realm below level 5 never builds it.
+
+Level 15 opens the Nilambur stretch the same way (z 2100 to 3400, `NILAMBUR`), about 48 MB more. `STRETCHES` lists them in
+order, and `Stretch` in `src/upper.js` builds each one only after the one below it. The hanging bridge, Conolly's teak plot
+(planted from 1846), the two landings and the bridge at Myladi stand where OpenStreetMap has them. The houses and the raft are
+invented, and the stairway falls stand for the falls on the hill streams nearby, moved to the river. To add another stretch:
+more numbers at the end of the course table in `src/river.js`, one more entry in `STRETCHES`, and a gate in `SPOTS`.

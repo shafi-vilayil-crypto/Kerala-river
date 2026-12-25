@@ -40,8 +40,8 @@ function ribbons(rng, n, segs, tall, c0, c1) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(id); return g;
 }
 
-export function* bed(world, up = false) { // up: the upper river, see upper.js
-  const rng = mulberry32(up ? 7742 : 7741), half = RIVER.length / 2, mid = up ? half + 700 : 0, K = world.bedKit = world.bedKit || {}, keep = (k, make) => K[k] || (K[k] = make()), bank = (z, s) => s < 0 && Math.abs(z) < CONFIG.world.wallZ + 3;
+export function* bed(world, up = false) { // up: a stretch above the home river, see upper.js
+  const rng = mulberry32(up ? 7742 + up.seed : 7741), half = up ? (up.to - up.from) / 2 : RIVER.length / 2, mid = up ? (up.from + up.to) / 2 : 0, K = world.bedKit = world.bedKit || {}, keep = (k, make) => K[k] || (K[k] = make()), bank = (z, s) => s < 0 && Math.abs(z) < CONFIG.world.wallZ + 3;
   // ---- stones, in bars: big ones first, small ones filling in between
   const kinds = [[0.7, 0.62, 1.25], [1, 0.5, 1.5], [0.8, 0.74, 1.08], [1.2, 0.56, 1.3]], lists = kinds.map(() => []);
   for (let i = 0; i < 90000; i++) {

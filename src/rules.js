@@ -37,6 +37,8 @@ export const TASK_POINTS = 3, TASK_MOST = 45;
 export const GRAND = 3, KEEPER_POINTS = 2, BUILD_POINTS = 2, WARM_POINTS = 2, STEP_POINTS = [0, 5, 8, 12, 15], SEASON_POINTS = 25;
 export const grand = (d) => !d.weak && !d.young && !d.sick && !d.ripe && (VALUE[d.k] || 0) >= GRAND;
 // A Realm's level comes from every point it ever earned. It never goes down, whatever the weekly board says.
+// How sharp the dangers are at a Realm's level: 0 up to level 2, 1 from level 15 on. Eagle, fishermen and pond owner use it.
+export const toughAt = (level) => Math.min(1, Math.max(0, (level - 2) / 13));
 export const levelFrom = (n) => 25 * n * (n - 1), levelOf = (life) => Math.max(1, Math.floor((1 + Math.sqrt(1 + Math.max(0, life || 0) * 4 / 25)) / 2 + 1e-9));
 const LEVELS = ['First perch', 'Small burrow', 'Warm nest', 'Safe bank', 'Shady bend', 'Ferry landing', 'River island', 'Clear stream', 'Wide water', 'Living river', 'Upper river', 'Rock gate', 'Teak shade', 'Golden sand'];
 export const levelName = (n) => LEVELS[Math.min(n, LEVELS.length) - 1];

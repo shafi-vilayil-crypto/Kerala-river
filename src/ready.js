@@ -31,6 +31,22 @@ export async function warm(game) {
   for (const p of [...r.info.programs]) { p.getUniforms(); p.getAttributes(); await breath(); } // asked now, not at the first glimpse of each thing
 }
 
+// What the shadows are drawn with is chosen inside three.js (getDepthMaterial). Here each caster wears the same for a moment.
+function shades(scene, compile) {
+  const S = [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide], worn = []; scene.traverse((o) => {
+    if (!o.isMesh || !o.castShadow || Array.isArray(o.material)) return; const m = o.material, d = o.customDepthMaterial || new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    d.side = m.shadowSide ?? S[m.side]; d.alphaMap = m.alphaMap || null; d.alphaTest = m.alphaTest; d.map = m.map || null; worn.push([o, m]); o.material = d;
+  });
+  try { compile({ traverse: (f) => worn.forEach(([o]) => f(o)), traverseVisible() {} }); } finally { for (const [o, m] of worn) o.material = m; }
+}
+// The lamp in the nest throws a shadow, and with one more shadow every material needs another program. They are made
+// behind the front page, or the first look into the nest would stand still for a second or more.
+export async function warmNest(game) {
+  const { renderer: r, pipeline: P, scene, camera, world } = game, had = new Set(r.info.programs), lamp = world.shaft, was = lamp.castShadow, to = r.getRenderTarget();
+  lamp.castShadow = true; r.setRenderTarget(P.sceneRT); try { r.compile(scene, camera); shades(scene, (list) => r.compile(list, camera, scene)); } finally { r.setRenderTarget(to); lamp.castShadow = was; }
+  const list = r.info.programs.filter((p) => !had.has(p)); for (let i = 0; i < 200 && list.some((p) => !p.isReady()); i++) await new Promise((ok) => setTimeout(ok, 50)); for (const p of list) { p.getUniforms(); p.getAttributes(); await breath(); }
+}
+
 // ---------------------------------------------------------------- what this device can carry
 const WEAK = /Adreno \(TM\) ([2-5]\d\d|6[01]\d)|Mali-(T|4|G3|G5[0-7])|PowerVR|VideoCore|Intel.*HD Graphics|SwiftShader|llvmpipe|Vivante/i;
 export const touch = () => matchMedia('(pointer: coarse)').matches;

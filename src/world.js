@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { TAU, clamp, lerp, smoothstep, mulberry32, noise2 } from './util.js';
-import { SANDBARS, UPPER } from './places.js';
+import { SANDBARS } from './places.js';
 import { RIVER, channelCenter, channelHalf, gorge, forest } from './river.js';
 import { U, NOISE, HAZE, surface } from './materials.js';
 import { waveH } from './water.js';
@@ -40,7 +40,7 @@ export function terrainH(x, z) {
   const d = ax - h, n = noise2(x, z), g = gorge(z);
   let y = Math.min(d * 0.26, 2.4) + (n + 0.5) * 1.3 * Math.min(1, d / 9);
   if (g > 0) y = lerp(y, Math.min(d * 4.5, 10 + 5 * noise2(x * 3 + 9, z * 3)) + (noise2(x * 14, z * 9) * 1.5 + noise2(x * 5, z * 31) * 1.3) * Math.min(1, d * 0.8), g);
-  const f = smoothstep(0.42, 0.95, forest(z)); y += smoothstep(lerp(150, 55, f), 400, d) * lerp(5, 70, f) * (0.8 + 0.6 * n); // flat palm country below the nest, foothills above it
+  const f = smoothstep(0.42, 0.95, forest(z)); y += smoothstep(lerp(150, 55, f), 400, d) * lerp(5, 70, f) * (0.8 + 0.6 * (z > 720 ? lerp(n, noise2(x * 0.42 + 30, z * 0.34), smoothstep(720, 900, z)) : n)); // flat palm country below the nest, foothills above it, in long folds on the upper river
   if (d > 60) for (const l of LAKES) if (l.side * off > 0) { const q = Math.hypot((z - l.z) / l.rz, (d - l.d) / l.rd) + noise2(x * 2.4, z * 2.4) * 0.22; if (q < 1.25) y = lerp(-1.6, y, smoothstep(0.86, 1.14, q)); } // flooded fields and backwaters
   if (off < 0 && Math.abs(z) < W.wallZ + 9) y = Math.max(y, lerp(y, W.wallTop + 0.2 + n * 0.2, 1 - smoothstep(W.wallZ - 1, W.wallZ + 9, Math.abs(z))));
   if (off > 0) y = level(y, d, z); // the paddy
@@ -162,12 +162,12 @@ export class World {
   }
 
   // ---------------------------------------------------------------- terrain: a grid that bends with the river
-  buildTerrain(up = false) { // up: the upper river goes on from the last row of the lower one
+  buildTerrain(up = false) { // up: a stretch goes on from the last row of the one below it
     const cols = [], bed = 34, land = 46;
     for (let i = land; i > 0; i--) cols.push([-1, 420 * Math.pow(i / land, 2.5)]);
     for (let i = 0; i <= bed; i++) cols.push([0, i / bed * 2 - 1]);
     for (let i = 1; i <= land; i++) cols.push([1, 420 * Math.pow(i / land, 2.5)]);
-    const z0 = up ? RIVER.length / 2 + 260 : -RIVER.length / 2 - 260, z1 = up ? UPPER.to + 260 : RIVER.length / 2 + 260, rows = Math.round((z1 - z0) / 3), n = cols.length;
+    const z0 = up ? up.from + 260 : -RIVER.length / 2 - 260, z1 = up ? up.to + 260 : RIVER.length / 2 + 260, rows = Math.round((z1 - z0) / 3), n = cols.length;
     const pos = new Float32Array((rows + 1) * n * 3), col = new Float32Array((rows + 1) * n * 3), idx = [];
     for (let j = 0, k = 0; j <= rows; j++) {
       const z = lerp(z0, z1, j / rows), c = channelCenter(z), h = channelHalf(z), g = gorge(z), f = forest(z);
@@ -266,9 +266,11 @@ export class World {
 
   // ---------------------------------------------------------------- the Western Ghats
   buildHills(up = false) { // long forested ridges, one behind the other: low toward the sea, high upstream
-    const A = up ? 900 : 520, R = 46, long = up ? UPPER.to - RIVER.length / 2 : 0, pos = new Float32Array((A + 1) * (R + 1) * 3), idx = [], h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return lerp(lerp(h2(i, j), h2(i + 1, j), f), lerp(h2(i, j + 1), h2(i + 1, j + 1), f), g); };
-    const ridge = (x, z) => { let s = 0, a = 0.55, w = 1, k = 1 / 330; for (let o = 0; o < 5; o++) { let r = 1 - Math.abs(vn(x * k + o * 17.3, z * k * 0.8 + o * 9.1) * 2 - 1); r = Math.pow(r, 1.35) * w; w = clamp(r * 1.4, 0, 1); s += r * a; a *= 0.42; k *= 2.07; } return s; };
-    for (let j = 0, k = 0; j <= R; j++) for (let i = 0; i <= A; i++, k += 3) { const an = i / A * TAU, u = j / R, x = Math.cos(an) * lerp(410, 1150, u), z0 = Math.sin(an) * lerp(900, 1500, u), z = z0 + long * smoothstep(-0.3, 0.3, Math.sin(an)), high = smoothstep(-0.75, 0.85, Math.sin(an) + Math.abs(Math.cos(an)) * 0.25), tall = lerp(24, 165, high) * (0.35 + 0.65 * smoothstep(0.1, 0.8, u)); pos[k] = x; pos[k + 1] = -14 + smoothstep(0, 0.22, u) * tall * ridge(x + 900, z) * 1.25 + smoothstep(0, 0.3, u) * 16; pos[k + 2] = z; if (i < A && j < R) { const o = j * (A + 1) + i; idx.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1); } }
+    const long = up ? up.to - RIVER.length / 2 : 0, A = Math.round(520 + long * 0.27), R = 46, pos = new Float32Array((A + 1) * (R + 1) * 3), idx = [], h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return lerp(lerp(h2(i, j), h2(i + 1, j), f), lerp(h2(i, j + 1), h2(i + 1, j + 1), f), g); };
+    const ridge = (x, z, fine = 1) => { let s = 0, a = 0.55, w = 1, k = 1 / 330; for (let o = 0; o < 5; o++) { let r = 1 - Math.abs(vn(x * k + o * 17.3, z * k * 0.8 + o * 9.1) * 2 - 1); r = Math.pow(r, 1.35) * w; w = clamp(r * 1.4, 0, 1); s += r * a * (o > 1 ? fine : 1); a *= 0.42; k *= 2.07; } return s; };
+    // the ring of hills is stretched along the river: more points where it is stretched, or the ridges turn into cones
+    const turn = [0]; if (long) { const n = 6000, pull = (a) => long * smoothstep(-0.3, 0.3, Math.sin(a)), way = [0]; for (let q = 1; q <= n; q++) way.push(way[q - 1] + 1000 * TAU / n + Math.abs(pull(q / n * TAU) - pull((q - 1) / n * TAU))); for (let i = 1, q = 0; i <= A; i++) { const w = way[n] * i / A; while (q < n - 1 && way[q + 1] < w) q++; turn.push((q + (w - way[q]) / (way[q + 1] - way[q])) / n * TAU); } } else for (let i = 1; i <= A; i++) turn.push(i / A * TAU);
+    for (let j = 0, k = 0; j <= R; j++) for (let i = 0; i <= A; i++, k += 3) { const an = turn[i], u = j / R, x = Math.cos(an) * lerp(410, 1150, u), z0 = Math.sin(an) * lerp(900, 1500, u), z = z0 + long * smoothstep(-0.3, 0.3, Math.sin(an)), high = smoothstep(-0.75, 0.85, Math.sin(an) + Math.abs(Math.cos(an)) * 0.25), tall = lerp(24, 165, high) * (0.35 + 0.65 * smoothstep(0.1, 0.8, u)); pos[k] = x; pos[k + 1] = -14 + smoothstep(0, 0.22, u) * tall * ridge(x + 900, z, long ? smoothstep(0.12, 0.5, u) : 1) * 1.25 + smoothstep(0, 0.3, u) * 16; pos[k + 2] = z; if (i < A && j < R) { const o = j * (A + 1) + i; idx.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, surface({ mode: 'far', bump: 0.6, side: THREE.DoubleSide })); if (this.hills) { this.scene.remove(this.hills); this.hills.geometry.dispose(); m.material = this.hills.material; } splitUp(m, 420); this.hills = m; this.scene.add(m);
   }
 

@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 import { TALES } from './tales.js';
 import { riverMap } from './map.js';
 import { levelOf, levelName, levelFrom, daysLeft, VALUE, WORKS, zoneOf, zoneMid, health, BLOOM } from './rules.js';
-import { nearestPlace, UPPER, SPOTS } from './places.js';
+import { nearestPlace, UPPER, SPOTS, STRETCHES } from './places.js';
 import { COLORS } from './friends.js';
 import { CALLS } from './calls.js';
 import { Net } from './net.js';
@@ -125,7 +125,7 @@ export class HUD {
     const old = (d.realms || []).map((r, i) => { const c = el('div', `legacy${r.id === mine ? ' mine' : ''}`); c.append(el('em', '', `${i + 1}`), el('b', '', r.name), el('span', '', `Level ${r.level} · ${levelName(r.level)}`)); return c; });
     box.replaceChildren(...(d.teams.length ? list : [el('p', 'dim', 'No fish on the board yet this week. Bring the first one home.')]), this.realmTell(), ...(old.length ? [el('h3', '', 'Highest Realms of all time'), ...old] : []));
   }
-  realmTell() { const life = this.game.team.life || 0, lv = levelOf(life), next = levelFrom(lv + 1); return el('p', 'dim', `Your Realm is your family of kingfishers: one nest and all its birds. It is level ${lv}, ${levelName(lv)}, and needs ${next - life} more points for level ${lv + 1}${lv + 1 === UPPER.level ? ', which opens a whole new stretch of the river' : lv < SPOTS[SPOTS.length - 1].level ? ', which opens a new place on the river' : ''}. The weekly places change; the level stays for ever.`); }
+  realmTell() { const life = this.game.team.life || 0, lv = levelOf(life), next = levelFrom(lv + 1); return el('p', 'dim', `Your Realm is your family of kingfishers: one nest and all its birds. It is level ${lv}, ${levelName(lv)}, and needs ${next - life} more points for level ${lv + 1}${STRETCHES.some((q) => q.level === lv + 1) ? ', which opens a whole new stretch of the river' : lv < SPOTS[SPOTS.length - 1].level ? ', which opens a new place on the river' : ''}. The weekly places change; the level stays for ever.`); }
   river() { if (!$('page-river').hidden && this.game.state === 'card') this.page_river(); }
   page_river() {
     const g = this.game, r = g?.litter.river, box = $('page-river'); if (!r) return; const up = g.bird.pos.z > UPPER.from, here = up ? -1 : zoneOf(g.bird.pos.z), now = Date.now(), map = el('div', 'reach'); r.clean.forEach((k, i) => { const c = el('div', i === here ? 'here' : ''), b = el('i'); b.style.height = `${Math.max(k * 100, 6)}%`; b.style.background = tint(k); const w = (r.weed && r.weed[i]) || 0, u = el('u'); u.style.height = `${w > 0.08 ? Math.round(w * 40) : 0}%`; c.title = `${nameAt(zoneMid(i))}: ${Math.round(k * 100)}% clean${w > 0.08 ? `, ${Math.round(w * 100)}% under water hyacinth` : ''}`; c.append(u, b, el('span', '', i === here ? 'you' : '')); map.append(c); });

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { clamp, lerp, smoothstep, approach, rand, turnTo } from './util.js';
-import { groundH, bankX } from './world.js';
+import { groundH, bankX, turfH, turfEdge } from './world.js';
 import { RIVER, reach, channelCenter } from './river.js';
 import { Plumage } from './plumage.js';
 import { called } from './skill.js';
@@ -82,7 +82,7 @@ export class Bird {
       const T = P.seat.rail.dir(P.seat.t); this.yaw += turnTo(this.yaw, Math.atan2(T.x * go, T.z * go)) * (1 - Math.exp(-9 * dt)); P.seat.rail.at(P.seat.t, P.at);
     } else {
       look.yaw -= side * 2.0 * dt; const push = U || input.held.left || input.held.right; this.yaw += turnTo(this.yaw, look.yaw) * (1 - Math.exp(-9 * dt)); if (!push) { this.walking = 0.3; return false; } // on a phone the turn buttons also walk
-      const x = this.pos.x + Math.sin(this.yaw) * pace * 1.25 * dt, z = this.pos.z + Math.cos(this.yaw) * pace * 1.25 * dt, F = P.floor, S = world.solid, f = F ? S.floor(x, this.pos.y + 0.1, z) : null, y = F ? (f === null ? -9 : f + 0.16) : groundH(x, z) + 0.16, rise = (y - this.pos.y) / (pace * 1.25 * dt + 1e-6);
+      const x = this.pos.x + Math.sin(this.yaw) * pace * 1.25 * dt, z = this.pos.z + Math.cos(this.yaw) * pace * 1.25 * dt, F = P.floor, S = world.solid, f = F ? S.floor(x, this.pos.y + 0.1, z) : null, y = F ? (f === null ? -9 : f + 0.16) : (turfH(x, this.pos.y, z) ?? groundH(x, z)) + 0.16, rise = (y - this.pos.y) / (pace * 1.25 * dt + 1e-6);
       { const q = this.pos.clone().set(x, y + 0.06, z); S.gather(q); if (y > -8 && S.push(q, 0.1) && Math.abs(S.best.y) < 0.6) return false; } if (rise < -3) return U; if (rise > 1.6 || (!F && y - 0.16 < world.level() + 0.01)) return false; this.pos.set(x, y, z);
     }
     this.walking = 1; this.hop += pace * dt / 0.15; if (Math.floor(this.hop) !== this.hopN) { this.hopN = Math.floor(this.hop); game.fx.step(); } this.satFor = Math.min(this.satFor, 0.5); return false;
@@ -230,7 +230,8 @@ export class Bird {
     // Coming down on the stick below the hole is a landing there, not a visit to the nest; a flap from there goes in.
     // A slow bird keeps the narrow rule, so it can still choose the stick; so does everybody while a raider is on the wall.
     this.noHome = Math.max(0, (this.noHome || 0) - dt); const wideIn = this.speed > 3 && !game.creatures.crabs.climbers.length && !game.creatures.snakes.climbers.length, near = out > -0.2 && out < 2.6 && away < 0.85 + out * 0.4 && faces > 0.35 && (dy > 0.2 || away < 0.4 || (this.lastFlap < 0.1 && out < 1));
-    if (!this.homing && !shut && !this.noHome && (near || (wideIn && out > 0 && out < CONFIG.home.reach && away < 1.4 + out * 0.5 && faces > 0.3))) { this.homing = true; this.homeT = 0; }
+    const soon = Math.min(out / Math.max(-this.vel.x, 0.5), 0.6), over = out > 0 && ((dy > 0.7 && this.vel.y > 1) || this.pos.y + this.vel.y * soon - B.gravity / 2 * soon * soon > W.wallTop - 0.7); // climbing past the hole, or making for the grass above
+    if (!this.homing && !shut && !this.noHome && !over && (near || (wideIn && out > 0 && out < CONFIG.home.reach && away < 1.4 + out * 0.5 && faces > 0.3))) { this.homing = true; this.homeT = 0; }
     if (this.homing) { // steering away from the hole, or diving, breaks it off
       this.homeT += dt; const side = turnTo(this.yaw, Math.atan2(-out, -dz)); this.balk = turn && out > 0.9 && (turn > 0 ? side > -0.15 : side < 0.15) ? (this.balk || 0) + dt : 0; if (shut || this.homeT > 5 || this.balk > 0.45) { this.homing = false; this.noHome = 1; this.balk = 0; }
     }
@@ -244,6 +245,9 @@ export class Bird {
       this.yaw += turnTo(this.yaw, -Math.PI / 2) * (1 - Math.exp(-8 * dt));
     }
     let inTunnel = false; this.graze = Math.max(0, (this.graze || 0) - dt);
+    // Just too low for the grass above the nest: it hops up over the edge instead of beating against it.
+    const edge = turfEdge(this.pos.z), rim = this.pos.x > W.wallX - 0.6 && was.x >= edge - 0.02 ? W.wallTop + 0.57 : -9;
+    if (rim > 0 && !this.homing && !this.tucked && this.pos.x < edge && this.pos.y < rim && this.pos.y > W.wallTop - 0.6 && this.speed < 11) { this.pos.x = edge; this.vel.y = Math.max(this.vel.y, 2.6); this.vel.x = Math.max(this.vel.x, -2.5); if (this.lastFlap > 0.3) { this.lastFlap = 0; fx.flap(); } }
     const face = this.homing || this.leaving > 0 ? n.x + this.r : bankX(this.pos.y, this.pos.z) + 0.24; // the bank as it is drawn, with room for the bill
     if (this.pos.x < face && Math.abs(this.pos.z) < W.wallZ && this.pos.y < W.wallTop - 0.1 && this.pos.y > -1) {
       inTunnel = away < 0.5 && this.pos.x > n.x - n.depth - 0.2;
@@ -302,13 +306,13 @@ export class Bird {
 
   // The ground and its slopes, as they are drawn. The bird stops at the surface and slides along it. Flying into it hard is a crash.
   earth(was, dt, game) {
-    const S = CONFIG.solid, p = this.pos, look = (q) => { const g = groundH(q.x, q.z), e = 0.2; if (q.x < W.wallX + 1.5 && Math.abs(q.z) < W.wallZ && q.y < W.wallTop) return { g, n: new THREE.Vector3(0, 1, 0), gap: q.y - g - 0.16 }; // the nest bank is a wall of its own
+    const S = CONFIG.solid, p = this.pos, look = (q) => { const top = turfH(q.x, q.y, q.z); if (top !== null) return { g: top, n: new THREE.Vector3(0, 1, 0), gap: q.y - top - 0.16 }; const g = groundH(q.x, q.z), e = 0.2; if (q.x < W.wallX + 1.5 && Math.abs(q.z) < W.wallZ && q.y < W.wallTop) return { g, n: new THREE.Vector3(0, 1, 0), gap: q.y - g - 0.16 }; // the nest bank is a wall of its own
       const gx = (groundH(q.x + e, q.z) - groundH(q.x - e, q.z)) / (2 * e), gz = (groundH(q.x, q.z + e) - groundH(q.x, q.z - e)) / (2 * e), ny = 1 / Math.hypot(1, gx, gz); return { g, n: new THREE.Vector3(-gx * ny, ny, -gz * ny), gap: (q.y - g) * ny - lerp(0.28, 0.16, smoothstep(0.5, 0.9, ny)) }; };
     const far = Math.min(8, Math.ceil(was.distanceTo(p) / 0.2)), step = new THREE.Vector3(); let hit = null; // small steps, so a fast bird cannot pass a ridge
     for (let i = 1; i <= Math.max(far, 1) && !hit; i++) { step.lerpVectors(was, p, i / Math.max(far, 1)); const k = look(step); if (k.gap < 0) { hit = k; if (i < far) p.copy(step); } } if (!hit) return false;
-    for (let i = 0, k = hit; i < 4 && k.gap < 0; i++) { p.addScaledVector(k.n, -k.gap + 0.002); k = look(p); } { const g = groundH(p.x, p.z) + 0.16; if (p.y < g) p.y = g; }
+    for (let i = 0, k = hit; i < 4 && k.gap < 0; i++) { p.addScaledVector(k.n, -k.gap + 0.002); k = look(p); } const soil = () => (turfH(p.x, p.y, p.z) ?? groundH(p.x, p.z)) + 0.16; p.y = Math.max(p.y, soil());
     const n = hit.n, into = Math.max(0, -this.vel.dot(n)), steep = n.y < 0.62;
-    if (!steep && this.vel.y <= 0 && this.speed < B.perchSpeed && !this.tucked) { this.perchOn(groundH(p.x, p.z) + 0.16, 'ground'); return true; }
+    if (!steep && this.vel.y <= 0 && this.speed < B.perchSpeed && !this.tucked) { const y = soil(); if (turfH(p.x, p.y, p.z) !== null) p.x = Math.min(p.x, turfEdge(p.z) - 0.1); this.perchOn(y, 'ground'); return true; }
     this.vel.addScaledVector(n, into * 1.28); const k = steep ? 0.94 : 0.6; this.vel.x *= k; this.vel.z *= k; if (steep) { this.side = 0.3; this.wallYaw = Math.atan2(n.x, n.z); }
     this.crash(into, steep ? 'the bank' : 'the ground', game); return true;
   }

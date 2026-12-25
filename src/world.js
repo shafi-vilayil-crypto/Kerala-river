@@ -139,6 +139,10 @@ export function groundH(x, z) {
   const c = channelCenter(z), s = x < c ? -1 : 1, d = Math.abs(x - c) - channelHalf(z); return PATCHES.some((p) => p.side === s && d > p.d0 && d < p.d1 && Math.abs(z - p.z) < p.hz) ? Math.max(h, terrainH(x, z)) : h; // finer ground lies on top there
 }
 
+// The turf above the nest hangs out over the river, further than the ground below it. It carries a bird all the same.
+export const turfEdge = (z) => (Math.abs(z) < W.wallZ - 1 ? bankX(W.wallTop + 0.1, z) + 0.14 : -Infinity);
+export const turfH = (x, y, z) => (y > W.wallTop - 0.1 && x > W.wallX - 0.6 && x < turfEdge(z) ? lerp(terrainH(Math.min(x, W.wallX - 0.1), z), W.wallTop + 0.4, smoothstep(W.wallX - 0.2, W.wallX + 0.1, x)) : null); // its rim stands up a little
+
 export class World {
   constructor(scene, renderer) {
     this.scene = scene; this.renderer = renderer;

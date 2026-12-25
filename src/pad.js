@@ -50,7 +50,7 @@ export class Pad {
   press(k) {
     const g = this.game; if (g.state !== 'play') this.spent = true; // the press that starts the game does not also fly the bird off
     const say = /^say(\d)$/.exec(k); if (say) { if (g.state === 'play') g.say(Object.keys(CALLS)[+say[1] - 1]); return; }
-    if (g.state === 'title') { if (k === 'flap') $('startButton').click(); return; } if (this.opened) { this.close(); return; } g.input.pressed[k] = true;
+    if (g.state === 'title') { if (k === 'flap') window.intro?.next() || $('startButton').click(); return; } if (this.opened) { this.close(); return; } g.input.pressed[k] = true;
   }
   // Tilting only flies: a sitting bird must not walk off because a hand moved. The thumb stick also walks.
   apply() {

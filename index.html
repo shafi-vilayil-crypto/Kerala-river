@@ -12,7 +12,8 @@
   <meta property="og:url" content="https://ponman.kerala-river.workers.dev/" /><meta property="og:image" content="https://ponman.kerala-river.workers.dev/assets/share.jpg" />
   <meta property="og:image:width" content="1200" /><meta property="og:image:height" content="627" /><meta property="og:image:alt" content="A kingfisher above a river at sunset, with the name Ponman" /><meta name="twitter:card" content="summary_large_image" />
   <link rel="stylesheet" href="style.css" />
-  <script src="src/old.js"></script><script src="src/early.js"></script>
+  <link rel="preload" as="image" fetchpriority="high" href="assets/lobby/wide-0.webp" media="(min-aspect-ratio: 11/10)" /><link rel="preload" as="image" fetchpriority="high" href="assets/lobby/tall-0.webp" media="(max-aspect-ratio: 1099/1000)" />
+  <script src="src/old.js"></script><script src="src/early.js"></script><script src="src/intro.js"></script>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="assets/icon-48.png" /><link rel="apple-touch-icon" href="assets/icon-180.png" />
   <meta name="theme-color" content="#07131b" /><meta name="mobile-web-app-capable" content="yes" />
@@ -24,6 +25,7 @@
 </head>
 <body>
   <canvas id="game" aria-label="Ponman kingfisher game"></canvas>
+  <div id="lobby" aria-hidden="true"><i></i><i></i><i></i></div>
   <div id="hud">
     <div id="chips"></div><div id="tools"></div>
     <div id="panel">
@@ -60,18 +62,26 @@
       <div id="card">
         <h1>PONMAN</h1>
         <h2>പൊന്മാൻ · Kingfisher of the Chaliyar</h2>
-        <p id="cardText">Be a kingfisher on a real Kerala river. Dive for fish, win a mate and raise your young, alone or with up to three friends. Free, in your browser, no sign-up.</p>
+        <p id="cardText">Welcome back to the river.</p>
         <p id="news" role="status" hidden></p>
+        <div id="intro" aria-live="polite">
+          <section><h3>Be a kingfisher</h3><p>One small bird. One big Kerala river.</p></section>
+          <section><h3>Raise a family</h3><p>Catch fish. Win a mate. Guard your chicks.</p></section>
+          <section><h3>Heal the river</h3><p>Clear the waste. The fish come back.</p></section>
+          <section><h3>How will you fly?</h3>
+            <div id="ways"><button type="button" data-intro="solo"><b>Solo</b><small>Just you and the river</small></button><button type="button" data-intro="team"><b>With friends</b><small>Up to 4 birds, one nest</small></button></div></section>
+          <div id="steps"><button type="button" id="back" data-intro="back">Back</button><span class="dots"><i></i><i></i><i></i></span><button type="button" id="skip" data-intro="skip">Skip</button><button type="button" id="next" class="main" data-intro="next">Next</button></div>
+        </div>
         <form id="start" autocomplete="off">
           <label>Your name<input id="myName" maxlength="16" placeholder="A nickname, or leave it empty" enterkeyhint="go" /></label>
           <div id="teams" role="group" aria-label="Your Realms" hidden></div>
           <label id="teamRow" hidden>Realm name<input id="teamName" maxlength="22" placeholder="Name your family" enterkeyhint="go" /></label>
           <p id="doorTell" hidden></p>
-          <p id="inApp" hidden>For the smoothest flight, open this page in your phone’s own browser: look in the menu at the top.</p>
+          <p id="inApp" hidden>Best in your phone’s own browser. Look in the menu at the top.</p>
           <div class="go"><button id="startButton" class="main">Start flying</button><button id="padButton" type="button">Use my phone</button><button id="fullButton" type="button">Full screen</button></div>
-          <div id="loading" role="img" aria-label="The river is loading"><i></i></div>
-          <p class="fine">You get your own Realm: one nest, for you and the friends you invite. Your name and its name can be seen on the public board. <button id="nameRealm" type="button">Name my Realm</button></p>
+          <p class="fine"><button id="again" type="button" data-intro="back">Back</button> Names show on the public board. <button id="nameRealm" type="button">Name my Realm</button></p>
         </form>
+        <div id="loading" role="progressbar" aria-label="Loading the river" aria-valuemin="0" aria-valuemax="100"><span>Loading the river</span><b>0%</b><u><i></i></u></div>
         <table id="controls" style="display:none"><tbody class="keys">
           <tr><td>← → / A D</td><td>turn</td></tr>
           <tr><td>↑ / W / Space</td><td>flap: climb and speed up</td></tr>

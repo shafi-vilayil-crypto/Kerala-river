@@ -18,12 +18,12 @@ const list = (names) => (names.length < 2 ? names[0] : `${names.slice(0, -1).joi
 class Door {
   constructor() {
     if (window.tooOld) { this.gone = true; window.early.door = true; $('start').addEventListener('submit', (e) => e.preventDefault()); return; } // src/old.js has said why
-    const mine = teams(), known = mine.find((t) => t.code === asked); this.game = null; this.choice = null; this.share = 0;
+    const mine = teams(), known = mine.find((t) => t.code === asked); this.game = null; this.choice = null; this.share = 0; this.shown = 0;
     this.teams = [...(asked ? [{ code: asked, name: known?.name || '', me: known?.me, invited: !known }] : []), ...mine.filter((t) => t.code !== asked)].slice(0, 3); this.pick = this.teams[0]?.code || NEW;
     $('myName').value ||= keep.read('name', ''); $('nameRealm').addEventListener('click', () => { this.named = true; this.draw(); $('teamName').focus(); }); $('inApp').hidden = !/LinkedInApp|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
     $('start').addEventListener('submit', (e) => { e.preventDefault(); this.press(); });
     $('river')?.addEventListener('error', () => this.lost()); // the game's own files
-    const early = window.early || {}; early.door = true; this.back(); this.draw(); if (early.pressed) this.press(); opened(); this.ask(); this.timer = setInterval(() => { if (!document.hidden) this.ask(); }, 12000);
+    document.addEventListener('intro', () => this.draw()); this.bar(); const early = window.early || {}; early.door = true; this.back(); this.draw(); if (early.pressed) this.press(); opened(); this.ask(); this.timer = setInterval(() => { if (!document.hidden) this.ask(); }, 12000);
   }
   get team() { return this.teams.find((t) => t.code === this.pick) || null; }
   async ask() { await Promise.all(this.teams.map(async (t) => { t.now = await about(t.code, t.me); if (t.now?.name) t.name = t.now.name; })); if (this.timer) this.draw(); }
@@ -39,18 +39,25 @@ class Door {
     const card = (code, name, small, cls = '') => { const b = el('button', cls); b.type = 'button'; b.dataset.team = code; b.setAttribute('aria-pressed', code === this.pick); b.append(el('b', '', name), el('small', '', small)); b.disabled = !!this.choice; b.addEventListener('click', () => { this.pick = code; this.draw(); if (code === NEW) $('teamName').focus(); }); return b; };
     box.replaceChildren(...this.teams.map((q) => { const b = card(q.code, q.name || 'Your friends’ Realm', this.tell(q), (q.now?.on || []).length ? 'live' : ''); if (q.invited) b.prepend(el('em', '', 'You are invited')); return b; }), card(NEW, 'Start a new Realm', 'Name your own family and invite friends'));
     if (focus) box.querySelector(`[data-team="${focus}"]`)?.focus();
-    $('teamRow').hidden = !!t || !(this.named || this.teams.length); $('nameRealm').hidden = !!t || !$('teamRow').hidden; /* a newcomer needs no second name to fly */ const on = t?.now?.on || [], alone = t && t.now && !t.now.error && !on.length; $('doorTell').hidden = !alone; $('doorTell').textContent = 'Fly on your own for now. What you catch counts for the Realm, and your friends see you when they come.';
+    const crew = window.intro?.mode === 'team'; $('teamRow').hidden = !!t || !(this.named || this.teams.length || crew); $('nameRealm').hidden = !!t || !$('teamRow').hidden; /* a newcomer needs no second name to fly */ const on = t?.now?.on || [], alone = t && t.now && !t.now.error && !on.length; $('doorTell').hidden = !alone; $('doorTell').textContent = 'Fly alone for now. Your friends can join any time.';
     const b = $('startButton'); b.disabled = !!this.choice || this.shut(t);
-    b.textContent = this.choice ? (this.share < 1 ? `You are in. Growing the forest… ${Math.round(this.share * 100)}%` : 'You are in. Almost there…') : !t ? 'Start flying' : on.length && !this.shut(t) ? `Play with ${on.length > 2 ? `${on[0]} and ${on.length - 1} more` : list(on)}` : 'Enter the team';
-    $('loading').hidden = !!this.game || !!this.choice; $('loading').firstElementChild.style.width = `${Math.round(this.share * 100)}%`;
+    b.textContent = this.choice ? (this.share < 1 ? `You are in. Loading… ${this.shown}%` : 'You are in. Almost there…') : !t ? 'Start flying' : on.length && !this.shut(t) ? `Play with ${on.length > 2 ? `${on[0]} and ${on.length - 1} more` : list(on)}` : 'Enter the team';
+    $('loading').hidden = !!this.game && !window.intro?.on;
   }
-  progress(k) { if (this.gone) return; const was = Math.round(this.share * 100); this.share = k; if (Math.round(k * 100) === was) return; if (this.choice) this.draw(); else $('loading').firstElementChild.style.width = `${Math.round(k * 100)}%`; }
+  progress(k) { this.share = k; this.bar(); }
+  // One honest number for the whole wait: the code files first, then pictures and models; the last bit is the forest growing.
+  bar() {
+    if (this.gone || this.game) return clearInterval(this.code); this.code ||= setInterval(() => this.bar(), 200);
+    const all = document.querySelectorAll('link[rel=modulepreload][href^="src/"]').length, got = this.share ? 1 : all ? Math.min(1, performance.getEntriesByType('resource').filter((e) => e.name.includes('/src/')).length / all) : 0;
+    const n = Math.max(this.shown || 0, Math.round(25 * got + 70 * this.share)); if (n === this.shown) return; this.shown = n; const L = $('loading');
+    L.setAttribute('aria-valuenow', n); L.children[0].textContent = this.share < 1 ? 'Loading the river' : 'Growing the forest'; L.children[1].textContent = `${n}%`; L.querySelector('i').style.width = `${n}%`; if (this.choice) this.draw();
+  }
   press() {
     const t = this.team, name = $('myName'); if (this.choice || this.shut(t)) return;
     document.activeElement?.blur(); this.choice = [name.value, t ? t.name : $('teamName').value, t ? t.code : null]; this.draw(); if (this.game) this.enter();
   }
-  open(game) { this.game = game; loaded(); tries(0); if (this.choice) this.enter(); else this.draw(); } // the river is ready
-  enter() { clearInterval(this.timer); this.timer = 0; flying(); this.game.begin(...this.choice); }
+  open(game) { this.game = game; clearInterval(this.code); { const L = $('loading'); L.setAttribute('aria-valuenow', 100); L.children[0].textContent = 'Ready'; L.children[1].textContent = '100%'; L.querySelector('i').style.width = '100%'; } game.shot = () => (window.intro?.step < 3 ? window.intro.step : 0); let n = 0; const alive = () => (++n > 4 ? document.body.classList.add('alive') : requestAnimationFrame(alive)); alive(); loaded(); tries(0); if (this.choice) this.enter(); else this.draw(); } // the river is ready
+  enter() { clearInterval(this.timer); this.timer = 0; flying(); document.body.classList.add('alive'); this.game.begin(...this.choice); if (window.intro?.mode === 'team' && !this.choice[2]) this.game.gather(); }
   broken(text) { if (this.gone) return; clearInterval(this.timer); this.timer = 0; const b = $('startButton'); b.disabled = true; b.textContent = text; $('loading').hidden = true; }
   // A file did not arrive: a weak line, a train, a tunnel. What did arrive is kept, so asking again is cheap. The page
   // comes back by itself a few times, remembers who pressed the button, and only then asks for a hand.

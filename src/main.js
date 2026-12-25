@@ -80,6 +80,10 @@ const LESSONS = {
 
 const W = CONFIG.world, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
+// How the front page looks at the bird, one view for each step of the opening: angle to it, distance, height, how far it
+// stands to the right of the words, how high to look, and how much higher it stands on a tall screen.
+const LOBBY = [{ a: 0.75, d: 1.05, h: 0.12, side: 0.32, y: 0.02, drop: 0.26, sway: 0.35 }, { a: 3.2, d: 1.8, h: -0.18, side: 0.62, y: 0.2, drop: 0.42, sway: 0.1 }, { a: 3.7, d: 2.7, h: 0.7, side: 0.95, y: 0.08, drop: 0.7, sway: 0.12 }];
+
 class Game {
   constructor(renderer) {
     this.renderer = renderer;
@@ -148,6 +152,8 @@ class Game {
     this.meet = false; this.bird.id = me; this.flock = [this.bird, ...this.friends.values()]; const guest = this.net.guest; if (guest && !this.creatures.told) this.creatures.becomeGuest(); if (!guest && this.creatures.told) this.creatures.becomeHost(); if (this.net.online && !guest) this.story.share(false); this.hud.team(this);
   }
   nameOf(id) { if (id === this.net.me) return 'You'; const f = this.friends.get(id), r = this.team.members.find((m) => m[0] === id); return f ? f.name : r ? r[1] : 'A friend'; }
+  // Came with friends in mind: the invite opens as soon as the Realm has its link.
+  gather(left = 20) { if (this.net.online && this.state === 'play') { this.hud.open('invite'); this.state = 'card'; } else if (left) setTimeout(() => this.gather(left - 1), 400); }
   begin(name, team, code) {
     const N = this.net, fresh = this.first.fresh; N.start(name, team, code); this.bird.id = N.me; this.fx.init(); this.fx.resume(); this.state = 'play'; this.hud.hide(); this.time = 0; this.hud.team(this);
     const t = today(Date.now()); if (fresh) return this.first.begin(); /* never flown: one thing at a time */ keep.write('flown', 1); setTimeout(() => this.stageBegan(this.story.stage), 600); setTimeout(() => this.toast(`${t.news}. ${this.fishName(t.fish)} earn 2 extra today.`, '#cfe6ea'), 9000);
@@ -454,9 +460,10 @@ class Game {
   updateCamera(raw) {
     const b = this.bird, cam = this.camera, C = CONFIG.camera, V = THREE.Vector3; let fov;
     if (this.state === 'title') { // a slow turn around the bird on its branch
-      const a = b.yaw + 0.5 + Math.sin(this.wall * 0.12) * 0.5, side = cam.aspect > 1.1 ? 0.42 : 0, d = 1.25;
-      cam.position.set(b.pos.x + Math.sin(a) * d, b.pos.y + 0.16, b.pos.z + Math.cos(a) * d); cam.up.set(0, 1, 0);
-      const r = new V(Math.cos(a), 0, -Math.sin(a)); cam.lookAt(b.pos.x - r.x * side, b.pos.y + (cam.aspect > 1.1 ? 0.02 : -0.25), b.pos.z - r.z * side); cam.fov = 46; cam.updateProjectionMatrix(); this.camYaw = b.yaw; this.camPitch = 0; return;
+      const wide = cam.aspect > 1.1, to = LOBBY[Math.min(this.shot?.() ?? 0, LOBBY.length - 1)] || LOBBY[0], L = this.lobby ||= { ...to }; for (const k in to) L[k] = approach(L[k], to[k], 2.2, raw);
+      const a = b.yaw + L.a + Math.sin(this.wall * 0.12) * L.sway, d = L.d * (wide ? 1 : 1.25), r = new V(Math.cos(a), 0, -Math.sin(a)), side = wide ? L.side : 0;
+      cam.position.set(b.pos.x + Math.sin(a) * d, b.pos.y + L.h, b.pos.z + Math.cos(a) * d); cam.up.set(0, 1, 0);
+      cam.lookAt(b.pos.x - r.x * side, b.pos.y + (wide ? L.y : L.y - L.drop), b.pos.z - r.z * side); cam.fov = 46; cam.updateProjectionMatrix(); this.camYaw = b.yaw; this.camPitch = 0; return;
     }
     if (this.view !== 'bird' && !b.floating) { fov = this.eyes.camera(raw, this);
     } else {

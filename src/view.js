@@ -18,11 +18,11 @@ export class Eyes {
   camera(raw, game) {
     const b = game.bird, cam = game.camera, L = game.look, V = THREE.Vector3, sat = b.perched, still = sat || b.speed < 1.5, surf = game.water.heightAt(b.pos.x, b.pos.z);
     if (L.on) { const q = 1 - Math.exp(-20 * raw); b.yaw += turnTo(b.yaw, L.yaw) * (b.walking ? 0 : 1 - Math.exp(-10 * raw)); game.camYaw += turnTo(game.camYaw, L.yaw) * q; game.camPitch += (L.pitch - game.camPitch) * q; }
-    else { const pitch = still ? -0.05 : clamp(Math.atan2(b.vel.y * (b.tucked || b.inWater ? 1 : 0.7), Math.max(b.hSpeed, 2)), -1.35, 1.2); game.camYaw += turnTo(game.camYaw, b.yaw) * (1 - Math.exp(-15 * raw)); game.camPitch += (pitch - game.camPitch) * (1 - Math.exp(-(b.tucked ? 9 : 6) * raw)); }
+    else { const pitch = still ? -0.05 : clamp(Math.atan2(b.vel.y * lerp(0.7, 1, game.camDip), Math.max(b.hSpeed, 2)), -1.35, 1.2); game.camYaw += turnTo(game.camYaw, b.yaw) * (1 - Math.exp(-15 * raw)); game.camPitch += (pitch - game.camPitch) * (1 - Math.exp(-lerp(6, 9, game.camDive) * raw)); }
     this.up = approach(this.up, sat ? 0.17 : 0.09, 6, raw); const f = Math.cos(game.camPitch), p = cam.position.set(b.pos.x + Math.sin(game.camYaw) * 0.04, b.pos.y + this.up, b.pos.z + Math.cos(game.camYaw) * 0.04);
     if (!sat) game.world.solid.push(p, 0.17, game.world.solid.wide); if (game.water.over(p.x, p.z) && b.time - b.lastTransition > 0.15) p.y = b.inWater ? Math.min(p.y, surf - 0.13) : Math.max(p.y, surf + 0.13); p.y = Math.max(p.y, terrainH(p.x, p.z) + 0.16);
     cam.up.set(0, 1, 0); cam.lookAt(new V(p.x + Math.sin(game.camYaw) * f, p.y + Math.sin(game.camPitch), p.z + Math.cos(game.camYaw) * f)); cam.rotateZ(-b.roll * 0.32);
-    return b.tucked ? 92 : lerp(78, 86, clamp((b.speed - 7) / 14, 0, 1));
+    return lerp(lerp(78, 86, clamp((b.speed - 7) / 14, 0, 1)), 92, game.camDive);
   }
   // after the camera has found its place
   show(on, raw, game) {

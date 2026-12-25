@@ -473,6 +473,8 @@ class Game {
 
   updateCamera(raw) {
     const b = this.bird, cam = this.camera, C = CONFIG.camera, V = THREE.Vector3; let fov;
+    // The view changes for a dive only when the button is held, and then gently. Short taps, to come down bit by bit, must not rock the picture.
+    this.tuckT = b.tucked ? Math.min((this.tuckT || 0) + raw, 0.6) : Math.max((this.tuckT || 0) - raw * 3, 0); const dive = this.camDive = approach(this.camDive || 0, smoothstep(0.18, 0.5, this.tuckT), 6, raw); this.camDip = approach(this.camDip || 0, b.inWater ? 1 : dive, 9, raw);
     if (this.state === 'title') { // a slow turn around the bird on its branch
       const wide = cam.aspect > 1.1, to = LOBBY[Math.min(this.shot?.() ?? 0, LOBBY.length - 1)] || LOBBY[0], L = this.lobby ||= { ...to }; for (const k in to) L[k] = approach(L[k], to[k], 2.2, raw);
       const a = b.yaw + L.a + Math.sin(this.wall * 0.12) * L.sway, d = L.d * (wide ? 1 : 1.25), r = new V(Math.cos(a), 0, -Math.sin(a)), side = wide ? L.side : 0;
@@ -484,13 +486,13 @@ class Game {
       // The rig is rigid: only its direction and length ease, so the bird holds its place low in the frame.
       // Heading and pitch ease on their own, so the view can never roll over, whatever the bird bumps into.
       const still = b.perched || b.speed < 1.5, wander = this.quiet > 14 && b.perched ? Math.min((this.quiet - 14) / 12, 1) * Math.sin((this.quiet - 14) * 0.07) * 1.9 : 0; // resting: the view wanders
-      const pitch = still ? -0.06 : clamp(Math.atan2(b.vel.y * (b.tucked || b.inWater ? 1 : 0.75), b.hSpeed), -1.4, 1.4), k = 1 - Math.exp(-(b.tucked ? 9 : b.perched ? 2.6 : 6.5) * raw);
+      const pitch = still ? -0.06 : clamp(Math.atan2(b.vel.y * lerp(0.75, 1, this.camDip), b.hSpeed), -1.4, 1.4), k = 1 - Math.exp(-(b.perched ? 2.6 : lerp(6.5, 9, dive)) * raw);
       const L = this.look; if (L.on) { const q = 1 - Math.exp(-20 * raw); this.camYaw += turnTo(this.camYaw, L.yaw + (this.quiet > 14 ? wander * 0.3 : 0)) * q; this.camPitch += (L.pitch - this.camPitch) * q; } else { this.camYaw += turnTo(this.camYaw, b.yaw + wander) * k; this.camPitch += (pitch - this.camPitch) * k; }
       // Close to the bank there is no room behind a bird that faces the river: look along the bank instead.
       const near = clamp((W.wallTop + 0.4 - b.pos.y) / 0.8, 0, 1) * clamp((W.wallZ - Math.abs(b.pos.z)) / 2, 0, 1), room = lerp(1, clamp((b.pos.x - W.wallX - 0.6) / this.camBack, -0.16, 1), near);
       if (near > 0 && b.pos.x > W.wallX - 1.7 && Math.sin(this.camYaw) > room) { const q = Math.asin(room); this.camYaw = Math.cos(this.camYaw) >= 0 ? q : Math.PI - q; if (L.on) L.yaw = this.camYaw; }
       const flat = Math.cos(this.camPitch); this.camDir.set(Math.sin(this.camYaw) * flat, Math.sin(this.camPitch), Math.cos(this.camYaw) * flat);
-      this.camBack = approach(this.camBack, (b.tucked ? 1.45 : b.inWater ? 1.2 : C.back) + clamp(b.speed - 10, 0, 25) * 0.008, 5, raw); this.camUp = approach(this.camUp, b.inWater ? 0.34 : b.tucked ? 0.4 : C.up, 5, raw);
+      this.camBack = approach(this.camBack, lerp(b.inWater ? 1.2 : C.back, 1.45, dive) + clamp(b.speed - 10, 0, 25) * 0.008, 5, raw); this.camUp = approach(this.camUp, b.inWater ? 0.34 : lerp(C.up, 0.4, dive), 5, raw);
       this.splitCam = false; if (b.floating) { // on the water: the lens sits right at the surface, half in and half out
         const c = this.camYaw, lv = U.uLevel.value; let d = 0.95 * Math.min(1.6, this.zoomed || 1); while (d > 0.3 && !(terrainH(b.pos.x - Math.sin(c) * d, b.pos.z - Math.cos(c) * d) < lv - 0.35)) d -= 0.1; const x = b.pos.x - Math.sin(c) * d + Math.cos(c) * 0.16, z = b.pos.z - Math.cos(c) * d - Math.sin(c) * 0.16, tilt = L.on ? clamp(this.camPitch, -0.5, 0.45) : -0.03;
         cam.position.set(x, lv + 0.03, z); cam.up.set(0, 1, 0); cam.lookAt(x + Math.sin(c) * Math.cos(tilt), lv + 0.03 + Math.sin(tilt), z + Math.cos(c) * Math.cos(tilt)); this.splitCam = true; cam.fov = approach(cam.fov, 66, 6, raw); cam.updateProjectionMatrix(); return;
@@ -502,9 +504,9 @@ class Game {
       if (Math.abs(p.z) < W.wallZ && p.y < W.wallTop + 0.4 && p.x < W.wallX + 0.6 && b.pos.x > W.wallX - 0.3) p.x = W.wallX + 0.6;
       p.y = Math.max(p.y, terrainH(p.x, p.z) + 0.22);
       { const S = this.world.solid; S.gather(b.pos); const k = S.open(b.pos, p, true); this.camRoom = k < 1 ? Math.min(k, this.camRoom) : approach(this.camRoom, 1, 3, raw); if (this.camRoom < 0.995) p.lerpVectors(b.pos, p, Math.max(0.16, this.camRoom - 0.1)); S.push(p, 0.11, S.wide); } // no wall between the bird and its camera
-      const look = b.pos.clone().addScaledVector(this.camDir, 7).addScaledVector(up, this.camUp - (b.tucked || b.inWater ? 0.6 : 1.15)); // a little downward, so the river fills the frame
+      const look = b.pos.clone().addScaledVector(this.camDir, 7).addScaledVector(up, this.camUp - lerp(1.15, 0.6, this.camDip)); // a little downward, so the river fills the frame
       cam.up.copy(up); cam.lookAt(look); cam.rotateZ(-b.roll * 0.20);
-      fov = b.tucked ? C.diveFov : C.fov + clamp(b.speed - 7, 0, 14) * 0.7;
+      fov = lerp(C.fov + clamp(b.speed - 7, 0, 14) * 0.7, C.diveFov, dive);
     }
     if (cam.aspect < 1) fov += 24 * Math.min(1, (1 - cam.aspect) * 1.6); // tall screens see less to the sides
     if (this.shake > 0.01) cam.position.add(new V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(this.shake * 0.04));

@@ -17,6 +17,7 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 // college shares one address, so the numbers are generous. Without the binding (an old copy of the settings) nothing is limited.
 const may = async (limiter, ip) => { try { return !limiter || (await limiter.limit({ key: ip || 'unknown' })).success; } catch { return true; } };
 const sameHost = (from, host) => { try { return new URL(from).host === host; } catch { return false; } };
+const POST_REST = 12e4; // ms between two tellings of the board
 const board = (env) => env.BOARD.get(env.BOARD.idFromName('world'));
 
 export default {
@@ -165,11 +166,14 @@ export class Room extends DurableObject {
     if (!got && act !== 'season') return;
     me.score += got; T.score += got; this.rise(got); me.run = (me.run || 0) + got; me.last = now; await this.save(); this.tell(this.score()); this.tell(this.river()); await this.post();
   }
-  async post() {
-    const T = this.team, s = this.score(); await board(this.env).put({ id: T.id, name: T.name, week: T.week, score: T.score, seasons: T.seasons, life: T.life, river: Math.round(health(this.river().r) * 100), members: s.members.filter((m) => m[2] > 0).map((m) => [m[1], m[2]]).slice(0, 6) });
+  // The board hears of a Realm at most every two minutes, and always when somebody leaves: each telling is four rows of
+  // the day's writing allowance, a point saved here only one. `sent` is kept with the Realm, for a sleeping room forgets the rest.
+  async post(leaving) {
+    const T = this.team, s = this.score(), now = Date.now(), river = Math.round(health(this.river().r) * 100), is = [T.name, T.week, T.score, T.life, T.seasons, river].join('|'), [at, was] = T.sent || [0, '']; if (is === was || (!leaving && now - at < POST_REST)) return;
+    T.sent = [now, is]; await this.save(); await board(this.env).put({ id: T.id, name: T.name, week: T.week, score: T.score, seasons: T.seasons, life: T.life, river, members: s.members.filter((m) => m[2] > 0).map((m) => [m[1], m[2]]).slice(0, 6) });
   }
 
-  async gone(ws) { const a = ws.deserializeAttachment(); this.rate.delete(ws); this.heard?.delete(ws); if (!a || !a.pid) return; const me = this.team?.members[a.key]; ws.serializeAttachment({}); if (me) { me.last = Date.now(); await this.save(); } this.tell(this.roster(ws), ws); }
+  async gone(ws) { const a = ws.deserializeAttachment(); this.rate.delete(ws); this.heard?.delete(ws); if (!a || !a.pid) return; const me = this.team?.members[a.key]; ws.serializeAttachment({}); if (me) { me.last = Date.now(); await this.save(); } this.tell(this.roster(ws), ws); if (me && (this.team.sent || this.team.score)) await this.post(true); }
   async webSocketClose(ws) { await this.gone(ws); try { ws.close(1000); } catch { /* closed already */ } } // without an answer the other side hangs half-closed
   async webSocketError(ws) { await this.gone(ws); }
   async alarm() { if (this.birds().length) return this.ctx.storage.setAlarm(Date.now() + 864e5); await this.ctx.storage.deleteAll(); this.team = null; }

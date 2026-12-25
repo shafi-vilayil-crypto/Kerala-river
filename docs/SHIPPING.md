@@ -66,6 +66,11 @@ Cloudflare dashboard, Workers & Pages, `ponman`.
 is 20 to 29 hours of *shared* flying a day, added up over all teams. Flying alone uses almost none. Past the
 limit, teams cannot connect until 00:00 UTC and everyone plays alone. The paid plan removes that ceiling.
 
+The files of the game are free and without limit, however many people come. There is a third limit, 100,000 database rows
+written a day, and it is the first one a crowd meets: we estimate 30 rows for a five-minute visit, so about 3,000 visits.
+That is why the board hears of a Realm only every two minutes (`post` in `server/worker.js`). For a big day take the
+paid plan before the crowd comes, and set a spending limit in the dashboard.
+
 ## Keeping it light
 
 - The river is built in short steps (`grow()` in `src/main.js` and `src/world.js`, run by `pace()` in `src/ready.js`). A new part of the world needs its own `yield`, or slow phones freeze while loading.

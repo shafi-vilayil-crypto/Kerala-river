@@ -7,7 +7,7 @@ import { AudioFx } from './audio.js';
 import { HUD } from './hud.js';
 import { Water } from './water.js';
 import { Particles } from './particles.js';
-import { World, terrainH, dayLabel } from './world.js';
+import { World, terrainH, groundH, dayLabel } from './world.js';
 import { Bird } from './bird.js';
 import { Creatures } from './creatures.js';
 import { U } from './materials.js';
@@ -504,7 +504,7 @@ class Game {
       const surf = this.water.heightAt(p.x, p.z), settled = b.time - b.lastTransition > 0.22, wet = this.water.over(p.x, p.z);
       if (wet && settled) p.y = b.inWater ? Math.min(p.y, surf - 0.14) : Math.max(p.y, surf + 0.16);
       if (Math.abs(p.z) < W.wallZ && p.y < W.wallTop + 0.4 && p.x < W.wallX + 0.6 && b.pos.x > W.wallX - 0.3) p.x = W.wallX + 0.6;
-      p.y = Math.max(p.y, terrainH(p.x, p.z) + 0.22);
+      p.y = Math.max(p.y, groundH(p.x, p.z) + 0.22);
       { const S = this.world.solid; S.gather(b.pos); const k = S.open(b.pos, p, true); this.camRoom = k < 1 ? Math.min(k, this.camRoom) : approach(this.camRoom, 1, 3, raw); if (this.camRoom < 0.995) p.lerpVectors(b.pos, p, Math.max(0.16, this.camRoom - 0.1)); S.push(p, 0.11, S.wide); } // no wall between the bird and its camera
       const look = b.pos.clone().addScaledVector(this.camDir, 7).addScaledVector(up, this.camUp - lerp(1.15, 0.6, this.camDip)); // a little downward, so the river fills the frame
       cam.up.copy(up); cam.lookAt(look); cam.rotateZ(-b.roll * 0.20);

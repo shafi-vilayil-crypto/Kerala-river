@@ -142,6 +142,8 @@ and are felt in their own space. Nothing is worked out until the bird is close. 
 small steps, so even a stoop cannot pass a wall. It slides, bounces a little and is turned along the wall, so nobody beats
 against it. `CONFIG.solid` says when a touch becomes a thud and when it costs strength. Wires, twigs, leaves and people do
 not stop it. The camera is kept on the bird's side of walls and roofs.
+The ground is felt as it is drawn (`groundH` in `world.js`), not by the smooth formula behind it (`terrainH`), which can be
+metres away between the corners of the big triangles. Flying hard into a slope or the nest bank is a crash like any other.
 
 **Fine flying** (`src/skill.js`). While the bird is fast, it notes how close each solid thing came and on which side. Two
 things on opposite sides (the water counts as one) make a gap; the room between them, the speed and how sharply it turned

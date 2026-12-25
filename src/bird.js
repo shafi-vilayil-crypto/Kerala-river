@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { clamp, lerp, smoothstep, approach, rand, turnTo } from './util.js';
-import { terrainH } from './world.js';
+import { terrainH, groundH, bankX } from './world.js';
 import { RIVER, reach, channelCenter } from './river.js';
 import { Plumage } from './plumage.js';
 import { called } from './skill.js';
@@ -82,7 +82,7 @@ export class Bird {
       const T = P.seat.rail.dir(P.seat.t); this.yaw += turnTo(this.yaw, Math.atan2(T.x * go, T.z * go)) * (1 - Math.exp(-9 * dt)); P.seat.rail.at(P.seat.t, P.at);
     } else {
       look.yaw -= side * 2.0 * dt; const push = U || input.held.left || input.held.right; this.yaw += turnTo(this.yaw, look.yaw) * (1 - Math.exp(-9 * dt)); if (!push) { this.walking = 0.3; return false; } // on a phone the turn buttons also walk
-      const x = this.pos.x + Math.sin(this.yaw) * pace * 1.25 * dt, z = this.pos.z + Math.cos(this.yaw) * pace * 1.25 * dt, F = P.floor, S = world.solid, f = F ? S.floor(x, this.pos.y + 0.1, z) : null, y = F ? (f === null ? -9 : f + 0.16) : terrainH(x, z) + 0.16, rise = (y - this.pos.y) / (pace * 1.25 * dt + 1e-6);
+      const x = this.pos.x + Math.sin(this.yaw) * pace * 1.25 * dt, z = this.pos.z + Math.cos(this.yaw) * pace * 1.25 * dt, F = P.floor, S = world.solid, f = F ? S.floor(x, this.pos.y + 0.1, z) : null, y = F ? (f === null ? -9 : f + 0.16) : groundH(x, z) + 0.16, rise = (y - this.pos.y) / (pace * 1.25 * dt + 1e-6);
       { const q = this.pos.clone().set(x, y + 0.06, z); S.gather(q); if (y > -8 && S.push(q, 0.1) && Math.abs(S.best.y) < 0.6) return false; } if (rise < -3) return U; if (rise > 1.6 || (!F && y - 0.16 < world.level() + 0.01)) return false; this.pos.set(x, y, z);
     }
     this.walking = 1; this.hop += pace * dt / 0.15; if (Math.floor(this.hop) !== this.hopN) { this.hopN = Math.floor(this.hop); game.fx.step(); } this.satFor = Math.min(this.satFor, 0.5); return false;
@@ -244,7 +244,8 @@ export class Bird {
       this.yaw += turnTo(this.yaw, -Math.PI / 2) * (1 - Math.exp(-8 * dt));
     }
     let inTunnel = false; this.graze = Math.max(0, (this.graze || 0) - dt);
-    if (this.pos.x < n.x + this.r && Math.abs(this.pos.z) < W.wallZ && this.pos.y < W.wallTop - 0.1 && this.pos.y > -1) {
+    const face = this.homing || this.leaving > 0 ? n.x + this.r : bankX(this.pos.y, this.pos.z) + 0.24; // the bank as it is drawn, with room for the bill
+    if (this.pos.x < face && Math.abs(this.pos.z) < W.wallZ && this.pos.y < W.wallTop - 0.1 && this.pos.y > -1) {
       inTunnel = away < 0.5 && this.pos.x > n.x - n.depth - 0.2;
       if (inTunnel) {
         this.pos.y = approach(this.pos.y, n.y - 0.08, 12, dt); this.pos.z = approach(this.pos.z, n.z, 12, dt);
@@ -254,9 +255,9 @@ export class Bird {
         if (this.pos.x < n.x - 0.5 && this.vel.x <= 0.5) { this.perchOn(n.y - 0.08, 'nest'); this.yaw = Math.PI / 2; }
       } else {
         // The bank turns the bird along its face. Without that it would keep flying into the earth.
-        const hit = -this.vel.x; this.pos.x = n.x + this.r;
+        const hit = -this.vel.x; this.pos.x = face;
         if (hit > 0) {
-          if (hit > 8) { fx.thud(); game.shake = 0.5; particles.mud(this.pos.x, this.pos.y, this.pos.z, 10); }
+          if (!this.homing) this.crash(hit, 'the bank', game);
           this.vel.x = Math.min(hit * 0.25, 1.5);
         }
         this.graze = 0.4;
@@ -266,19 +267,12 @@ export class Bird {
 
     if (this.inWater) game.deep.strike(this, game);
     // ---------------- ground / riverbed
-    const h = terrainH(this.pos.x, this.pos.z) + 0.16;
-    if (this.pos.y < h && !inTunnel) {
-      this.pos.y = h;
-      if (this.inWater) {
+    const h = groundH(this.pos.x, this.pos.z) + 0.16;
+    if (!this.inWater && !inTunnel) this.earth(was, dt, game);
+    else if (this.pos.y < h && !inTunnel) {
+      this.pos.y = h; {
         const hit = -this.vel.y; if (hit > 4) particles.mud(this.pos.x, this.pos.y - 0.1, this.pos.z, hit > 9 ? 30 : 12); if (hit > CONFIG.deep.mudFrom && !game.farm.soft(this.pos)) game.struck('mud', clamp(0.05 + (hit - CONFIG.deep.mudFrom) * 0.015, 0, 0.16));
         this.vel.y = -this.vel.y * 0.2; this.vel.x *= 0.9; this.vel.z *= 0.9;
-      } else {
-        const sp = this.speed;
-        if (this.vel.y <= 0 && sp < B.perchSpeed && !this.tucked) this.perchOn(h, 'ground');
-        else {
-          this.vel.y = Math.abs(this.vel.y) * 0.3; this.vel.x *= 0.6; this.vel.z *= 0.6;
-          if (sp > 9) { fx.thud(); game.shake = 0.6; }
-        }
       }
     }
     // ---------------- branches
@@ -304,6 +298,25 @@ export class Bird {
 
     this.animate(dt, L || R || F, turn);
     this.sync();
+  }
+
+  // The ground and its slopes, as they are drawn. The bird stops at the surface and slides along it. Flying into it hard is a crash.
+  earth(was, dt, game) {
+    const S = CONFIG.solid, p = this.pos, look = (q) => { const g = groundH(q.x, q.z), e = 0.2; if (q.x < W.wallX + 1.5 && Math.abs(q.z) < W.wallZ && q.y < W.wallTop) return { g, n: new THREE.Vector3(0, 1, 0), gap: q.y - g - 0.16 }; // the nest bank is a wall of its own
+      const gx = (groundH(q.x + e, q.z) - groundH(q.x - e, q.z)) / (2 * e), gz = (groundH(q.x, q.z + e) - groundH(q.x, q.z - e)) / (2 * e), ny = 1 / Math.hypot(1, gx, gz); return { g, n: new THREE.Vector3(-gx * ny, ny, -gz * ny), gap: (q.y - g) * ny - lerp(0.28, 0.16, smoothstep(0.5, 0.9, ny)) }; };
+    const far = Math.min(8, Math.ceil(was.distanceTo(p) / 0.2)), step = new THREE.Vector3(); let hit = null; // small steps, so a fast bird cannot pass a ridge
+    for (let i = 1; i <= Math.max(far, 1) && !hit; i++) { step.lerpVectors(was, p, i / Math.max(far, 1)); const k = look(step); if (k.gap < 0) { hit = k; if (i < far) p.copy(step); } } if (!hit) return false;
+    for (let i = 0, k = hit; i < 4 && k.gap < 0; i++) { p.addScaledVector(k.n, -k.gap + 0.002); k = look(p); } { const g = groundH(p.x, p.z) + 0.16; if (p.y < g) p.y = g; }
+    const n = hit.n, into = Math.max(0, -this.vel.dot(n)), steep = n.y < 0.62;
+    if (!steep && this.vel.y <= 0 && this.speed < B.perchSpeed && !this.tucked) { this.perchOn(groundH(p.x, p.z) + 0.16, 'ground'); return true; }
+    this.vel.addScaledVector(n, into * 1.28); const k = steep ? 0.94 : 0.6; this.vel.x *= k; this.vel.z *= k; if (steep) { this.side = 0.3; this.wallYaw = Math.atan2(n.x, n.z); }
+    this.crash(into, steep ? 'the bank' : 'the ground', game); return true;
+  }
+  // into: metres a second straight at the earth
+  crash(into, name, game) {
+    const S = CONFIG.solid; if (into > S.touch) game.skill.touch(); if (into <= S.knock) return;
+    if (this.time - (this.knockT || -9) > 0.4) { this.knockT = this.time; game.fx.thud(); game.shake = Math.max(game.shake, 0.3); game.particles.mud(this.pos.x, this.pos.y, this.pos.z, 10); }
+    if (into > S.earth && this.time - (this.offAt || -9) > 0.5) game.struck('wall', clamp(0.04 + (into - S.earth) * S.harm, 0, S.most), name);
   }
 
   // Walls, bridges, trunks, boats: the bird slides off what it brushes, and pays for what it flies into.

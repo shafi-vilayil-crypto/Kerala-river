@@ -125,6 +125,20 @@ export function splitUp(mesh, step = 100) {
   if (parts[0].under && mesh.layers.mask === 1) { mesh.castShadow = false; mesh.layers.set(2); }
 }
 
+// The ground as it is drawn. Between the corners of its big triangles it can stand almost two metres away from
+// terrainH, above all in the gorge, so whatever must not end up inside the mud asks here.
+const GRIDS = [];
+export function groundH(x, z) {
+  const G = GRIDS.find((g) => z >= g.z0 && z < g.z1); if (!G) return terrainH(x, z);
+  const { pos, n, land } = G, f = (z - G.z0) / (G.z1 - G.z0) * G.rows, j = Math.min(Math.floor(f), G.rows - 1), t = f - j, A = j * n, B = A + n, at = (i) => pos[(A + i) * 3] * (1 - t) + pos[(B + i) * 3] * t;
+  if (x <= at(0) || x >= at(n - 1)) return terrainH(x, z);
+  let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (at(m) <= x) a = m; else b = m; }
+  if (a >= land - 2 && a <= land && Math.abs(z) < W.wallZ) return terrainH(x, z); // the nest bank stands here
+  const y = (k) => pos[k * 3 + 1], X = (k) => pos[k * 3], q = A + a, r = B + a, dx = X(q + 1) * (1 - t) + X(r) * t, dy = y(q + 1) * (1 - t) + y(r) * t; // the edge between the two triangles
+  const left = x < dx, x0 = left ? at(a) : dx, x1 = left ? dx : at(a + 1), y0 = left ? y(q) * (1 - t) + y(r) * t : dy, y1 = left ? dy : y(q + 1) * (1 - t) + y(r + 1) * t, h = y0 + (y1 - y0) * (x - x0) / Math.max(x1 - x0, 1e-6);
+  const c = channelCenter(z), s = x < c ? -1 : 1, d = Math.abs(x - c) - channelHalf(z); return PATCHES.some((p) => p.side === s && d > p.d0 && d < p.d1 && Math.abs(z - p.z) < p.hz) ? Math.max(h, terrainH(x, z)) : h; // finer ground lies on top there
+}
+
 export class World {
   constructor(scene, renderer) {
     this.scene = scene; this.renderer = renderer;
@@ -197,6 +211,7 @@ export class World {
           const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
       }
     }
+    GRIDS.push({ pos, n, rows, z0, z1, land });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const mat = this.groundM = this.groundM || surface({ mode: 'terrain', vertexColors: true, bump: 0.09 }); mat.shadowSide = THREE.DoubleSide;

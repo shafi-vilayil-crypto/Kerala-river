@@ -90,8 +90,19 @@ each of the owner's rounds. Gaps follow from the level and the clock, so friends
 bird, costs a little strength and makes the owner look up; after five bumps from inside it tears, so nobody stays shut in.
 Out through a gap with a fish: 2 to 5 points.
 
+**The cormorant.** From Realm level 6 little cormorants (`src/cormorant.js`) dive for the river's fish from old stakes in the
+water. They dry their wings, swim, dive, and come up to swallow. Low levels: they keep to fish away from you. With `toughAt` they
+swim faster, swallow sooner and race you for the fish nearest to you. Under water one may take the fish in your bill.
+Fly past at 5 m/s or more while it swallows and you snatch its fish; slower, and it pecks. The host moves them; the bird that
+snatches decides for itself and tells the others.
+
 **Harder with the level.** `toughAt` in `src/rules.js` goes from 0 (level 2) to 1 (level 15). With it the eagle strikes and
 returns sooner, fishermen look up longer, and slingshots are drawn faster. The first flight stays at 0.
+
+**The rival.** From Realm level 5 another kingfisher comes now and then (`src/rival.js`), sits by the water and eats up to four
+of your fish. A fast flight at him makes him flee low over the river; 2.4 seconds close on his tail wins a round. He gives up
+after two rounds at level 5, up to four at level 15, for 3 to 5 points. Later he is faster and may turn on you: swerve. He
+belongs to one player's game; friends do not see him yet.
 
 **Into the nest.** Behind a bird in the tunnel there is only earth, so the camera waits outside while the picture darkens, then
 opens in the chamber. `warmNest` in `src/ready.js` prepares the lamp's programs behind the front page.

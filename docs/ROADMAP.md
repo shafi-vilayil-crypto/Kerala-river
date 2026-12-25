@@ -5,7 +5,8 @@ Nothing here is promised. *(gfi)* = good first issue.
 ## Animals that return when a stretch is clean
 - [ ] Smooth-coated otters at 80% clean, a softshell turtle on the logs
 - [ ] Brahminy kite that goes for a fish carried high *(gfi)*
-- [ ] Darter and cormorant, rival divers *(gfi)*
+- [x] Little cormorant, a rival diver
+- [ ] Darter, the snake-bird, which spears its fish *(gfi)*
 - [ ] Jacana on the lotus pads, water monitor on the bank *(gfi)*
 
 ## The river's troubles, and what a team can do

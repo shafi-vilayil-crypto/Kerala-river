@@ -102,7 +102,7 @@ export class Room extends DurableObject {
     if (m.t === 'p') { if (Array.isArray(m.p) && m.p.length <= 10 && m.p.every(Number.isFinite)) this.tell({ t: 'p', i: a.pid, p: m.p }, ws); return; }
     if (m.t === 'away') { ws.serializeAttachment({ ...a, away: !!m.v, dozed: false }); this.tell(this.roster()); return; } // a hidden tab stands still, so somebody else must be host
     const isHost = this.birds()[0]?.ws === ws;
-    if (m.t === 'w') { if (isHost) this.tell({ t: 'w', f: m.f, h: m.h, c: m.c }, ws); return; } // the animals, from the host
+    if (m.t === 'w') { if (isHost) this.tell({ t: 'w', f: m.f, h: m.h, c: m.c, k: m.k }, ws); return; } // the animals, from the host
     if (m.t === 's') { if (isHost && m.s && typeof m.s === 'object') { this.team.season = m.s; this.tell({ t: 's', s: m.s }, ws); if (m.keep) await this.save(); } return; }
     if (m.t === 'say') { if (typeof m.k === 'string' && m.k.length < 12) this.tell({ t: 'say', i: a.pid, k: m.k, at: Array.isArray(m.at) ? m.at.slice(0, 3).map(Number) : null }, ws); return; }
     if (m.t === 'door') return this.door(ws, a, m);

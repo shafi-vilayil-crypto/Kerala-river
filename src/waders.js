@@ -26,6 +26,9 @@ const SPECIES = {
   crane: {
     name: 'Demoiselle crane', legs: 0.50, legCol: 0x16150f, bill: 0.065, billCol: [0x8a8a5a, 0xc87a4a], girth: 1.02, neckLen: 0.92, stretched: true, span: 1.02,
     body: (up, z, r) => col(0x8b97a3).lerp(col(0xb4bec8), r), shoulder: 0x8f9ba7, neck: (up, t, r) => (up > 1.35 ? col(0x111318) : col(0x9aa5b0).lerp(col(0xb9c2ca), r)), head: 0x15171c, cap: 0xaab4bd, crest: 0xf6f6f2, wing: [0x98a4b0, 0x2a2e35, 0x8a96a2], plume: 0x6f7b88, tail: 0x59636e },
+  cormorant: { // it lives in cormorant.js: it swims and dives, and only borrows its body here
+    name: 'Little cormorant', legs: 0.10, legCol: 0x16140f, bill: 0.062, billCol: [0x4a4236, 0x2a251f], hook: 0.007, girth: 0.92, neckLen: 1, stretched: true, span: 0.8, tailLong: 0.25, eye: 0x1f6a58,
+    body: (up, z, r) => col(0x1b2122).lerp(col(0x2c4a43), r * 0.8), shoulder: 0x3a423e, neck: (up, t, r) => col(0x1d2324).lerp(col(0x33443f), r), head: 0x242b2a, crest: null, wing: [0x454d49, 0x1c2021, 0x343c3b], plume: 0x26302e, tail: 0x1b1f20 },
 };
 
 // ---------------------------------------------------------------- a smooth body from cross-sections
@@ -54,6 +57,9 @@ const POSE = {
   strike: { p: [[0.01, 0.17], [0.03, 0.33], [-0.12, 0.47], [-0.32, 0.55], [-0.47, 0.60]], head: 1.45 },
   tucked: { p: [[0.01, 0.17], [0.00, 0.31], [0.10, 0.34], [0.13, 0.22], [0.12, 0.31]], head: 0.02 },
   reach: { p: [[0.02, 0.17], [0.05, 0.31], [0.07, 0.44], [0.07, 0.57], [0.07, 0.69]], head: 0.0 },
+  upright: { p: [[0.02, 0.17], [0.055, 0.24], [0.11, 0.305], [0.175, 0.335], [0.205, 0.395]], head: 0.85 }, // the cormorant: on its stake, on the water, and drawn out to fly or dive
+  afloat: { p: [[0.02, 0.17], [0.06, 0.245], [0.14, 0.25], [0.215, 0.24], [0.25, 0.28]], head: -0.12 },
+  dart: { p: [[0.02, 0.17], [0.03, 0.25], [0.04, 0.32], [0.045, 0.39], [0.05, 0.45]], head: 0.0 },
 };
 const CACHE = {};
 function build(kind) {
@@ -63,7 +69,7 @@ function build(kind) {
   for (let z = -0.29; z < 0.22; z += 0.019, row++) { const [w, h] = L.at(z), n = Math.max(6, Math.round(TAU * (w + h) / 2 / 0.021)); for (let i = 0; i < n; i++) { const an = ((i + (row % 2) * 0.5 + (rng() - 0.5) * 0.35) / n) * TAU - Math.PI, r = rng(), up = Math.abs(an), Lf = 0.055 * (0.85 + r * 0.4); F.add(L.on(an, z + Lf * 0.6, Lf, 0.034, 0.001 + r * 0.0015, (rng() - 0.5) * 0.35, 0.006), fade(S.body(up, z, r)), 3, r); } }
   for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { const u = i / 15; F.add(L.on(s * lerp(1.0, 1.9, u), 0.17 - u * 0.03, 0.10, 0.022, 0.006, 0, 0.004), fade(col(S.shoulder)), 3, rng()); } // dark shoulder
   for (let i = 0; i < 26; i++) { const an = Math.PI + (rng() - 0.5) * 1.1, r = rng(); F.add((s, q) => { const b = L.skin(an, 0.17 + (i % 5) * 0.008, 0.004); return { p: b.p.addScaledVector(V(0, -0.75, -0.62), s * (0.055 + r * 0.05)).add(V(q * 0.005, 0, 0)), n: V(q * 0.3, 0.1, 1).normalize() }; }, fade(col(S.plume), 0.7), 3, r); } // breast plumes
-  for (let i = 0; i < 12; i++) { const q0 = (i - 5.5) / 5.5; F.add((s, q) => ({ p: V(q0 * 0.03 * (1 + s) + q * 0.016, -0.036 - s * 0.05 - Math.abs(q0) * 0.008 + (1 - q * q) * 0.003, -0.24 - s * 0.16), n: V(q * 0.2, 1, -0.2).normalize() }), fade(col(S.tail)), 3, rng()); }
+  for (let i = 0; i < 12; i++) { const q0 = (i - 5.5) / 5.5; F.add((s, q) => ({ p: V(q0 * 0.03 * (1 + s) + q * 0.016, -0.036 - s * 0.05 - Math.abs(q0) * 0.008 + (1 - q * q) * 0.003, -0.24 - s * (S.tailLong || 0.16)), n: V(q * 0.2, 1, -0.2).normalize() }), fade(col(S.tail)), 3, rng()); }
   // the folded wing: long feathers down each flank
   const K = new Feathers(), [cov, prim, sec] = S.wing.map(col);
   for (const s of [-1, 1]) {
@@ -85,18 +91,18 @@ function build(kind) {
   // head
   const hp = [], put2 = (g, c) => hp.push({ geo: g, color: col(c) }), sk = new THREE.SphereGeometry(0.030, 20, 14); sk.scale(0.82, 0.86, 1.45); sk.translate(0, 0.004, 0.026); put2(sk, S.head);
   if (S.cap) { const c = new THREE.SphereGeometry(0.0305, 18, 9, 0, TAU, 0, 1.2); c.scale(0.84, 0.90, 1.46); c.translate(0, 0.005, 0.026); put2(c, S.cap); }
-  const bill = (up) => { const pos = [], cl = [], idx = [], R = 10, Q = 8, a = col(S.billCol[0]), b = col(S.billCol[1]), c = new THREE.Color(); for (let i = 0; i <= R; i++) for (let j = 0; j <= Q; j++) { const u = i / R, an = j / Q * TAU, w = 0.0125 * Math.pow(1 - u, 0.8) + 0.0008, y = Math.sin(an); pos.push(Math.cos(an) * w * 0.8, (y * up < 0 ? 0 : y * w * 1.05) + up * 0.0006 - u * 0.004, 0.058 + S.bill * u); c.copy(a).lerp(b, u); cl.push(c.r, c.g, c.b); if (i < R && j < Q) { const q = i * (Q + 1) + j; idx.push(q, q + Q + 1, q + 1, q + 1, q + Q + 1, q + Q + 2); } } return geom({ position: pos, color: cl }, idx); };
+  const bill = (up) => { const pos = [], cl = [], idx = [], R = 10, Q = 8, a = col(S.billCol[0]), b = col(S.billCol[1]), c = new THREE.Color(); for (let i = 0; i <= R; i++) for (let j = 0; j <= Q; j++) { const u = i / R, an = j / Q * TAU, w = 0.0125 * Math.pow(1 - u, 0.8) + 0.0008, y = Math.sin(an); pos.push(Math.cos(an) * w * 0.8, (y * up < 0 ? 0 : y * w * 1.05) + up * 0.0006 - u * 0.004 - (S.hook || 0) * smoothstep(0.78, 1, u), 0.058 + S.bill * u); c.copy(a).lerp(b, u); cl.push(c.r, c.g, c.b); if (i < R && j < Q) { const q = i * (Q + 1) + j; idx.push(q, q + Q + 1, q + 1, q + 1, q + Q + 1, q + Q + 2); } } return geom({ position: pos, color: cl }, idx); };
   const headG = merge(hp), billU = bill(1), billL = bill(-1), HF = new Feathers();
   for (let i = 0; i < 150; i++) { const y = 1 - 2 * (i + 0.5) / 150, a = i * 2.39996, q0 = Math.sqrt(1 - y * y), n = V(Math.cos(a) * q0, y, Math.sin(a) * q0), p = V(n.x * 0.0246, n.y * 0.0258 + 0.004, n.z * 0.0435 + 0.026), d = V(0, 0.1, -1).addScaledVector(n, n.z).normalize(), sd = V(0, 0, 0).crossVectors(d, n).normalize(), c = col(S.cap && y > 0.32 ? S.cap : S.head).multiplyScalar(0.85 + rng() * 0.25); if (n.z > 0.72) continue; HF.add((s, q) => ({ p: p.clone().addScaledVector(d, s * 0.020).addScaledVector(sd, q * 0.005).addScaledVector(n, 0.001 + s * 0.0015), n }), fade(c, 0.75), 2, rng()); }
   if (S.crest) for (let i = 0; i < 9; i++) { const sx = (i % 2 ? 1 : -1) * (kind === 'crane' ? 0.022 : 0.014), l = kind === 'crane' ? 0.10 : 0.085 + rng() * 0.07; HF.add((s, q) => ({ p: V(sx + q * 0.0045 * (1 - s * 0.6), 0.018 - s * s * 0.045 + (kind === 'crane' ? -0.012 : 0) + i * 0.0006, 0.012 - s * l), n: V(sx * 20, 0.9, 0).normalize() }), fade(col(S.crest), 0.9), 4, rng()); }
   // legs: thigh to ankle, ankle to foot
   const legU = new THREE.CylinderGeometry(0.0095, 0.0075, S.legs * 0.42, 8), legL = [], tone = col(S.legCol); legU.translate(0, -S.legs * 0.21, 0); { const g = new THREE.CylinderGeometry(0.0078, 0.0068, S.legs * 0.58, 8); g.translate(0, -S.legs * 0.29, 0); legL.push({ geo: g, color: tone }); const kn = new THREE.SphereGeometry(0.012, 10, 8); legL.push({ geo: kn, color: tone }); for (const [a, l] of [[0, 0.085], [0.55, 0.075], [-0.55, 0.075], [Math.PI, 0.05]]) { const t = new THREE.ConeGeometry(0.0062, l, 6); t.rotateX(Math.PI / 2); t.translate(0, 0, l / 2); t.rotateY(a); t.translate(0, -S.legs * 0.58, 0); legL.push({ geo: t, color: tone }); } }
   return (CACHE[kind] = { S, hull: L.hull(S.body), coat: F.build(), closed: K.build(), arm: A.build(), hand: H.build(), armLen: arm, neck: N, head: headG, face: HF.build(), billU, billL, legU: merge([{ geo: legU, color: tone }]), legL: merge(legL),
-    soft: cloth(soft), stiff: cloth(stiff), skin: surface({ vertexColors: true, roughness: 0.8, detail: 0.1, bump: 0, side: THREE.DoubleSide }), horn: surface({ vertexColors: true, roughness: 0.4, detail: 0.18, scale: 40, bump: 0.0008, side: THREE.DoubleSide }), eye: surface({ color: kind === 'stork' ? 0x6a1c10 : kind === 'crane' ? 0xc82a18 : 0xf0c21c, roughness: 0.1, detail: 0, bump: 0 }), dark: surface({ color: 0x050505, roughness: 0.05, detail: 0, bump: 0, envMapIntensity: 2 }) });
+    soft: cloth(soft), stiff: cloth(stiff), skin: surface({ vertexColors: true, roughness: 0.8, detail: 0.1, bump: 0, side: THREE.DoubleSide }), horn: surface({ vertexColors: true, roughness: 0.4, detail: 0.18, scale: 40, bump: 0.0008, side: THREE.DoubleSide }), eye: surface({ color: S.eye ? S.eye : kind === 'stork' ? 0x6a1c10 : kind === 'crane' ? 0xc82a18 : 0xf0c21c, roughness: 0.1, detail: 0, bump: 0 }), dark: surface({ color: 0x050505, roughness: 0.05, detail: 0, bump: 0, envMapIntensity: 2 }) });
 }
 
 // the visible bird: pose({ neck, legs, wings }) moves it
-class WaderModel {
+export class WaderModel {
   constructor(kind) {
     const B = this.B = build(kind), g = this.group = new THREE.Group(), add = (geo, mat, to = g) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
     add(B.hull, B.skin); add(B.coat, B.soft); this.closed = add(B.closed, B.stiff);

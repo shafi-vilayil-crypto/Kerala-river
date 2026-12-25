@@ -60,6 +60,9 @@ export const CONFIG = {
   // the rare gathering: seconds from one chance to the next, chances in how many, seconds of signs before, of fish, and of leaving after;
   // metres; a cast net: seconds between throws of one man, of swinging it, in the air and of sinking; strength lost
   chakara: { slot: 900, often: 2, of: 5, signs: 24, short: 30, long: 48, leave: 14, places: [172, 155, 120, -124, -138], kinds: ['chemmeen', 'kuyil', 'chemmeen', 'varaal'], fish: 46, wide: 2.7, zone: 13, boats: 7, round: 7.6, swing: 1.5, flight: 0.9, sink: 1.5, net: 2.5, aim: 1.8, netHarm: 0.2, crows: 9, crow: 13, peck: 0.7, crowHarm: 0.07, snatch: 0.45, rest: 2.6 },
+  // the rival kingfisher: Realm level he comes from; seconds until his first visit and between visits; seconds between his dives,
+  // fish until he is full, seconds he stays; metres and speed at which you scare him; m/s; metres and seconds on his tail for one round; seconds a chase lasts; strength lost
+  rival: { level: 5, first: [70, 130], again: [200, 340], eats: 14, most: 4, stays: 110, scare: 6, fast: 6.5, speed: 7.2, close: 6.5, tail: 2.4, chase: 16, harm: 0.12 },
   kiss: { gap: 0.64, loved: 60, speed: 1.12, breath: 0.7 }, // your mate kisses you for a chemmeen: `loved` seconds of faster wings and longer breath
   heal: { paral: 0.12, manjakoori: 0.2, karimeen: 0.3, varaal: 0.45, kuyil: 0.8, chemmeen: 0.7, thilapia: 0.3 }, // strength a hurt bird gets back from eating
   patience: 2.5,       // seconds of sitting still before the fish below show themselves

@@ -240,9 +240,9 @@ export class Creatures {
 
   // ---------------------------------------------------------------- keeping friends' rivers the same
   // The host tells: the larger fish near its friends, the wading birds, and any crab on the climb.
-  snapshot(flock) {
+  snapshot(flock, divers) {
     const r = (v) => Math.round(v * 20) / 20, f = []; for (const q of this.fish) { if (q.school || f.length > 40) continue; if (flock.some((b, i) => i && Math.abs(b.pos.z - q.pos.z) < 40)) f.push([q.id, KINDS.indexOf(q.kind), r(q.pos.x), r(q.pos.y), r(q.pos.z)]); }
-    return { f, h: this.waders.map((w) => w.tell(r)), c: [...this.crabs.list.filter((c) => c.raider).map((c) => [c.i, r(c.p.x), r(c.p.y), r(c.p.z), c.state === 'fall' ? 2 : c.state === 'steal' ? 1 : c.state === 'swim' ? 3 : c.cling ? 4 : 0, r(c.yaw)]), ...this.snakes.tell(r)] }; // snakes are numbered from 100
+    return { f, h: this.waders.map((w) => w.tell(r)), c: [...this.crabs.list.filter((c) => c.raider).map((c) => [c.i, r(c.p.x), r(c.p.y), r(c.p.z), c.state === 'fall' ? 2 : c.state === 'steal' ? 1 : c.state === 'swim' ? 3 : c.cling ? 4 : 0, r(c.yaw)]), ...this.snakes.tell(r)], k: divers.tell(r) }; // snakes are numbered from 100
   }
   becomeGuest() { this.gone.clear(); this.fish = this.fish.filter((f) => f.school); this.told = new Map(); for (const c of this.crabs.list) if (c.raider) { c.raider = false; c.state = 'gone'; } this.snakes.clear(); }
   becomeHost() { this.snakes.alone(); this.told = null; for (const f of this.fish) { f.at = null; nextId = Math.max(nextId, f.id + 1); } let n = this.fish.filter((f) => !f.school).length; while (n++ < HOMES()) this.add(pick(['karimeen', 'karimeen', 'manjakoori', 'varaal']), rand(LOW, reach.top - 40)); for (const w of this.waders) w.to = null; }

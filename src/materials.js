@@ -77,14 +77,14 @@ const MODES = { plain: 0, terrain: 1, leaf: 2, feather: 3, rock: 4, bank: 5, bar
 
 // surface({ color, map, … , mode, detail, scale, bump, wind, hole })
 export function surface(params = {}) {
-  const { blooms = false, mode = 'plain', detail = 0.25, scale = 3, bump = 0.02, wind = 0, hole = null, veil = -1, thin = 0, card = false, ...rest } = params;
+  const { blooms = false, mode = 'plain', detail = 0.25, scale = 3, bump = 0.02, wind = 0, hole = null, veil = -1, thin = 0, card = false, relief = 1.2, ...rest } = params;
   if (mode === 'bark' && !rest.map) { rest.map = T.bark; rest.normalMap = T.bark_n; }
   if (mode === 'leaf' && rest.map) rest.alphaToCoverage = true;
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, envMapIntensity: 0.62, ...rest });
   const own = { uDetail: { value: detail }, uScale: { value: scale }, uBump: { value: bump }, uWind: { value: wind }, uHole: { value: hole || new THREE.Vector3(0, -999, 0) }, uKeep: { value: 0 } };
   mat.userData.keep = own.uKeep;
   const defs = `#define MODE ${MODES[mode]}\n${card ? '#define CARD\n' : ''}${blooms ? '#define BLOOMS\n' : ''}${wind ? '#define WIND\n' : ''}${hole ? '#define HOLE\n' : ''}${thin ? `#define THIN ${thin.toFixed(2)}\n` : ''}${veil >= 0 ? `#define VEIL ${veil}.0\n` : ''}`;
-  mat.fog = false; if (rest.normalMap) mat.normalScale.setScalar(params.relief || 1.2);
+  mat.fog = false; if (rest.normalMap) mat.normalScale.setScalar(relief);
   if (mode === 'terrain') Object.assign(own, { tGrass: { value: T.leafy }, tLitter: { value: T.litter }, tSand: { value: T.sand }, tMud: { value: T.mud }, tRock: { value: T.rock }, tPebble: { value: T.pebbles }, tNoise: { value: T.ripple } });
   if (mode === 'bank') Object.assign(own, { tSoil: { value: T.laterite }, tSand: { value: T.sand } });
   mat.onBeforeCompile = (sh) => {

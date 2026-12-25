@@ -12,7 +12,7 @@ import { Bird } from './bird.js';
 import { Creatures } from './creatures.js';
 import { U } from './materials.js';
 import { Pipeline, LEVELS } from './render.js';
-import { loadAssets } from './assets.js';
+import { loadAssets, sharpen } from './assets.js';
 import { Net, keep } from './net.js';
 import { door } from './door.js';
 import { Story } from './story.js';
@@ -493,5 +493,5 @@ class Game {
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: location.search.includes('debug') });
 loadAssets(renderer, (k) => door.progress(k))
-  .then(() => new Promise((r) => setTimeout(r, 30)), (e) => { door.lost(); throw e; }).then(() => { window.game = new Game(renderer); door.open(window.game); })
+  .then(() => new Promise((r) => setTimeout(r, 30)), (e) => { door.lost(); throw e; }).then(() => { window.game = new Game(renderer); door.open(window.game); setTimeout(() => sharpen(renderer), 2500); })
   .catch((e) => { console.error(e); door.broken('The river could not start on this device. Please refresh the page.'); });

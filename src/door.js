@@ -17,6 +17,7 @@ const list = (names) => (names.length < 2 ? names[0] : `${names.slice(0, -1).joi
 
 class Door {
   constructor() {
+    if (window.tooOld) { this.gone = true; window.early.door = true; $('start').addEventListener('submit', (e) => e.preventDefault()); return; } // src/old.js has said why
     const mine = teams(), known = mine.find((t) => t.code === asked); this.game = null; this.choice = null; this.share = 0;
     this.teams = [...(asked ? [{ code: asked, name: known?.name || '', me: known?.me, invited: !known }] : []), ...mine.filter((t) => t.code !== asked)].slice(0, 3); this.pick = this.teams[0]?.code || NEW;
     $('myName').value ||= keep.read('name', ''); $('nameRealm').addEventListener('click', () => { this.named = true; this.draw(); $('teamName').focus(); }); $('inApp').hidden = !/LinkedInApp|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
@@ -43,7 +44,7 @@ class Door {
     b.textContent = this.choice ? (this.share < 1 ? `You are in. Growing the forest… ${Math.round(this.share * 100)}%` : 'You are in. Almost there…') : !t ? 'Start flying' : on.length && !this.shut(t) ? `Play with ${on.length > 2 ? `${on[0]} and ${on.length - 1} more` : list(on)}` : 'Enter the team';
     $('loading').hidden = !!this.game || !!this.choice; $('loading').firstElementChild.style.width = `${Math.round(this.share * 100)}%`;
   }
-  progress(k) { const was = Math.round(this.share * 100); this.share = k; if (Math.round(k * 100) === was) return; if (this.choice) this.draw(); else $('loading').firstElementChild.style.width = `${Math.round(k * 100)}%`; }
+  progress(k) { if (this.gone) return; const was = Math.round(this.share * 100); this.share = k; if (Math.round(k * 100) === was) return; if (this.choice) this.draw(); else $('loading').firstElementChild.style.width = `${Math.round(k * 100)}%`; }
   press() {
     const t = this.team, name = $('myName'); if (this.choice || this.shut(t)) return;
     document.activeElement?.blur(); this.choice = [name.value, t ? t.name : $('teamName').value, t ? t.code : null]; this.draw(); if (this.game) this.enter();

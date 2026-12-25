@@ -12,6 +12,8 @@ The account to publish to is named in `.env`, which is never put in the reposito
 
 `tools/build.sh` copies only the pages (`index`, `pad`, `admin`) with their styles, `manifest.webmanifest`, `src/` and `assets/`. Nothing else in this folder is published.
 
+A first visit loads the light files in `assets/light/`; the full pictures follow while people fly (`src/assets.js`). After changing any picture or model run `python3 tools/build_light.py` (numpy and Pillow), or players start with the old one.
+
 - **Go back to the version before:** `npx wrangler rollback`
 - **See errors live:** `npx wrangler tail`
 - **Take it down:** `npx wrangler delete` (this also deletes all teams and scores)

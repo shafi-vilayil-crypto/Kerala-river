@@ -253,7 +253,10 @@ The computer shows a QR code with a fresh ten-letter code (`src/qr.js`). The pho
 server introduces the two and then they talk directly (WebRTC). The direct line never repeats a lost message: each one holds the
 lean, what is held and how often every button was pressed, so the next one makes up for it. Without a direct line the server
 passes the messages on. If the phone is silent for half a second, everything is let go. The phone can only press what is in
-`PRESSES` (`src/padlink.js`), and tilting never moves a sitting bird or breaks off a landing. Nothing is stored.
+`PRESSES` (`src/padlink.js`), and tilting never moves a sitting bird or breaks off a landing. The server stores nothing.
+Full screen (`src/full.js`): iPhones may allow it only from a home screen icon, so the computer's browser keeps the code of the last
+phone until **Disconnect**, and a code can also be typed on the phone. Buttons a thumb rests on are `held` in `src/lock.js`: the
+browser never sees that finger, so it cannot select, copy or zoom.
 Web Bluetooth was looked at and left out: iPhones do not have it, and a web page cannot be a Bluetooth controller.
 
 ## Four seasons

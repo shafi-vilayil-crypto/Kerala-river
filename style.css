@@ -239,3 +239,4 @@ body:not(.playing) #feed, body:has(#write:not([hidden])) #feed { visibility: hid
 @media (prefers-reduced-motion: reduce) { #intro section, #lobby, #lobby i { animation: none !important; transition: none; } }
 .fresh #overlay.title #card { text-shadow: 0 1px 10px rgba(2,12,16,0.75), 0 0 2px rgba(2,12,16,0.5); } .fresh #overlay.title button.main { text-shadow: none; }
 @media (min-width: 721px) { .fresh #overlay.title { background: linear-gradient(90deg, rgba(4,12,16,0.86), rgba(4,12,16,0.5) 40%, rgba(4,12,16,0) 66%); } }
+.padCode { margin: 0; text-align: center; font-weight: 700; letter-spacing: 2px; }

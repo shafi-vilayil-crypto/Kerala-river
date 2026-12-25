@@ -6,17 +6,18 @@
   <title>Ponman · Phone controller</title>
   <meta name="robots" content="noindex" /><meta name="theme-color" content="#07131b" />
   <meta name="mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="pad.css" /><link rel="icon" href="assets/icon-192.png" />
+  <link rel="stylesheet" href="pad.css" /><link rel="icon" href="assets/icon-192.png" /><link rel="apple-touch-icon" href="assets/icon-180.png" />
+  <meta name="apple-mobile-web-app-title" content="Ponman Pad" /><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 </head>
 <body>
   <main id="pad" hidden>
-    <header><span id="state"><i></i><b>Connecting</b></span><span id="points"></span><span id="power"></span><span class="gap"></span><button id="tiltButton" type="button">Tilt</button><button id="callsButton" type="button">Calls</button><button id="viewButton" type="button">View</button><button id="moreButton" type="button">More</button></header>
+    <header><span id="state"><i></i><b>Connecting</b></span><span id="points"></span><span id="power"></span><span class="gap"></span><button id="fullButton" type="button">Full screen</button><button id="tiltButton" type="button">Tilt</button><button id="callsButton" type="button">Calls</button><button id="viewButton" type="button">View</button><button id="moreButton" type="button">More</button></header>
     <div id="stick" aria-label="Steer"><i></i><span>turn</span></div>
     <div id="look"><p id="tell"></p><div id="acts"></div></div>
     <div id="keys"><button id="dive" type="button">▼<small>Dive</small></button><button id="flap" type="button">▲<small id="flapWord">Flap</small></button></div>
     <div id="sheet" hidden></div>
   </main>
-  <section id="front"><h1>PONMAN</h1><p id="frontTell">Hold the phone sideways with both hands, like a steering wheel.</p><button id="go" type="button">Start with tilt</button><button id="noTilt" type="button">Use the thumb stick</button><p id="fine">Tilt left and right to turn, tip forward to dive, tip back to climb.</p></section>
+  <section id="front"><h1>PONMAN</h1><p id="frontTell">Hold the phone sideways with both hands, like a steering wheel.</p><button id="go" type="button">Start with tilt</button><button id="noTilt" type="button">Use the thumb stick</button><p id="fine">Tilt left and right to turn, tip forward to dive, tip back to climb.</p><form id="codeForm" hidden><input id="codeIn" type="text" maxlength="14" placeholder="Code" aria-label="Code on the computer" autocomplete="off" autocapitalize="characters" spellcheck="false" /><button type="submit">Connect</button></form></section>
   <script type="module" src="src/padphone.js"></script>
 </body>
 </html>

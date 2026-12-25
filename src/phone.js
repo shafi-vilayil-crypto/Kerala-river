@@ -1,7 +1,7 @@
 // The row of little buttons along the top: an icon and a number, and on a computer also a word, since there is
 // room for it. Tapping one opens the panel it stands for. Also full screen, which phones do in two different ways.
 import { zoneOf } from './rules.js';
-import { APP } from './device.js';
+import { canFill, filled, fill, onFill, installed } from './full.js';
 
 const $ = (id) => document.getElementById(id);
 const PATHS = { // drawn on a 24 × 24 grid
@@ -16,10 +16,7 @@ const PATHS = { // drawn on a 24 × 24 grid
 };
 const icon = (k) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', PATHS[k]); s.append(p); return s; };
 
-const root = document.documentElement;
-export const canFill = () => !!(root.requestFullscreen || root.webkitRequestFullscreen);
-export const filled = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-export const installed = () => APP || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || (matchMedia('(display-mode: fullscreen)').matches && !filled());
+export { canFill, filled, installed };
 
 export class Phone {
   constructor(game) {
@@ -30,7 +27,7 @@ export class Phone {
     { const b = document.createElement('button'); b.type = 'button'; b.className = 'wide'; b.append(icon('pad'), 'Phone'); b.title = 'Use your phone as the controller (K)'; b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); game.pad.open(); }); $('menu').insertBefore(b, this.wide); }
     this.add('tools', 'crew', 'people', () => this.show('crew')); this.add('tools', 'full', 'full', () => this.fill()); this.add('tools', 'view', 'eye', () => { game.input.pressed.view = true; }); this.chips.view.b.setAttribute('aria-label', 'Change the view'); this.add('tools', 'menu', 'menu', () => this.show('menu')); this.chips.crew.b.setAttribute('aria-label', 'Your Realm'); this.chips.menu.b.setAttribute('aria-label', 'Menu'); this.chips.full.b.setAttribute('aria-label', 'Full screen');
     $('fullButton').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.fill(); });
-    $('game').addEventListener('pointerdown', () => this.show(null)); $('menu').addEventListener('click', () => this.show(null)); for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { this.icon('full', filled() ? 'exit' : 'full'); this.wide.replaceChildren(icon(filled() ? 'exit' : 'full'), filled() ? 'Leave full screen' : 'Full screen'); setTimeout(() => game.resize(), 80); });
+    $('game').addEventListener('pointerdown', () => this.show(null)); $('menu').addEventListener('click', () => this.show(null)); onFill(() => { this.icon('full', filled() ? 'exit' : 'full'); this.wide.replaceChildren(icon(filled() ? 'exit' : 'full'), filled() ? 'Leave full screen' : 'Full screen'); setTimeout(() => game.resize(), 80); });
     $('eatButton').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); game.input.pressed.eat = true; });
     for (const [id, k] of [['doorButton', 'sit'], ['turnButton', 'eat'], ['mateButton', 'letgo']]) $(id).addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); game.input.pressed[k] = true; });
     $('dropButton').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); game.input.pressed.letgo = true; });
@@ -42,9 +39,9 @@ export class Phone {
   set(k, text, label) { const c = this.chips[k], on = text !== null; if (c.b.hidden === on) c.b.hidden = !on; if (on && c.n.textContent !== text) { c.n.textContent = text; if (label) c.b.setAttribute('aria-label', label); } }
   show(what) { const was = this.shown; this.shown = what === was ? null : what; for (const k of ['panel', 'crew', 'menu']) document.body.classList.toggle(`show-${k}`, this.shown === k); }
   async fill() {
-    if (filled()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    if (filled()) return fill(false);
     if (!canFill()) { this.game.hud.open('full'); if (this.game.state === 'play') this.game.state = 'card'; return; } // iPhones: only from the home screen
-    try { await (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen()); await screen.orientation?.lock?.('landscape'); } catch { /* some browsers will not turn the screen; fine */ }
+    await fill(true);
   }
   update(game) {
     const st = game.story.stage, s = game.story.s, flood = st.id === 'flood', how = game.story.tell(), R = game.litter.river;

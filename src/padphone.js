@@ -4,12 +4,15 @@ import { Link, PAD_CODE, HOLDS, PRESSES, padKey } from './padlink.js';
 import { CALLS } from './calls.js';
 import { lock } from './lock.js';
 import { tidy, WORDS_MAX } from './rules.js';
+import { canFill, filled, fill, onFill, installed } from './full.js';
 
-lock('header button, #front button, #sheet button', '#front, #sheet');
+lock('#front button, #sheet button', '#front, #sheet', 'header button, #sheet .hold');
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), rad = Math.PI / 180, kept = (k, make) => { try { return sessionStorage.getItem(k) || (sessionStorage.setItem(k, make()), sessionStorage.getItem(k)); } catch { return make(); } };
-const code = location.hash.slice(1).toUpperCase(), visit = Math.floor(Math.random() * 1e9), BUZZ = { hit: [70, 40, 90], catch: [35, 40, 35], splash: [45], land: [15] };
+// The icon on a home screen always opens the code it was made with. A newer one, typed in there, is kept beside it.
+const asked = location.hash.slice(1).toUpperCase(), typed = () => { try { const o = JSON.parse(localStorage.getItem('ponman.typed')); return o && o.from === asked && PAD_CODE.test(o.code) ? o.code : ''; } catch { return ''; } };
+const code = typed() || asked, visit = Math.floor(Math.random() * 1e9), BUZZ = { hit: [70, 40, 90], catch: [35, 40, 35], splash: [45], land: [15] };
 
 let link = null, seq = 0, x = 0, y = 0, lookX = 0, lookY = 0, bits = 0, tilting = false, thumb = null, level = null, sent = 0, due = 0, heard = 0, delay = 0, now = { s: '', a: [] }, drawn = '', lastStuck = 0;
 const count = PRESSES.map(() => 0), times = new Map();
@@ -45,10 +48,14 @@ setInterval(draw, 400);
 // ---- buttons
 for (const k of ['flap', 'dive']) { const b = $(k), off = () => { b.classList.remove('on'); hold(k, false); }; b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); hold(k, true); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off); }
 $('viewButton').addEventListener('click', () => press('view')); $('tiltButton').addEventListener('click', () => (tilting ? setTilt(false) : askTilt()));
-function sheet(list) { const s = $('sheet'), shut = () => { s.hidden = true; hold('talk', false); }, x = el('button', 'shut', 'Close'); x.type = 'button'; x.addEventListener('click', shut); s.replaceChildren(...list.map(([k, name, small]) => { const b = el('button', '', name); b.type = 'button'; if (small) b.append(el('small', '', small)); if (k === 'talk' && now.m === 'hold') { b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); hold('talk', true); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => hold('talk', false)); } else b.addEventListener('click', () => { shut(); if (k === 'level') level = null; else press(k); }); return b; }), x); s.hidden = false; return shut; }
+function sheet(list) { const s = $('sheet'), shut = () => { s.hidden = true; hold('talk', false); }, x = el('button', 'shut', 'Close'); x.type = 'button'; x.addEventListener('click', shut); s.replaceChildren(...list.map(([k, name, small]) => { const b = el('button', '', name); b.type = 'button'; if (small) b.append(el('small', '', small)); if (k === 'talk' && now.m === 'hold') { b.className = 'hold'; b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); hold('talk', true); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => hold('talk', false)); } else b.addEventListener('click', () => { shut(); if (k === 'level') level = null; else press(k); }); return b; }), x); s.hidden = false; return shut; }
 $('callsButton').addEventListener('click', () => { const shut = sheet([...Object.values(CALLS).map((c, i) => [`say${i + 1}`, c.ml, c.en]), ...(now.m ? [['talk', now.m === 'hold' ? 'Hold to talk' : now.m === 'shut' ? 'Unmute' : 'Mute me', 'the computer’s microphone']] : [])]); if (now.f) writing(shut); });
 function writing(shut) { const f = el('form'), i = el('input'), b = el('button', '', 'Send'); i.type = 'text'; i.maxLength = WORDS_MAX; i.placeholder = 'Write to your Realm'; i.enterKeyHint = 'send'; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Your message'); b.type = 'submit'; f.append(i, b); f.addEventListener('submit', (e) => { e.preventDefault(); const t = tidy(i.value); i.blur(); shut(); if (t && link) link.send({ t: 'words', x: t }); }); $('sheet').prepend(f); }
 $('moreButton').addEventListener('click', () => sheet([['pause', 'Rest'], ['river', 'River'], ['board', 'Realms'], ['journal', 'Journal'], ['help', 'How to fly'], ['mute', 'Sound on or off'], ...(tilting ? [['level', 'Hold it like this', 'makes this the middle position']] : [])]));
+
+// ---- full screen. iPhones may allow it only from an icon on the home screen
+$('fullButton').hidden = installed(); onFill(() => { $('fullButton').className = filled() ? 'on' : ''; });
+$('fullButton').addEventListener('click', () => { if (canFill()) return fill(!filled()); const s = $('sheet'), x = el('button', 'shut', 'Close'), list = el('ol'); x.type = 'button'; x.addEventListener('click', () => { s.hidden = true; }); for (const t of ['Tap Share in your browser.', 'Choose “Add to Home Screen”, then Add.', 'Open Ponman Pad from your home screen.']) list.append(el('li', '', t)); s.replaceChildren(el('h2', '', 'Full screen'), el('p', '', 'This phone allows it only from the home screen.'), list, x); s.hidden = false; });
 
 // ---- the thumb stick, which also works while tilting
 { const s = $('stick'), knob = s.firstElementChild, move = (e) => { if (thumb !== e.pointerId) return; const r = s.getBoundingClientRect(), R = r.width * 0.36; let a = (e.clientX - r.left - r.width / 2) / R, b = -(e.clientY - r.top - r.height / 2) / R; const l = Math.hypot(a, b); if (l > 1) { a /= l; b /= l; } const soft = (v) => { const q = Math.abs(v); return q < 0.12 ? 0 : Math.sign(v) * (q - 0.12) / 0.88; }; x = soft(a); y = soft(b); show(a, b); send(); }, off = (e) => { if (thumb !== e.pointerId) return; thumb = null; x = y = 0; show(0, 0); send(); };
@@ -75,7 +82,9 @@ let quiet = 0; function say(t) { clearTimeout(quiet); $('tell').textContent = t;
 
 // ---- starting
 async function wake() { try { await navigator.wakeLock?.request('screen'); } catch { /* the screen may go dark */ } }
-function start() { $('front').hidden = true; $('pad').hidden = false; const R = document.documentElement; if (R.requestFullscreen) R.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); wake(); if (!link) link = new Link('phone', code, kept('ponman.phone', padKey), { hear, changed: draw }); draw(); }
+function start() { $('front').hidden = true; $('pad').hidden = false; fill(true); wake(); if (!link) link = new Link('phone', code, kept('ponman.phone', padKey), { hear, changed: draw }); draw(); }
 $('go').addEventListener('click', () => { askTilt(); start(); }); $('noTilt').addEventListener('click', start);
-if (!PAD_CODE.test(code)) { $('frontTell').textContent = 'Open Ponman on your computer, choose Phone, and scan the code it shows.'; $('go').hidden = $('noTilt').hidden = $('fine').hidden = true; }
+const known = PAD_CODE.test(code); if (!known) { $('frontTell').textContent = 'Open Ponman on your computer, choose Phone, and scan the code it shows, or type it here.'; $('go').hidden = $('noTilt').hidden = $('fine').hidden = true; }
+$('codeForm').hidden = known && !installed(); if (known && installed()) $('fine').textContent = 'Choose Phone on your computer first. Type its code only if it has changed.';
+$('codeForm').addEventListener('submit', (e) => { e.preventDefault(); const c = $('codeIn').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!PAD_CODE.test(c)) { $('frontTell').textContent = 'That is not a full code. It has ten letters and numbers.'; return; } try { localStorage.setItem('ponman.typed', JSON.stringify({ from: asked, code: c })); location.reload(); } catch { location.hash = c; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { bits = 0; x = y = 0; thumb = null; sent = 0; send(); } else if (link) wake(); }); document.addEventListener('contextmenu', (e) => e.preventDefault()); window.addEventListener('hashchange', () => location.reload());

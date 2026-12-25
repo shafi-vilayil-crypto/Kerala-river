@@ -16,12 +16,15 @@ export class Pad {
     let old = null; try { old = JSON.parse(sessionStorage.getItem('ponman.pad')); } catch { /* none */ } if (old && PAD_CODE.test(old.code) && old.used) this.start(old); // the page was loaded again: the phone finds it
   }
   start(id) { this.id = id; this.link = new Link('screen', id.code, id.key, { hear: (m) => this.hear(m), changed: () => this.changed() }); this.save(); }
-  save() { try { sessionStorage.setItem('ponman.pad', JSON.stringify(this.id)); } catch { /* private window */ } }
+  save() { try { const s = JSON.stringify(this.id); sessionStorage.setItem('ponman.pad', s); if (this.id.used) localStorage.setItem('ponman.pad', s); } catch { /* private window */ } }
+
+  // The code of the phone that steered last, so that its icon on the home screen still works tomorrow. Disconnect forgets it.
+  kept() { try { const o = JSON.parse(localStorage.getItem('ponman.pad')); return o && PAD_CODE.test(o.code) && /^[a-f0-9]{16}$/.test(o.key) ? { code: o.code, key: o.key, used: true } : null; } catch { return null; } }
 
   // ---- the card with the code
-  open() { if (this.opened) return this.close(); if (!this.link || this.link.over) this.start({ code: padCode(), key: padKey(), used: false }); this.opened = true; this.held = this.game.state === 'play' && !this.game.net.together; if (this.held) this.game.state = 'card'; this.box.hidden = false; this.draw(); }
+  open() { if (this.opened) return this.close(); if (!this.link || this.link.over) this.start(this.kept() || { code: padCode(), key: padKey(), used: false }); this.opened = true; this.held = this.game.state === 'play' && !this.game.net.together; if (this.held) this.game.state = 'card'; this.box.hidden = false; this.draw(); }
   close() { this.opened = false; this.box.hidden = true; if (this.held && this.game.state === 'card') this.game.state = 'play'; this.held = false; }
-  drop() { if (this.link) { this.link.send({ t: 'bye' }); const l = this.link; setTimeout(() => l.close(), 150); } this.link = null; this.let(); this.sid = null; this.on = false; try { sessionStorage.removeItem('ponman.pad'); } catch { /* private window */ } this.close(); }
+  drop() { if (this.link) { this.link.send({ t: 'bye' }); const l = this.link; setTimeout(() => l.close(), 150); } this.link = null; this.let(); this.sid = null; this.on = false; try { sessionStorage.removeItem('ponman.pad'); localStorage.removeItem('ponman.pad'); } catch { /* private window */ } this.close(); }
   get url() { return `${location.origin}/pad#${this.id.code}`; }
   draw() {
     if (!this.opened || !this.link) return; const L = this.link, card = el('div', 'padCard'), x = el('button', 'padX', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => this.close()); card.append(x);
@@ -30,7 +33,7 @@ export class Pad {
       card.append(el('h2', '', 'Your phone is the controller'), el('p', '', L.way === 'direct' ? 'It talks straight to this computer.' : 'No direct line on this network, so it goes through the server and may feel a little slower. Put both on the same Wi-Fi for the quickest answer.'), go, off);
     } else {
       const q = el('div', 'padQr'); const s = qrSvg(this.url); s.setAttribute('aria-label', `QR code for ${this.url}`); q.append(s); const steps = el('ol'); for (const t of ['Open the camera on your phone.', 'Point it at this code and tap the link.', 'Hold the phone with both hands and fly.']) steps.append(el('li', '', t));
-      const far = /^(localhost|127\.|\[::1\])/.test(location.hostname); card.append(el('h2', '', 'Fly with your phone'), q, steps, el('p', 'dim', far ? 'This page runs only on this computer, so a phone cannot open the link. Use the published game.' : !L.known ? 'Connecting…' : 'Best on the same Wi-Fi. Nothing to install.'));
+      const far = /^(localhost|127\.|\[::1\])/.test(location.hostname); card.append(el('h2', '', 'Fly with your phone'), q, el('p', 'padCode', `${this.id.code.slice(0, 5)} ${this.id.code.slice(5)}`), steps, el('p', 'dim', far ? 'This page runs only on this computer, so a phone cannot open the link. Use the published game.' : !L.known ? 'Connecting…' : 'Best on the same Wi-Fi. Nothing to install.'));
     }
     this.box.replaceChildren(card);
   }

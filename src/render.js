@@ -6,6 +6,7 @@
 //   5. a small blurred copy (glow) and sun shafts
 //   6. blended with the frames before it, each moved to where it belongs now: leaf edges and glints hold still
 //   7. edge sharpening and colour grade   → screen   (no motion blur: the river and leaves stay crisp)
+import { APP } from './device.js';
 import * as THREE from 'three';
 import { U, LINE } from './materials.js';
 
@@ -19,6 +20,9 @@ export const QUALITY = { // part of the screen's width drawn each frame (the res
   low: { scale: 0.42, mirror: 0.40, plants: 0.5, samples: 0, shade: 0 },
 };
 export const LEVELS = Object.keys(QUALITY);
+// In the app. Measured on an iPhone 13 Pro, hot: 0.42 of the width instead of 0.66 saves 5 ms of 29, for less than half the dots.
+// So a slow phone gives up the soft shade and the size of the mirror first, and stays sharp.
+const APP_SCALE = { high: 0.8, fine: 0.7, medium: 0.66, light: 0.62, low: 0.58 };
 
 export class Pipeline {
   constructor(renderer, scene, camera, water, quality = 'high', device = {}) {
@@ -115,14 +119,14 @@ export class Pipeline {
   }
 
   setQuality(name) {
-    this.quality = name; const q = this.q = QUALITY[name];
+    this.quality = name; const q = this.q = this.device.touch ? { ...QUALITY[name], samples: 0, ...(APP && !this.device.weak ? { scale: APP_SCALE[name] } : {}) } : QUALITY[name]; // on a phone the frames before smooth the edges well enough, and the time buys more dots
     this.fit();
   }
 
   fit() {
     const w = window.innerWidth, h = window.innerHeight;
-    const most = this.device.touch ? this.device.weak ? 1.35e6 : 2.1e6 : 3.3e6, full = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(most / Math.max(w * h, 1))); // the canvas keeps one size; only the picture behind it changes
-    if (this.cw !== w || this.ch !== h || this.cr !== full) { this.cw = w; this.ch = h; this.cr = full; this.renderer.setPixelRatio(full); this.renderer.setSize(w, h, false); } const k = full * Math.min(1, this.q.scale * Math.max(1, 1.25 / full)); this.resize(w * k, h * k); // small screens keep more of their pixels
+    const most = this.device.touch ? this.device.weak ? 1.35e6 : 2.1e6 : 3.3e6, fine = APP && !this.device.weak, full = Math.min(window.devicePixelRatio || 1, fine ? 2.5 : 2, Math.sqrt(most / Math.max(w * h, 1))); // the canvas keeps one size; only the picture behind it changes
+    if (this.cw !== w || this.ch !== h || this.cr !== full) { this.cw = w; this.ch = h; this.cr = full; this.renderer.setPixelRatio(full); this.renderer.setSize(w, h, false); } const k = fine ? Math.min(full, 2 * this.q.scale) : full * Math.min(1, this.q.scale * Math.max(1, 1.25 / full)); this.resize(w * k, h * k); // small screens keep more of their pixels
   }
 
   resize(w, h) {

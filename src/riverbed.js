@@ -6,7 +6,7 @@ import { TAU, clamp, lerp, mulberry32, noise2 } from './util.js';
 import { CONFIG } from './config.js';
 import { RIVER, channelCenter, channelHalf, gorge } from './river.js';
 import { surface } from './materials.js';
-import { terrainH, merge } from './world.js';
+import { terrainH, merge, weld } from './world.js';
 import { Field, scatter, limb } from './flora.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = (h) => new THREE.Color(h);
@@ -16,7 +16,8 @@ function cobble(rng, detail, a, flat, long) {
   const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, n = g.attributes.normal, v = V(), q = [0, 1, 2, 3].map(() => V(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize());
   const at = (x) => { let r = 1; q.forEach((d, i) => { const k = x.dot(d); r += a * (Math.sin(k * (2.1 + i * 0.8) + i * 1.7) * 0.10 - Math.max(0, k - 0.55) * 0.35); }); return V(x.x * r * long, x.y * r * flat, x.z * r); };
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const s = V(v.y, v.z, v.x).cross(v).normalize(), t = v.clone().cross(s), e = 0.02, o = at(v), A = at(v.clone().addScaledVector(s, e).normalize()).sub(o), B = at(v.clone().addScaledVector(t, e).normalize()).sub(o), N = A.cross(B).normalize(); if (N.dot(v) < 0) N.negate(); p.setXYZ(i, o.x, o.y, o.z); n.setXYZ(i, N.x, N.y, N.z); }
-  return g;
+  for (const a of Object.values(g.attributes)) for (let i = 0; i < a.array.length; i++) a.array[i] = Math.round(a.array[i] * 8192) / 8192; // so that corners meant to be the same are the same
+  return weld(g);
 }
 // a mound of fine soft stems, each with rings of small leaves
 function mound(rng, stems, rings, tall, c0, c1, wide = 0.0055, leaves = 5) {

@@ -75,6 +75,23 @@ export function dayLabel(t) {
 }
 
 // Merge geometries into one: positions, normals, colours, and uvs when every part has them.
+// Corners that are alike in everything become one, so the graphics card works each out once instead of once for every
+// triangle it belongs to. Nothing moves and nothing looks different.
+export function weld(g) {
+  const names = Object.keys(g.attributes), n = g.attributes.position.count, from = names.map((k) => g.attributes[k]); if (g.index || from.some((a) => !(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute)) return g;
+  const bits = from.map((a) => new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length)), size = from.map((a) => a.itemSize), room = 2 ** Math.ceil(Math.log2(n * 2 + 1)), table = new Int32Array(room).fill(-1), first = new Uint32Array(n), idx = new Uint32Array(n); let m = 0;
+  for (let i = 0; i < n; i++) {
+    let h = 17; for (let a = 0; a < bits.length; a++) for (let c = 0, o = i * size[a]; c < size[a]; c++) { h = Math.imul(h ^ bits[a][o + c], 0x9e3779b1); h ^= h >>> 15; }
+    for (let at = h & (room - 1); ; at = (at + 1) & (room - 1)) {
+      const k = table[at]; if (k < 0) { table[at] = m; first[m] = i; idx[i] = m++; break; }
+      let same = true; for (let a = 0; same && a < bits.length; a++) for (let c = 0, o = i * size[a], q = first[k] * size[a]; c < size[a]; c++) if (bits[a][o + c] !== bits[a][q + c]) { same = false; break; }
+      if (same) { idx[i] = k; break; }
+    }
+  }
+  if (m === n) return g; names.forEach((k, a) => { const out = new Float32Array(m * size[a]); for (let i = 0; i < m; i++) for (let c = 0; c < size[a]; c++) out[i * size[a] + c] = from[a].array[first[i] * size[a] + c]; g.setAttribute(k, new THREE.BufferAttribute(out, size[a])); });
+  g.setIndex(new THREE.BufferAttribute(m < 65536 ? new Uint16Array(idx) : idx, 1)); return g;
+}
+
 export function merge(list) {
   const pos = [], nor = [], col = [], uv = [], hasUv = list.every((l) => l.geo.attributes.uv);
   for (const { geo, color, matrix } of list) {
@@ -86,7 +103,7 @@ export function merge(list) {
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   if (hasUv) out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  return out;
+  return weld(out);
 }
 
 // A big fixed mesh is cut into 100 m lengths along the river, so whatever is out of sight, out of the
@@ -106,6 +123,20 @@ export function splitUp(mesh, step = 100) {
   mesh.geometry = parts[0];
   for (const q of parts.slice(1)) { const m = new THREE.Mesh(q, mesh.material); m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder; m.layers.mask = mesh.layers.mask; if (mesh.customDepthMaterial) m.customDepthMaterial = mesh.customDepthMaterial; m.matrixAutoUpdate = false; if (q.under) { m.castShadow = false; if (m.layers.mask === 1) m.layers.set(2); } mesh.add(m); }
   if (parts[0].under && mesh.layers.mask === 1) { mesh.castShadow = false; mesh.layers.set(2); }
+}
+
+// The ground as it is drawn. Between the corners of its big triangles it can stand almost two metres away from
+// terrainH, above all in the gorge, so whatever must not end up inside the mud asks here.
+const GRIDS = [];
+export function groundH(x, z) {
+  const G = GRIDS.find((g) => z >= g.z0 && z < g.z1); if (!G) return terrainH(x, z);
+  const { pos, n, land } = G, f = (z - G.z0) / (G.z1 - G.z0) * G.rows, j = Math.min(Math.floor(f), G.rows - 1), t = f - j, A = j * n, B = A + n, at = (i) => pos[(A + i) * 3] * (1 - t) + pos[(B + i) * 3] * t;
+  if (x <= at(0) || x >= at(n - 1)) return terrainH(x, z);
+  let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (at(m) <= x) a = m; else b = m; }
+  if (a >= land - 2 && a <= land && Math.abs(z) < W.wallZ) return terrainH(x, z); // the nest bank stands here
+  const y = (k) => pos[k * 3 + 1], X = (k) => pos[k * 3], q = A + a, r = B + a, dx = X(q + 1) * (1 - t) + X(r) * t, dy = y(q + 1) * (1 - t) + y(r) * t; // the edge between the two triangles
+  const left = x < dx, x0 = left ? at(a) : dx, x1 = left ? dx : at(a + 1), y0 = left ? y(q) * (1 - t) + y(r) * t : dy, y1 = left ? dy : y(q + 1) * (1 - t) + y(r + 1) * t, h = y0 + (y1 - y0) * (x - x0) / Math.max(x1 - x0, 1e-6);
+  const c = channelCenter(z), s = x < c ? -1 : 1, d = Math.abs(x - c) - channelHalf(z); return PATCHES.some((p) => p.side === s && d > p.d0 && d < p.d1 && Math.abs(z - p.z) < p.hz) ? Math.max(h, terrainH(x, z)) : h; // finer ground lies on top there
 }
 
 export class World {
@@ -180,6 +211,7 @@ export class World {
           const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
       }
     }
+    GRIDS.push({ pos, n, rows, z0, z1, land });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const mat = this.groundM = this.groundM || surface({ mode: 'terrain', vertexColors: true, bump: 0.09 }); mat.shadowSide = THREE.DoubleSide;

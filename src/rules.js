@@ -27,7 +27,7 @@ export const SPAWN_POINTS = 5, SPAWN_REST = 12e3, SMALL_COST = 3;
 export const SKILL_MOST = 5, SKILL_STORE = 20, SKILL_REST = 15e3;
 // Flying hard into something solid costs 1 to 3 points: your own, never your friends', and never below zero.
 export const CRASH_MOST = 3;
-export const crash = (harm) => (harm < 0.1 ? 1 : harm < 0.2 ? 2 : CRASH_MOST), crashCost = (n, ...left) => (Number.isInteger(n) && n > 0 ? Math.max(0, Math.min(n, CRASH_MOST, ...left)) : 0);
+export const crash = (harm) => (harm < 0.055 ? 1 : harm < 0.085 ? 2 : CRASH_MOST), crashCost = (n, ...left) => (Number.isInteger(n) && n > 0 ? Math.max(0, Math.min(n, CRASH_MOST, ...left)) : 0);
 export function dare(me, n, now) { const have = Math.min(SKILL_STORE, (me.dare ?? SKILL_STORE) + Math.max(0, now - (me.dareAt || now)) / SKILL_REST), got = Number.isInteger(n) && n > 0 ? Math.min(n, SKILL_MOST, Math.floor(have)) : 0; me.dare = have - got; me.dareAt = now; return got; }
 // ---- the family and the Realm
 // The first bird to bring the mate three fine fish (worth 3 or more) keeps the family that season, and earns a little

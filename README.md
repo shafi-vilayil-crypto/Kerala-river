@@ -177,10 +177,11 @@ src/water.js  src/materials.js  src/render.js   how it is drawn
 src/audio.js  src/airsound.js  src/watersound.js  src/rainsound.js   every sound, worked out in code: dives, birds and night animals, the river, rain and thunder
 src/hud.js  src/journal.js  src/input.js  src/particles.js
 server/worker.js  the team server and leaderboard
+app/              the phone app around the same files, see docs/APP.md
 classic/          the first, 2-D version
 ```
 
-More: [design](docs/DESIGN.md) · [playing together](docs/MULTIPLAYER.md) · [publishing](docs/SHIPPING.md) ·
+More: [design](docs/DESIGN.md) · [playing together](docs/MULTIPLAYER.md) · [publishing](docs/SHIPPING.md) · [phone app](docs/APP.md) ·
 [ideas](docs/ROADMAP.md) · [contributing](CONTRIBUTING.md) · [credits](assets/CREDITS.md)
 
 ## License

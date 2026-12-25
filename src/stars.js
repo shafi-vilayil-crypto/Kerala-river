@@ -1,5 +1,6 @@
 // "How was your flight?": five stars, a few quick choices and a note to the people who make the game. It opens from the
 // menu, and asks once by itself, when the bird has flown for a while and sits still. Notes go to server/notes.js.
+import { SERVER } from './device.js';
 import { LOVED, BETTER, NOTE_MAX, STAR_WORDS } from './notes.js';
 import { COFFEE } from './config.js';
 import { keep } from './net.js';
@@ -50,7 +51,7 @@ export class Stars {
   async post() {
     if (this.busy || !this.stars) return; this.busy = true; this.send.disabled = true; this.send.textContent = 'Sending…'; let id = keep.read('note', null); if (!/^[a-f0-9]{32}$/.test(id)) { id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); keep.write('note', id); }
     const say = { id, stars: this.stars, loved: [...this.loved], better: [...this.better], text: this.text.value, device: matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer', version: document.querySelector('meta[name="version"]')?.content || '', minutes: this.minutes }; let r = 0;
-    try { r = (await fetch('/api/note', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(say), signal: AbortSignal.timeout?.(15000) })).status; } catch { /* no line */ }
+    try { r = (await fetch(`${SERVER}/api/note`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(say), signal: AbortSignal.timeout?.(15000) })).status; } catch { /* no line */ }
     this.busy = false; this.send.disabled = false; this.send.textContent = 'Send again'; if (r !== 200) { this.tell.className = 'tell bad'; this.tell.textContent = r === 429 ? 'That was quick. Please try again in a minute.' : 'It did not go through. Your note is still here, so please try again.'; return; }
     this.sent = true; this.thanks();
   }

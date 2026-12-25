@@ -1,6 +1,7 @@
 // The line to the team server, and what happens without one: the game then plays on alone and
 // keeps its nest on this device.
 import { newCode, CODE, clean, points, weekNo, CHICK_POINTS, LITTER_POINTS, FREE_POINTS, newRiver, age, putBack, build, health, STEAL_POINTS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, dare, crashCost, TASK_POINTS } from './rules.js';
+import { SITE, SERVER } from './device.js';
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(`ponman.${k}`)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(`ponman.${k}`, JSON.stringify(v)); } catch { /* private window: nothing is kept */ } };
@@ -13,7 +14,7 @@ export const teams = () => { const old = read('team', null), all = read('teams',
 const remember = (t) => write('teams', [t, ...teams().filter((q) => q.code !== t.code)].slice(0, 6));
 const forget = (code) => write('teams', teams().filter((q) => q.code !== code));
 // who is there: { name, on: names playing now, off: how many are not }, { error } if nobody ever was, null without a line
-export async function about(code, me) { try { const r = await fetch(`/api/team/${code}?me=${me || ''}&p=${code === asked ? askedPass : ''}`); return r.ok ? await r.json() : null; } catch { return null; } }
+export async function about(code, me) { try { const r = await fetch(`${SERVER}/api/team/${code}?me=${me || ''}&p=${code === asked ? askedPass : ''}`); return r.ok ? await r.json() : null; } catch { return null; } }
 
 export class Net {
   constructor(on) {
@@ -24,7 +25,7 @@ export class Net {
   get online() { return this.state === 'on'; }
   get guest() { return this.online && this.host !== this.me; }
   get together() { return this.online && this.roster.length > 1; }
-  get link() { return `${location.origin}${location.pathname}?t=${this.code}${this.pass ? `&p=${this.pass}` : ''}`; }
+  get link() { return `${SITE}?t=${this.code}${this.pass ? `&p=${this.pass}` : ''}`; }
   // The code never stays in the address: whoever copies the address of the page must not hand out the Realm with it.
   static clean() { if (/[?&][tp]=/.test(location.search)) history.replaceState(null, '', location.pathname); }
 
@@ -34,7 +35,7 @@ export class Net {
     this.local = read('local', { week: weekNo(Date.now()), score: 0, seasons: 0 }); this.on.river(this.localRiver()); if (this.local.score && this.local.week === weekNo(Date.now())) this.on.score({ score: this.local.score, life: this.local.life, seasons: this.local.seasons, members: [['me', this.name, this.local.score]] }); this.open(); // until the server answers
   }
   open() {
-    if (this.stopped) return; this.state = 'opening'; let ws; try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room/${this.code}`); } catch { return this.lost(); }
+    if (this.stopped) return; this.state = 'opening'; let ws; try { ws = new WebSocket(`${SERVER.replace(/^http/, 'ws')}/api/room/${this.code}`); } catch { return this.lost(); }
     this.ws = ws; ws.binaryType = 'arraybuffer'; ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', key: this.key, name: this.name, team: this.team, pass: this.code === asked ? askedPass : '', make: this.fresh || this.known }));
     ws.onmessage = (e) => { if (typeof e.data !== 'string') return this.sound(new Uint8Array(e.data)); let m; try { m = JSON.parse(e.data); } catch { return; } this.take(m); };
     ws.onclose = (e) => { if (this.ws !== ws) return; if (e.code === 4001) { this.stopped = true; this.on.elsewhere(); } if (e.code === 4003) { this.stopped = true; forget(this.code); this.on.refused('out'); } this.lost(); };
@@ -62,7 +63,7 @@ export class Net {
   }
   localRiver() { const now = Date.now(); return age(read('river', null) || newRiver(now), now); }
   async board() {
-    try { const r = await fetch(`/api/board?me=${this.teamId || read('teamId', '')}`); if (r.ok && r.headers.get('content-type')?.includes('json')) return await r.json(); } catch { /* no server */ }
+    try { const r = await fetch(`${SERVER}/api/board?me=${this.teamId || read('teamId', '')}`); if (r.ok && r.headers.get('content-type')?.includes('json')) return await r.json(); } catch { /* no server */ }
     const L = read('local', null); return { offline: true, week: weekNo(Date.now()), teams: L && L.score ? [{ id: 'me', name: this.team || 'Your nest', score: L.score, level: levelOf(L.life), seasons: L.seasons, river: Math.round(health(this.localRiver()) * 100), members: [[this.name || 'You', L.score]] }] : [], mine: null };
   }
 }

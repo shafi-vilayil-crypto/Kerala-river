@@ -11,6 +11,7 @@ import { count } from './count.js';
 import { admin } from './admin.js';
 import { newCode, TASK_POINTS, TASK_MOST, tidy, dare, crashCost, TEAM_MAX, KINDS, CHICK_POINTS, CODE, clean, points, weekNo, newRiver, age, putBack, build, health, ZONES, LITTER_POINTS, WORKS, FREE_POINTS, STEAL_POINTS, CUT_POINTS, RUN_POINTS, FRY_DAYS, SPAWN_POINTS, SPAWN_REST, SMALL_COST, hatch, KEEPER_POINTS, BUILD_POINTS, WARM_POINTS, STEP_POINTS, SEASON_POINTS, levelOf, levelName } from '../src/rules.js';
 
+const APPS = ['https://localhost', 'capacitor://localhost']; // what the phone app calls itself, on Android and on iPhone
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 // How often one internet address may do something in a minute. The address is only counted, never kept. An office or a
 // college shares one address, so the numbers are generous. Without the binding (an old copy of the settings) nothing is limited.
@@ -22,23 +23,24 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url), [, api, what, code] = url.pathname.split('/');
     if (api !== 'api') return env.ASSETS.fetch(req);
-    const ip = req.headers.get('cf-connecting-ip');
-    if (what === 'note' && req.method === 'POST') { if (!sameHost(req.headers.get('origin'), url.host)) return json({ error: 'origin' }, 403); return json(...await take(req, env.NOTES, () => may(env.WRITES, ip))); }
+    const ip = req.headers.get('cf-connecting-ip'), from = req.headers.get('origin'), app = APPS.includes(from), open = (r) => { if (app) r.headers.set('access-control-allow-origin', from); return r; };
+    if (what === 'note' && req.method === 'OPTIONS' && app) return new Response(null, { status: 204, headers: { 'access-control-allow-origin': from, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } });
+    if (what === 'note' && req.method === 'POST') { if (!app && !sameHost(from, url.host)) return json({ error: 'origin' }, 403); return open(json(...await take(req, env.NOTES, () => may(env.WRITES, ip)))); }
     if (what === 'count' && req.method === 'POST') { if (!sameHost(req.headers.get('origin'), url.host)) return json({ error: 'origin' }, 403); return json(...await count(req, env.NOTES, () => may(env.COUNTS, ip))); }
     if (what === 'admin' && !code && (req.method === 'GET' || req.method === 'POST')) { if (req.method === 'POST' && !sameHost(req.headers.get('origin'), url.host)) return json({ error: 'origin' }, 403); return json(...await admin(req, env, board(env), () => may(env.KEYS, ip))); }
     if (req.method !== 'GET') return json({ error: 'method' }, 405);
     if (!(await may(what === 'room' || what === 'pad' ? env.OPENS : env.ASKS, ip))) return json({ error: 'slow down' }, 429);
-    if (what === 'board') return json(await board(env).top(String(url.searchParams.get('me') || '').slice(0, 20)));
+    if (what === 'board') return open(json(await board(env).top(String(url.searchParams.get('me') || '').slice(0, 20))));
     if (what === 'pad') {
       if (!PAD_CODE.test(code || '')) return json({ error: 'code' }, 404); if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
-      const from = req.headers.get('origin'); if (from && !sameHost(from, url.host)) return json({ error: 'origin' }, 403); return env.PAD.get(env.PAD.idFromName(code)).fetch(req);
+      if (from && !sameHost(from, url.host)) return json({ error: 'origin' }, 403); return env.PAD.get(env.PAD.idFromName(code)).fetch(req);
     }
     if (!CODE.test(code || '')) return json({ error: 'code' }, 404);
     const room = env.ROOM.get(env.ROOM.idFromName(code));
-    if (what === 'team') return json(await room.about(String(url.searchParams.get('me') || '').slice(0, 8), String(url.searchParams.get('p') || '').slice(0, 8)));
+    if (what === 'team') return open(json(await room.about(String(url.searchParams.get('me') || '').slice(0, 8), String(url.searchParams.get('p') || '').slice(0, 8))));
     if (what === 'room') {
       if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
-      const from = req.headers.get('origin'); if (from && !sameHost(from, url.host)) return json({ error: 'origin' }, 403);
+      if (from && !app && !sameHost(from, url.host)) return json({ error: 'origin' }, 403);
       return room.fetch(req);
     }
     return json({ error: 'path' }, 404);

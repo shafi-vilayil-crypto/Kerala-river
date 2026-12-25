@@ -12,7 +12,7 @@ npm run apk        # app/android/app/build/outputs/apk/debug/app-debug.apk
 npm run phone      # builds, installs and starts it on a phone connected by USB
 ```
 
-You need Node 22 or newer, and Android Studio, which brings Java and the Android SDK.
+You need Node 22 or newer, and for Android, Android Studio, which brings Java and the Android SDK.
 
 ## Playing with the web players
 
@@ -41,5 +41,18 @@ If the web game moves to another three.js version, the app build stops and says 
 
 ## iPhone
 
-Not made yet. The game and the server are ready for it (`capacitor://localhost`). It needs a Mac with Xcode:
-`npm install --save-exact @capacitor/ios@8 && npx cap add ios`, then a microphone text (`NSMicrophoneUsageDescription`) in `Info.plist`.
+You need a Mac with Xcode and its iOS platform. `app/ios` is the Xcode project; Capacitor's parts come through Swift Package
+Manager, so CocoaPods is not needed.
+
+```bash
+cd app
+npm install
+npm run ios        # compiles for iPhone without signing: a check that needs no Apple ID
+npm run xcode      # builds the web files and opens the project in Xcode
+npm run iphone     # builds, installs and starts it on an iPhone, once signing is set
+```
+
+Signing: in Xcode choose the App target, Signing & Capabilities, and your own Team. Xcode writes the team into
+`project.pbxproj`; leave that line out of commits. With a free Apple ID the app stops opening after 7 days; run it again.
+
+After changing the game, use one of these commands again: Xcode's Run button alone does not collect the new web files.
